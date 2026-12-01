@@ -75,11 +75,8 @@ import {
   type FiturUtamaSectionConfig,
   type FiturItemConfig,
   DEFAULT_FITUR_UTAMA,
-  getFiturUtamaConfig,
   saveFiturUtamaConfig,
-  resetFiturUtamaConfig,
   fetchFiturUtamaFromSupabase,
-  FITUR_UTAMA_UPDATE_EVENT,
 } from "@/lib/constants/fitur-utama";
 import { supabase } from "@/lib/supabase/client";
 import {
@@ -249,6 +246,11 @@ const TAB_TITLES: Record<string, { label: string; code: string }> = {
   users: { label: "Manajemen Pengguna", code: "16. USR" },
   "audit-log": { label: "Audit Log Aktivitas", code: "17. LOG" },
 };
+
+const FITUR_LOAD_ERROR =
+  "Pengaturan live tidak dapat dimuat, jadi belum bisa diubah. Periksa koneksi internet, lalu coba lagi. Jika tetap gagal, hubungi admin.";
+const FITUR_SAVE_ERROR =
+  "Database tidak mengonfirmasi penyimpanan. Jangan anggap perubahan ini sudah tampil untuk pengunjung. Periksa koneksi atau hak akses Anda, muat ulang halaman, lalu coba lagi.";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -481,25 +483,23 @@ export default function DashboardPage() {
   // State Pengaturan Fitur Utama Beranda (Open / Closed Toggle)
   const [fiturConfig, setFiturConfig] = useState<FiturUtamaSectionConfig>(DEFAULT_FITUR_UTAMA);
   const [savingFitur, setSavingFitur] = useState(false);
+  // Ref langsung mengunci, sedangkan state terlambat untuk klik kedua di saat yang sama
+  const savingFiturRef = useRef(false);
+  const [fiturLoaded, setFiturLoaded] = useState(false);
+  const [fiturError, setFiturError] = useState<string | null>(null);
+
+  // Pengaturan baru bisa diubah setelah data live termuat, agar nilai default tidak menimpanya
+  const loadFiturConfig = useCallback(() => {
+    fetchFiturUtamaFromSupabase().then((live) => {
+      if (live) setFiturConfig(live);
+      setFiturLoaded(Boolean(live));
+      setFiturError(live ? null : FITUR_LOAD_ERROR);
+    });
+  }, []);
 
   useEffect(() => {
-    const loadedFitur = getFiturUtamaConfig();
-    setFiturConfig(loadedFitur);
-
-    fetchFiturUtamaFromSupabase().then((data) => {
-      if (data) setFiturConfig(data);
-    });
-
-    const handleFiturUpdate = (e: Event) => {
-      const customEvent = e as CustomEvent<FiturUtamaSectionConfig>;
-      if (customEvent.detail) {
-        setFiturConfig(customEvent.detail);
-      }
-    };
-
-    window.addEventListener(FITUR_UTAMA_UPDATE_EVENT, handleFiturUpdate);
-    return () => window.removeEventListener(FITUR_UTAMA_UPDATE_EVENT, handleFiturUpdate);
-  }, []);
+    loadFiturConfig();
+  }, [loadFiturConfig]);
 
   // Folder Menu State: Absensi (otomatis terbuka jika submenu aktif)
   const [isAbsensiFolderOpen, setIsAbsensiFolderOpen] = useState(true);
@@ -631,22 +631,33 @@ export default function DashboardPage() {
   };
 
   // Handlers untuk Pengaturan Fitur Utama (Open / Closed Toggle)
-  const handleToggleFiturItem = (id: string) => {
-    setFiturConfig((prev) => {
-      const updatedItems = prev.items.map((item) => {
-        if (item.id === id) {
-          return {
-            ...item,
-            isOpen: !item.isOpen,
-          };
-        }
-        return item;
-      });
-      const nextConfig = { ...prev, items: updatedItems };
-      saveFiturUtamaConfig(nextConfig);
-      return nextConfig;
+  const persistFitur = async (next: FiturUtamaSectionConfig, successMessage: string) => {
+    if (savingFiturRef.current) return false;
+    savingFiturRef.current = true;
+    setSavingFitur(true);
+    const saved = await saveFiturUtamaConfig(next);
+    savingFiturRef.current = false;
+    setSavingFitur(false);
+    setFiturError(saved ? null : FITUR_SAVE_ERROR);
+    if (saved) showToast(successMessage);
+    return saved;
+  };
+
+  const handleToggleFiturItem = async (id: string) => {
+    const toggle = (config: FiturUtamaSectionConfig) => ({
+      ...config,
+      items: config.items.map((item) => (item.id === id ? { ...item, isOpen: !item.isOpen } : item)),
     });
-    showToast("Status fitur berhasil diperbarui & disinkronkan ke beranda!");
+    if (!(await persistFitur(toggle(fiturConfig), "Status fitur berhasil diperbarui & disinkronkan ke beranda!"))) return;
+    setFiturConfig(toggle);
+  };
+
+  const handleToggleFiturSection = async (showSection: boolean) => {
+    const successMessage = showSection
+      ? "Section Fitur Utama kini AKTIF di halaman beranda!"
+      : "Section Fitur Utama DISEMBUNYIKAN dari beranda.";
+    if (!(await persistFitur({ ...fiturConfig, showSection }, successMessage))) return;
+    setFiturConfig((prev) => ({ ...prev, showSection }));
   };
 
   const handleUpdateFiturItemField = (id: string, field: keyof FiturItemConfig, value: any) => {
@@ -665,8 +676,7 @@ export default function DashboardPage() {
   };
 
   const handleSaveAllFitur = async () => {
-    setSavingFitur(true);
-    saveFiturUtamaConfig(fiturConfig);
+    if (!(await persistFitur(fiturConfig, "Pengaturan Fitur Utama berhasil disimpan & tersinkronisasi!"))) return;
     recordAuditLog({
       modul: "banner",
       aksi: "Menyimpan & menyinkronkan seluruh pengaturan Fitur Utama beranda",
@@ -674,13 +684,11 @@ export default function DashboardPage() {
       pengurus_role: currentUserRole,
       status: "berhasil",
     }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log save fitur:", err));
-    showToast("Pengaturan Fitur Utama berhasil disimpan & tersinkronisasi!");
-    setSavingFitur(false);
   };
 
-  const handleResetFitur = () => {
-    const def = resetFiturUtamaConfig();
-    setFiturConfig(def);
+  const handleResetFitur = async () => {
+    if (!(await persistFitur(DEFAULT_FITUR_UTAMA, "Fitur Utama berhasil di-reset ke pengaturan bawaan."))) return;
+    setFiturConfig(DEFAULT_FITUR_UTAMA);
     recordAuditLog({
       modul: "banner",
       aksi: "Mereset pengaturan Fitur Utama ke pengaturan bawaan",
@@ -688,7 +696,6 @@ export default function DashboardPage() {
       pengurus_role: currentUserRole,
       status: "peringatan",
     }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log reset fitur:", err));
-    showToast("Fitur Utama berhasil di-reset ke pengaturan bawaan.");
   };
 
   // Kartu QR Modal / Detail State
@@ -4046,20 +4053,11 @@ NOTIFY pgrst, 'reload schema';`;
 
                   <div className="flex flex-wrap items-center gap-2">
                     {/* Master Switch Tampilkan Section di Homepage */}
-                    <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200 cursor-pointer select-none transition-colors">
+                    <label hidden={!fiturLoaded} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200 cursor-pointer select-none transition-colors">
                       <input
                         type="checkbox"
                         checked={fiturConfig.showSection}
-                        onChange={(e) => {
-                          const next = { ...fiturConfig, showSection: e.target.checked };
-                          setFiturConfig(next);
-                          saveFiturUtamaConfig(next);
-                          showToast(
-                            e.target.checked
-                              ? "Section Fitur Utama kini AKTIF di halaman beranda!"
-                              : "Section Fitur Utama DISEMBUNYIKAN dari beranda."
-                          );
-                        }}
+                        onChange={(e) => handleToggleFiturSection(e.target.checked)}
                         className="w-4 h-4 text-[#00296E] rounded-none accent-[#00296E] cursor-pointer"
                       />
                       <span>Tampilkan Section di Beranda</span>
@@ -4077,6 +4075,7 @@ NOTIFY pgrst, 'reload schema';`;
 
                     <button
                       type="button"
+                      hidden={!fiturLoaded}
                       onClick={() => handleResetFitur()}
                       className="inline-flex items-center gap-1.5 px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer"
                       title="Kembalikan semua ke default"
@@ -4087,8 +4086,32 @@ NOTIFY pgrst, 'reload schema';`;
                   </div>
                 </div>
 
+                {fiturError && (
+                  <div
+                    role="alert"
+                    className="p-4 border border-rose-500/40 bg-rose-500/10 text-xs font-semibold text-rose-800 dark:text-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <span>{fiturError}</span>
+                    {!fiturLoaded && (
+                      <button
+                        type="button"
+                        onClick={loadFiturConfig}
+                        className="px-3 py-2 border border-current uppercase tracking-wider cursor-pointer shrink-0"
+                      >
+                        Coba Lagi
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {!fiturLoaded && !fiturError && (
+                  <p role="status" className="text-xs text-slate-600 dark:text-slate-300">
+                    Memuat pengaturan live...
+                  </p>
+                )}
+
                 {/* 4 Cards Grid Editor */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+                <div hidden={!fiturLoaded} className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
                   {fiturConfig.items.map((item) => {
                     const isOpen = item.isOpen;
                     const previewLabel = isOpen
@@ -4255,13 +4278,13 @@ NOTIFY pgrst, 'reload schema';`;
                 </div>
 
                 {/* Bottom Bar: Simpan Perubahan Fitur */}
-                <div className="bg-white dark:bg-[#001438] p-4 sm:p-5 border border-[#00296E]/15 dark:border-white/10 shadow-none flex flex-col sm:flex-row items-center justify-between gap-3 rounded-none">
+                <div hidden={!fiturLoaded} className="bg-white dark:bg-[#001438] p-4 sm:p-5 border border-[#00296E]/15 dark:border-white/10 shadow-none flex flex-col sm:flex-row items-center justify-between gap-3 rounded-none">
                   <div>
                     <p className="text-xs font-semibold text-[#00296E] dark:text-white uppercase tracking-wider">
                       Simpan &amp; Sinkronisasi Seluruh Perubahan
                     </p>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Perubahan status Open/Closed dan label teks akan langsung aktif untuk seluruh pengunjung website.
+                      Perubahan teks dan kunci klik aktif untuk seluruh pengunjung setelah penyimpanan berhasil.
                     </p>
                   </div>
 

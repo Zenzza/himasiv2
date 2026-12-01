@@ -256,9 +256,8 @@ DROP POLICY IF EXISTS "Pengurus dapat mengupdate profil sendiri" ON public.profi
 CREATE POLICY "Pengurus dapat mengupdate profil sendiri"
   ON public.profiles FOR UPDATE TO authenticated USING (auth.uid() = id);
 
-DROP POLICY IF EXISTS "Super admin dapat mengelola semua profil" ON public.profiles;
-CREATE POLICY "Super admin dapat mengelola semua profil"
-  ON public.profiles FOR ALL TO authenticated USING (true);
+-- Policy Super Admin dan perlindungan role dibuat oleh supabase/migrations/20261201_secure_fitur_utama.sql.
+-- Jangan membuat policy FOR ALL dengan USING (true), karena semua akun bisa mengubah dan menghapus profil.
 
 -- 3. Trigger otomatis saat user baru terdaftar di auth.users
 CREATE OR REPLACE FUNCTION public.handle_new_user()

@@ -13,6 +13,7 @@ import {
   Play,
   Clock,
   ArrowRight,
+  LockSimple,
   Sparkle,
   UserPlus,
   TShirt,
@@ -31,6 +32,7 @@ import dynamic from "next/dynamic";
 import Footer from "@/components/footer";
 import ScrollReveal from "@/components/scroll-reveal";
 import HeroBannerImage from "@/components/hero-banner-image";
+import PengurusSpotlight from "@/components/pengurus-spotlight";
 import FloatingAlert, { type FloatingAlertType } from "@/components/ui/floating-alert";
 
 // Dynamic Imports untuk komponen below-the-fold & modal guna memangkas initial bundle
@@ -51,7 +53,6 @@ import { formatBeritaDate } from "@/lib/utils/slug";
 import { supabase } from "@/lib/supabase/client";
 import {
   type PengurusMember,
-  DAFTAR_PENGURUS_HIMASI,
   sortKabinetHomepage,
 } from "@/lib/data/pengurus";
 import {
@@ -395,10 +396,9 @@ export default function Home() {
   };
 
   // Dynamic Pengurus Kabinet HIMASI (Tersinkronisasi Realtime dengan Supabase & Dashboard)
-  const [pengurusList, setPengurusList] = useState<PengurusMember[]>(() =>
-    sortKabinetHomepage(DAFTAR_PENGURUS_HIMASI)
-  );
+  const [pengurusList, setPengurusList] = useState<PengurusMember[]>([]);
   const [loadingPengurus, setLoadingPengurus] = useState(true);
+  const [pengurusError, setPengurusError] = useState(false);
 
   const fetchPengurusData = useCallback(async () => {
     try {
@@ -407,26 +407,25 @@ export default function Home() {
         .select("*")
         .order("created_at", { ascending: true });
 
-      if (!error && data && data.length > 0) {
-        const activeRows = data.filter((row: any) => row.is_active !== false);
-        const mapped: PengurusMember[] = activeRows.map((row: any) => ({
-          id: String(row.id),
-          nim: row.nim || "",
-          nama: row.nama || "",
-          jabatan: row.jabatan || "",
-          divisi: (row.divisi || "").trim().toUpperCase(),
-          qrToken: row.qr_token || "",
-          image: row.foto_url || "/DSC01203.jpg",
-          email: row.email || "",
-          urutan: row.urutan != null ? Number(row.urutan) : undefined,
-        }));
-        setPengurusList(sortKabinetHomepage(mapped));
-      } else {
-        setPengurusList(sortKabinetHomepage(DAFTAR_PENGURUS_HIMASI));
-      }
+      if (error) throw error;
+
+      const activeRows = (data ?? []).filter((row: any) => row.is_active !== false);
+      const mapped: PengurusMember[] = activeRows.map((row: any) => ({
+        id: String(row.id),
+        nim: row.nim || "",
+        nama: row.nama || "",
+        jabatan: row.jabatan || "",
+        divisi: (row.divisi || "").trim().toUpperCase(),
+        qrToken: row.qr_token || "",
+        image: row.foto_url || "",
+        email: row.email || "",
+        urutan: row.urutan != null ? Number(row.urutan) : undefined,
+      }));
+      setPengurusList(sortKabinetHomepage(mapped));
+      setPengurusError(false);
     } catch (err) {
-      console.warn("Koneksi pengurus homepage offline, memakai data fallback:", err);
-      setPengurusList(sortKabinetHomepage(DAFTAR_PENGURUS_HIMASI));
+      console.warn("Gagal memuat pengurus homepage:", err);
+      setPengurusError(true);
     } finally {
       setLoadingPengurus(false);
     }
@@ -452,22 +451,11 @@ export default function Home() {
     };
   }, [fetchPengurusData]);
 
-  // Memastikan track marquee terisi cukup banyak elemen agar infinite loop mulus tanpa celah kosong
-  const displayPengurus = useMemo(() => {
-    if (pengurusList.length === 0) return [];
-    if (pengurusList.length < 5) {
-      let list = [...pengurusList];
-      while (list.length < 8) {
-        list = [...list, ...pengurusList];
-      }
-      return list;
-    }
-    return pengurusList;
-  }, [pengurusList]);
-
-  // State untuk Infinite Smooth Carousel Pengurus HIMASI (berjalan sendiri secara smooth)
-  const [pengurusDirection, setPengurusDirection] = useState<"normal" | "reverse">("normal");
-  const [isPengurusPaused, setIsPengurusPaused] = useState(false);
+  const retryPengurus = () => {
+    setPengurusError(false);
+    setLoadingPengurus(true);
+    fetchPengurusData();
+  };
 
   // Dynamic Fitur Utama State (Tersinkronisasi Realtime dengan Dashboard & Supabase)
   const [fiturConfig, setFiturConfig] = useState<FiturUtamaSectionConfig>(DEFAULT_FITUR_UTAMA);
@@ -537,7 +525,7 @@ export default function Home() {
       {/* 0. Popup Pengumuman Beranda (Muncul saat pertama kali dibuka) */}
       <HomepagePopup />
       
-      <section className="relative w-full overflow-hidden h-[calc(100dvh-64px)] min-h-[calc(100dvh-64px)] sm:h-auto sm:min-h-[92vh] flex flex-col justify-center items-center">
+      <section className="relative -mb-px w-full overflow-hidden h-[calc(100dvh-64px)] min-h-[calc(100dvh-64px)] sm:h-auto sm:min-h-[92vh] flex flex-col justify-center items-center">
         
         {/* 1. Responsive Hero Banner System (Background Desktop & Mobile Berbeda) */}
         <HeroBannerImage />
@@ -548,16 +536,16 @@ export default function Home() {
           onClick={() => {
             document.getElementById("ikhtisar")?.scrollIntoView({ behavior: "smooth" });
           }}
-          className="absolute bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center justify-center p-2 rounded-full cursor-pointer focus:outline-none group select-none animate-bounce"
+          className="absolute bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center justify-center p-2 rounded-full cursor-pointer focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#00296E] focus-visible:ring-3 focus-visible:ring-white group select-none animate-bounce motion-reduce:animate-none"
           aria-label="Scroll ke konten bawah"
         >
-          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/85 hover:bg-white backdrop-blur-md border border-slate-200/80 shadow-md hover:shadow-lg flex items-center justify-center transition-all duration-200 group-hover:scale-110">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/85 hover:bg-white backdrop-blur-md border border-slate-200/80 shadow-md hover:shadow-lg flex items-center justify-center transition-all duration-200 group-hover:scale-110 group-active:scale-95">
             <CaretDown className="w-4 h-4 sm:w-5 sm:h-5 text-[#00296E]" weight="bold" />
           </div>
         </button>
 
-        {/* 4. Text Carousel Besar & Semi-Transparan (Sesuai Referensi, Tanpa Simbol, Diangkat Sedikit ke Atas) */}
-        <div className="absolute bottom-10 sm:bottom-16 md:bottom-20 inset-x-0 z-10 w-full overflow-hidden pointer-events-none select-none">
+        {/* 4. Text Carousel Besar Putih Semi-Transparan (Tanpa Simbol, Diangkat Sedikit ke Atas) */}
+        <div className="hero-parallax-text absolute bottom-10 sm:bottom-16 md:bottom-20 inset-x-0 z-10 w-full overflow-hidden pointer-events-none select-none">
           <div className="flex w-full overflow-hidden">
             <div
               className="flex shrink-0 items-center min-w-full animate-marquee gap-10 sm:gap-16 pr-10 sm:pr-16"
@@ -566,7 +554,7 @@ export default function Home() {
               {[...Array(4)].map((_, i) => (
                 <span
                   key={`track-1-${i}`}
-                  className="font-black text-4xl sm:text-5xl md:text-6xl lg:text-6xl xl:text-6xl tracking-tight text-white/30 uppercase whitespace-nowrap drop-shadow-[0_2px_8px_rgba(0,0,0,0.2)]"
+                  className="font-black text-4xl sm:text-5xl md:text-6xl lg:text-6xl xl:text-6xl tracking-tight text-white/70 uppercase whitespace-nowrap drop-shadow-[0_2px_8px_rgba(0,0,0,0.2)]"
                 >
                   HIMASI ATMALUHUR KABINET REKSABUDAYA
                 </span>
@@ -580,7 +568,7 @@ export default function Home() {
               {[...Array(4)].map((_, i) => (
                 <span
                   key={`track-2-${i}`}
-                  className="font-black text-4xl sm:text-5xl md:text-6xl lg:text-6xl xl:text-6xl tracking-tight text-white/30 uppercase whitespace-nowrap drop-shadow-[0_2px_8px_rgba(0,0,0,0.2)]"
+                  className="font-black text-4xl sm:text-5xl md:text-6xl lg:text-6xl xl:text-6xl tracking-tight text-white/70 uppercase whitespace-nowrap drop-shadow-[0_2px_8px_rgba(0,0,0,0.2)]"
                 >
                   HIMASI ATMALUHUR KABINET REKSABUDAYA
                 </span>
@@ -899,23 +887,22 @@ export default function Home() {
 
       {/* SECTION: DAFTAR FITUR UTAMA (TOGGLE OPEN / CLOSED DARI DASHBOARD) */}
       {fiturConfig.showSection && (
-        <section id="fitur-utama" className="relative py-8 sm:py-2 px-4 sm:px-6 lg:px-12 bg-white w-full overflow-hidden scroll-mt-16">
+        <section id="fitur-utama" className="relative py-8 sm:py-10 px-4 sm:px-6 lg:px-12 bg-white w-full overflow-hidden scroll-mt-16">
           <ScrollReveal className="relative max-w-6xl mx-auto">
             <div className="mb-6 sm:mb-8">
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-[#00296E] tracking-tight">
+              <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-[#00296E] tracking-tight">
                 Daftar Fitur Utama
               </h2>
             </div>
 
-            {/* Cards Grid: 4 Fitur Utama (Status Open / Closed Dinamis dari Dashboard) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+            {/* Lembar Lipat: 4 Fitur Utama (Status Open / Closed Dinamis dari Dashboard) */}
+            <div className="fitur-list">
               {fiturConfig.items.map((card) => {
                 const IconComp = getFiturIcon(card.iconName);
                 const isOpen = card.isOpen;
                 const statusLabel = isOpen
                   ? (card.statusOpenText || "Lihat Selengkapnya")
                   : (card.statusClosedText || "Coming Soon");
-                const statusColor = isOpen ? "text-[#22c55e]" : "text-[#eb5f5f]";
                 const isLocked = !isOpen && card.lockWhenClosed;
 
                 const handleCardClick = (e: React.MouseEvent) => {
@@ -934,34 +921,22 @@ export default function Home() {
                     key={card.id}
                     href={card.href}
                     onClick={handleCardClick}
-                    className={`group relative flex flex-col justify-between p-6 sm:p-7 min-h-[160px] sm:min-h-[175px] rounded-2xl transition-all duration-300 select-none overflow-hidden ${
-                      isLocked
-                        ? "cursor-not-allowed opacity-95 hover:border-rose-400/40"
-                        : "cursor-pointer hover:-translate-y-1.5"
-                    }`}
-                    style={{
-                      background: "#00296E",
-                    }}
+                    className={`fitur-item ${isLocked ? "cursor-not-allowed" : "cursor-pointer"}`}
                     title={isLocked ? `${card.title} (${statusLabel})` : card.title}
                   >
-                    {/* Top: Icon + Title */}
-                    <div className="flex items-center gap-3.5 sm:gap-4">
-                      <IconComp className="w-8 h-8 text-white stroke-[2.2] shrink-0 group-hover:scale-105 transition-transform duration-300" />
-                      <h3 className="text-white font-bold text-base sm:text-lg tracking-tight leading-snug">
-                        {card.title}
-                      </h3>
-                    </div>
-
-                    {/* Bottom: Status Action Text */}
-                    <div className="mt-auto pt-6 flex items-center justify-between">
-                      <span className={`text-xs sm:text-sm font-semibold tracking-wide ${statusColor}`}>
-                        {statusLabel}
-                      </span>
-                      {!isOpen && (
-                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-400/30">
-                          Closed
-                        </span>
-                      )}
+                    <div className="fitur-face">
+                      <IconComp weight="duotone" className="fitur-icon" aria-hidden="true" />
+                      <div className="fitur-text">
+                        <h3 className="fitur-title">{card.title}</h3>
+                        <div className="fitur-meta">
+                          <span className="fitur-status">{statusLabel}</span>
+                          {!isOpen && (
+                            <span className="fitur-tag">Closed</span>
+                          )}
+                        </div>
+                      </div>
+                      {isOpen && <ArrowRight weight="bold" className="fitur-mark fitur-arrow" aria-hidden="true" />}
+                      {isLocked && <LockSimple weight="bold" className="fitur-mark" aria-hidden="true" />}
                     </div>
                   </Link>
                 );
@@ -1193,149 +1168,13 @@ export default function Home() {
         </ScrollReveal>
       </section>
 
-      {/* SECTION: PENGURUS HIMASI (INFINITE SMOOTH CAROUSEL BERJALAN SENDIRI) */}
-      <section id="pengurus-himasi" className="relative py-8 sm:py-10 px-4 sm:px-6 lg:px-12 bg-white w-full overflow-hidden scroll-mt-16">
-        <ScrollReveal className="relative max-w-6xl mx-auto">
-          {/* Header Section dengan Kontrol Arah & Link Struktur */}
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-8 sm:mb-10">
-            <div>
-              <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-[#00296E] tracking-tight">
-                Kabinet REKSABUDAYA
-              </h2>
-            </div>
-
-            {/* Tombol Aksi & Kontrol Arah Smooth Carousel */}
-            <div className="flex items-center gap-3 shrink-0 self-start md:self-end">
-              <Link
-                href="/profil"
-                className="hidden sm:inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#00296E] hover:text-[#0094E0] transition-colors mr-2 group/all"
-              >
-                <span>Lihat Struktur Kabinet</span>
-                <ArrowRight className="w-4 h-4 group-hover/all:translate-x-1 transition-transform" />
-              </Link>
-            </div>
-          </div>
-
-          {/* Infinite Smooth Carousel Track Container (Berjalan Sendiri Secara Smooth & Pause on Hover) */}
-          <div className="relative w-full max-w-full overflow-hidden select-none group/carousel py-2">
-            
-            {/* Left & Right Gradient Fade Masks */}
-            <div className="pointer-events-none absolute -left-4 sm:-left-8 -top-1 -bottom-1 w-14 sm:w-36 z-20 bg-gradient-to-r from-white via-white/90 to-transparent" />
-            <div className="pointer-events-none absolute -right-4 sm:-right-8 -top-1 -bottom-1 w-14 sm:w-36 z-20 bg-gradient-to-l from-white via-white/90 to-transparent" />
-
-            {/* Seamless Infinite Looping Track Container */}
-            <div
-              className="flex w-max"
-              onMouseEnter={() => setIsPengurusPaused(true)}
-              onMouseLeave={() => setIsPengurusPaused(false)}
-            >
-              {/* Track 1 */}
-              <div
-                className="flex shrink-0 items-center gap-5 sm:gap-6 animate-cards-marquee pr-5 sm:pr-6"
-                style={{
-                  animationDirection: pengurusDirection,
-                  animationPlayState: isPengurusPaused ? "paused" : "running",
-                }}
-              >
-                {displayPengurus.map((item, idx) => (
-                  <div
-                    key={`track1-${item.id}-${idx}`}
-                    className="w-[280px] sm:w-[320px] md:w-[350px] shrink-0"
-                  >
-                    <div className="relative aspect-[3/4] sm:aspect-[3/4.1] rounded-[24px] sm:rounded-[28px] bg-white border border-slate-200/90 hover:border-slate-300 shadow-sm hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 overflow-hidden group/card select-none flex flex-col justify-end">
-                      {/* Foto Pengurus Full */}
-                      <div className="absolute inset-0 bg-slate-100 overflow-hidden">
-                        <img
-                          src={item.image || "/DSC01203.jpg"}
-                          alt={item.nama}
-                          draggable={false}
-                          loading="lazy"
-                          decoding="async"
-                          onError={(e) => {
-                            (e.currentTarget as HTMLImageElement).src = "/DSC01203.jpg";
-                          }}
-                          className="w-full h-full object-cover object-top group-hover/card:scale-105 transition-transform duration-500 pointer-events-none"
-                        />
-                      </div>
-
-                      {/* Konten Bawah: Banner Biru untuk Nama + Subtitle Jabatan Sesuai Gambar Referensi */}
-                      <div className="relative z-10 p-4 sm:p-5 pb-5 sm:pb-6 flex flex-col items-start max-w-full">
-                        <div className="inline-block px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xs bg-gradient-to-r from-[#003B96] via-[#0055D4] to-[#FFFFFF]/20 max-w-full">
-                          <h3 className="text-white font-black text-sm sm:text-base lg:text-[17px] xl:text-[18px] tracking-wider uppercase drop-shadow-[0_2px_4px_rgba(0,0,0,0.55)] leading-tight select-none truncate max-w-full">
-                            {item.nama}
-                          </h3>
-                        </div>
-                        <p className="mt-1.5 sm:mt-2 text-white font-extrabold text-xs sm:text-[13px] tracking-[0.14em] uppercase select-none pl-0.5 drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] truncate max-w-full">
-                          {item.jabatan}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Track 2 (Duplikasi Seamless untuk Infinite Loop Mulus Tanpa Jeda) */}
-              <div
-                className="flex shrink-0 items-center gap-5 sm:gap-6 animate-cards-marquee pr-5 sm:pr-6"
-                aria-hidden="true"
-                style={{
-                  animationDirection: pengurusDirection,
-                  animationPlayState: isPengurusPaused ? "paused" : "running",
-                }}
-              >
-                {displayPengurus.map((item, idx) => (
-                  <div
-                    key={`track2-${item.id}-${idx}`}
-                    className="w-[280px] sm:w-[320px] md:w-[350px] shrink-0"
-                  >
-                    <div className="relative aspect-[3/4] sm:aspect-[3/4.1] rounded-[24px] sm:rounded-[28px] bg-white border border-slate-200/90 hover:border-slate-300 shadow-sm hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 overflow-hidden group/card select-none flex flex-col justify-end">
-                      {/* Foto Pengurus Full */}
-                      <div className="absolute inset-0 bg-slate-100 overflow-hidden">
-                        <img
-                          src={item.image || "/DSC01203.jpg"}
-                          alt={item.nama}
-                          draggable={false}
-                          loading="lazy"
-                          decoding="async"
-                          onError={(e) => {
-                            (e.currentTarget as HTMLImageElement).src = "/DSC01203.jpg";
-                          }}
-                          className="w-full h-full object-cover object-top group-hover/card:scale-105 transition-transform duration-500 pointer-events-none"
-                        />
-                      </div>
-
-                      {/* Konten Bawah: Banner Biru untuk Nama + Subtitle Jabatan Sesuai Gambar Referensi */}
-                      <div className="relative z-10 p-4 sm:p-5 pb-5 sm:pb-6 flex flex-col items-start max-w-full">
-                        <div className="inline-block px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xs bg-gradient-to-r from-[#003B96] via-[#0055D4] to-[#FFFFFF]/20 max-w-full">
-                          <h3 className="text-white font-black text-sm sm:text-base lg:text-[17px] xl:text-[18px] tracking-wider uppercase drop-shadow-[0_2px_4px_rgba(0,0,0,0.55)] leading-tight select-none truncate max-w-full">
-                            {item.nama}
-                          </h3>
-                        </div>
-                        <p className="mt-1.5 sm:mt-2 text-white font-extrabold text-xs sm:text-[13px] tracking-[0.14em] uppercase select-none pl-0.5 drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] truncate max-w-full">
-                          {item.jabatan}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-            </div>
-          </div>
-
-          {/* Mobile Link ke Struktur Lengkap */}
-          <div className="mt-6 text-center sm:hidden">
-            <Link
-              href="/profil"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#00296E] hover:text-[#0094E0]"
-            >
-              <span>Lihat Struktur Kabinet Lengkap</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-
-        </ScrollReveal>
-      </section>
+      {/* SECTION: PENGURUS HIMASI (SPOTLIGHT 3D) */}
+      <PengurusSpotlight
+        members={pengurusList}
+        loading={loadingPengurus}
+        error={pengurusError}
+        onRetry={retryPengurus}
+      />
 
       {/* SECTION: FORM ASPIRASI MAHASISWA */}
       <FormAspirasi />

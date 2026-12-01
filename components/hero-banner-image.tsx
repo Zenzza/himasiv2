@@ -44,11 +44,13 @@ export default function HeroBannerImage({
         - Pada viewport Mobile (< 768px): Browser otomatis memuat 'mobileImage' (rasio portrait/vertikal)
         - Pada viewport Desktop (>= 768px): Browser otomatis memuat 'desktopImage' (rasio landscape/horizontal)
       */}
-      <picture className="absolute inset-0 w-full h-full block">
+      <picture className="hero-parallax-photo absolute inset-0 w-full h-full block">
         {/* Source Khusus Layar Mobile (< 768px) */}
         <source
           media="(max-width: 767px)"
           srcSet={isMounted ? config.mobileImage : DEFAULT_HERO_BANNER.mobileImage}
+          width={800}
+          height={1422}
         />
 
         {/* Source Khusus Layar Tablet & Desktop (>= 768px) */}
@@ -61,6 +63,8 @@ export default function HeroBannerImage({
         <img
           src={isMounted ? config.desktopImage : DEFAULT_HERO_BANNER.desktopImage}
           alt={config.alt || DEFAULT_HERO_BANNER.alt}
+          width={2000}
+          height={1085}
           className={`w-full h-full object-cover ${
             config.mobilePosition || "object-center"
           } md:${config.desktopPosition || "object-[center_65%]"}`}
