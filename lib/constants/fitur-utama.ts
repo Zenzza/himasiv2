@@ -67,158 +67,105 @@ export const DEFAULT_FITUR_UTAMA: FiturUtamaSectionConfig = {
   ],
 };
 
-export const FITUR_UTAMA_STORAGE_KEY = "himasi_fitur_utama_config";
+// Key baru: key lama bisa berisi perubahan yang tidak pernah sampai ke database
+export const FITUR_UTAMA_STORAGE_KEY = "himasi_fitur_utama_live_cache";
 export const FITUR_UTAMA_UPDATE_EVENT = "himasi:fitur-utama-updated";
 
+const ROW_ID = "beranda";
+const COLUMNS = "show_section, items";
+
 /**
- * Mendapatkan konfigurasi Fitur Utama dari localStorage atau default
+ * Judul, tautan, ikon, dan urutan selalu dari kode, jadi data tersimpan tidak bisa mengarahkan pengunjung ke situs lain
+ */
+function parseFiturUtamaConfig(showSection: unknown, savedItems: unknown): FiturUtamaSectionConfig {
+  const saved: (Partial<Record<keyof FiturItemConfig, unknown>> | null)[] = Array.isArray(savedItems) ? savedItems : [];
+  const bool = (value: unknown, fallback: boolean) => (typeof value === "boolean" ? value : fallback);
+  const text = (value: unknown, fallback: string) => (typeof value === "string" && value.trim() ? value : fallback);
+
+  return {
+    showSection: bool(showSection, DEFAULT_FITUR_UTAMA.showSection),
+    items: DEFAULT_FITUR_UTAMA.items.map((item) => {
+      const found = saved.find((savedItem) => savedItem?.id === item.id);
+      return {
+        ...item,
+        isOpen: bool(found?.isOpen, item.isOpen),
+        statusOpenText: text(found?.statusOpenText, item.statusOpenText),
+        statusClosedText: text(found?.statusClosedText, item.statusClosedText),
+        lockWhenClosed: bool(found?.lockWhenClosed, item.lockWhenClosed !== false),
+      };
+    }),
+  };
+}
+
+/**
+ * Menyimpan salinan data yang sudah dikonfirmasi database, lalu menyiarkan custom event
+ */
+function cacheFiturUtamaConfig(config: FiturUtamaSectionConfig) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(FITUR_UTAMA_STORAGE_KEY, JSON.stringify(config));
+  } catch (err) {
+    console.warn("Gagal menyimpan salinan Fitur Utama di browser:", err);
+  }
+  window.dispatchEvent(new CustomEvent(FITUR_UTAMA_UPDATE_EVENT, { detail: config }));
+}
+
+/**
+ * Mendapatkan data live terakhir yang tersimpan di browser ini, atau default
  */
 export function getFiturUtamaConfig(): FiturUtamaSectionConfig {
-  if (typeof window === "undefined") {
-    return DEFAULT_FITUR_UTAMA;
-  }
-
+  if (typeof window === "undefined") return DEFAULT_FITUR_UTAMA;
   try {
-    const raw = localStorage.getItem(FITUR_UTAMA_STORAGE_KEY);
-    if (!raw) return DEFAULT_FITUR_UTAMA;
-    const parsed = JSON.parse(raw);
-
-    if (!parsed || !Array.isArray(parsed.items)) {
-      return DEFAULT_FITUR_UTAMA;
-    }
-
-    // Merge dengan default agar item baru tetap ada jika ada update skema
-    const mergedItems = DEFAULT_FITUR_UTAMA.items.map((defItem) => {
-      const found = parsed.items.find((p: FiturItemConfig) => p.id === defItem.id);
-      if (!found) return defItem;
-      return {
-        ...defItem,
-        ...found,
-        isOpen: typeof found.isOpen === "boolean" ? found.isOpen : defItem.isOpen,
-        statusOpenText: found.statusOpenText || defItem.statusOpenText,
-        statusClosedText: found.statusClosedText || defItem.statusClosedText,
-        lockWhenClosed: typeof found.lockWhenClosed === "boolean" ? found.lockWhenClosed : defItem.lockWhenClosed,
-      };
-    });
-
-    return {
-      showSection: typeof parsed.showSection === "boolean" ? parsed.showSection : DEFAULT_FITUR_UTAMA.showSection,
-      items: mergedItems,
-    };
+    const cached = JSON.parse(localStorage.getItem(FITUR_UTAMA_STORAGE_KEY) ?? "null");
+    return parseFiturUtamaConfig(cached?.showSection, cached?.items);
   } catch (err) {
-    console.warn("Gagal memuat konfigurasi Fitur Utama, menggunakan default:", err);
+    console.warn("Gagal memuat salinan Fitur Utama, menggunakan default:", err);
     return DEFAULT_FITUR_UTAMA;
   }
 }
 
 /**
- * Menyimpan konfigurasi Fitur Utama ke localStorage & menyiarkan custom event
+ * Mengambil data live dari database. Mengembalikan null jika gagal.
  */
-export function saveFiturUtamaConfig(config: Partial<FiturUtamaSectionConfig>): FiturUtamaSectionConfig {
-  const current = getFiturUtamaConfig();
-  const updated: FiturUtamaSectionConfig = {
-    ...current,
-    ...config,
-    items: config.items ? config.items : current.items,
-  };
-
-  if (typeof window !== "undefined") {
-    try {
-      localStorage.setItem(FITUR_UTAMA_STORAGE_KEY, JSON.stringify(updated));
-      window.dispatchEvent(new CustomEvent(FITUR_UTAMA_UPDATE_EVENT, { detail: updated }));
-    } catch (err) {
-      console.error("Gagal menyimpan konfigurasi Fitur Utama ke localStorage:", err);
-    }
-  }
-
-  // Coba sinkronkan ke Supabase jika tabel 'fitur_utama' sudah dibuat
-  syncFiturUtamaToSupabase(updated).catch(() => {});
-
-  return updated;
-}
-
-/**
- * Mereset konfigurasi Fitur Utama ke nilai default
- */
-export function resetFiturUtamaConfig(): FiturUtamaSectionConfig {
-  if (typeof window !== "undefined") {
-    try {
-      localStorage.removeItem(FITUR_UTAMA_STORAGE_KEY);
-      window.dispatchEvent(new CustomEvent(FITUR_UTAMA_UPDATE_EVENT, { detail: DEFAULT_FITUR_UTAMA }));
-    } catch (err) {
-      console.error("Gagal mereset konfigurasi Fitur Utama:", err);
-    }
-  }
-  return DEFAULT_FITUR_UTAMA;
-}
-
-/**
- * Mengambil data Fitur Utama dari Supabase Cloud (fallback ke localStorage)
- */
-export async function fetchFiturUtamaFromSupabase(): Promise<FiturUtamaSectionConfig> {
+export async function fetchFiturUtamaFromSupabase(): Promise<FiturUtamaSectionConfig | null> {
   try {
+    const { data, error } = await supabase.from("fitur_utama").select(COLUMNS).eq("id", ROW_ID).single();
+    if (error) throw error;
+
+    const config = parseFiturUtamaConfig(data.show_section, data.items);
+    cacheFiturUtamaConfig(config);
+    return config;
+  } catch (err) {
+    console.warn("Gagal memuat Fitur Utama dari database:", err);
+    return null;
+  }
+}
+
+/**
+ * Menyimpan ke database. Mengembalikan true hanya jika database mengonfirmasi perubahan.
+ */
+export async function saveFiturUtamaConfig(config: FiturUtamaSectionConfig): Promise<boolean> {
+  try {
+    const items = config.items.map(({ id, isOpen, statusOpenText, statusClosedText, lockWhenClosed }) => ({
+      id,
+      isOpen,
+      statusOpenText,
+      statusClosedText,
+      lockWhenClosed,
+    }));
     const { data, error } = await supabase
       .from("fitur_utama")
-      .select("*")
-      .order("urutan", { ascending: true });
+      .update({ show_section: config.showSection, items })
+      .eq("id", ROW_ID)
+      .select(COLUMNS)
+      // Tanpa single(), perubahan yang ditolak RLS terlihat berhasil: 0 baris tanpa error
+      .single();
+    if (error) throw error;
 
-    if (!error && data && data.length > 0) {
-      const items: FiturItemConfig[] = data.map((row: any) => ({
-        id: row.id,
-        title: row.title || "",
-        href: row.href || "",
-        iconName: row.icon_name || "Award",
-        isOpen: Boolean(row.is_open),
-        statusOpenText: row.status_open_text || "Lihat Selengkapnya",
-        statusClosedText: row.status_closed_text || "Coming Soon",
-        lockWhenClosed: row.lock_when_closed !== false,
-        urutan: row.urutan != null ? Number(row.urutan) : 0,
-      }));
-
-      const config: FiturUtamaSectionConfig = {
-        showSection: true,
-        items,
-      };
-
-      // Simpan cache ke localStorage
-      if (typeof window !== "undefined") {
-        try {
-          localStorage.setItem(FITUR_UTAMA_STORAGE_KEY, JSON.stringify(config));
-          window.dispatchEvent(new CustomEvent(FITUR_UTAMA_UPDATE_EVENT, { detail: config }));
-        } catch {}
-      }
-
-      return config;
-    }
+    cacheFiturUtamaConfig(parseFiturUtamaConfig(data.show_section, data.items));
+    return true;
   } catch (err) {
-    console.info("Info: Supabase tabel fitur_utama offline/belum dibuat, memakai cache lokal:", err);
+    console.error("Gagal menyimpan Fitur Utama ke database:", err);
+    return false;
   }
-
-  return getFiturUtamaConfig();
 }
-
-/**
- * Sinkronisasi konfigurasi ke tabel Supabase (jika tabel tersedia)
- */
-export async function syncFiturUtamaToSupabase(config: FiturUtamaSectionConfig): Promise<boolean> {
-  try {
-    const payload = config.items.map((item, idx) => ({
-      id: item.id,
-      title: item.title,
-      href: item.href,
-      is_open: item.isOpen,
-      status_open_text: item.statusOpenText,
-      status_closed_text: item.statusClosedText,
-      lock_when_closed: item.lockWhenClosed !== false,
-      urutan: item.urutan ?? idx + 1,
-      updated_at: new Date().toISOString(),
-    }));
-
-    const { error } = await supabase.from("fitur_utama").upsert(payload, { onConflict: "id" });
-    if (!error) return true;
-  } catch {
-    // Abaikan jika tabel belum ada di database Supabase
-  }
-  return false;
-}
-

@@ -72,13 +72,8 @@ CREATE POLICY "Pengurus dapat membaca profil"
 CREATE POLICY "Pengurus dapat mengupdate profil sendiri"
   ON public.profiles FOR UPDATE TO authenticated USING (auth.uid() = id);
 
-CREATE POLICY "Super admin dapat mengelola semua profil"
-  ON public.profiles FOR ALL TO authenticated USING (
-    EXISTS (
-      SELECT 1 FROM public.profiles p 
-      WHERE p.id = auth.uid() AND (p.role = 'super_admin' OR p.email = 'himasi@atmaluhur.ac.id')
-    )
-  );
+-- Policy Super Admin dan perlindungan role dibuat oleh supabase/migrations/20261201_secure_fitur_utama.sql.
+-- Jangan membaca public.profiles di dalam policy-nya sendiri, karena semua akses profil akan gagal.
 
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
@@ -321,43 +316,14 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN
     NULL;
   END;
-  BEGIN
-    ALTER PUBLICATION supabase_realtime ADD TABLE public.fitur_utama;
-  EXCEPTION WHEN OTHERS THEN
-    NULL;
-  END;
 END $$;
 
 
 -- ===================================================================
 -- 8. TABEL FITUR UTAMA BERANDA (TOGGLE STATUS OPEN / CLOSED)
 -- ===================================================================
-CREATE TABLE IF NOT EXISTS public.fitur_utama (
-  id TEXT PRIMARY KEY,
-  title TEXT NOT NULL,
-  href TEXT NOT NULL,
-  icon_name TEXT DEFAULT 'Award',
-  is_open BOOLEAN NOT NULL DEFAULT true,
-  status_open_text TEXT DEFAULT 'Lihat Selengkapnya',
-  status_closed_text TEXT DEFAULT 'Coming Soon',
-  lock_when_closed BOOLEAN DEFAULT true,
-  urutan INT DEFAULT 0,
-  updated_at TIMESTAMPTZ DEFAULT now() NOT NULL
-);
-
-GRANT ALL ON TABLE public.fitur_utama TO anon, authenticated, service_role;
-ALTER TABLE public.fitur_utama DISABLE ROW LEVEL SECURITY;
-
--- Seed Data Awal Fitur Utama Beranda
-INSERT INTO public.fitur_utama (id, title, href, icon_name, is_open, status_open_text, status_closed_text, lock_when_closed, urutan)
-VALUES
-  ('recruitment', 'Recruitment HIMASI', '/oprec', 'UserPlus', false, 'Lihat Selengkapnya', 'Coming Soon', true, 1),
-  ('order-baju', 'Order Baju Jurusan', '/order-baju', 'Shirt', false, 'Lihat Selengkapnya', 'Coming Soon', true, 2),
-  ('informasi', 'Pusat Informasi', '/prestasi', 'Trophy', false, 'Lihat Selengkapnya', 'Coming Soon', true, 3),
-  ('apresiasi', 'Apresia-SI', '/apresiasi', 'Award', true, 'Lihat Selengkapnya', 'Coming Soon', false, 4)
-ON CONFLICT (id) DO UPDATE SET
-  title = EXCLUDED.title,
-  href = EXCLUDED.href;
+-- Dibuat dengan akses aman oleh supabase/migrations/20261201_secure_fitur_utama.sql.
+-- Jangan menambahkan tabelnya di sini, karena akses aman tersebut bisa tertimpa.
 
 
 -- ===================================================================

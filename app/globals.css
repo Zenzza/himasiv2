@@ -85,23 +85,382 @@ body {
   animation-play-state: paused;
 }
 
-/* Infinite Smooth Cards Carousel / Marquee Pengurus HIMASI */
-@keyframes cardsMarquee {
-  0% {
-    transform: translate3d(0, 0, 0);
-  }
-  100% {
-    transform: translate3d(-100%, 0, 0);
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee {
+    animation: none;
   }
 }
 
-.animate-cards-marquee {
-  animation: cardsMarquee 55s linear infinite;
-  will-change: transform;
+/* Hero parallax: photo lags, text leads and fades before reaching faces */
+@keyframes heroParallaxPhoto {
+  to {
+    transform: translate3d(0, 15vh, 0);
+  }
 }
 
-.group\/carousel:hover .animate-cards-marquee {
-  animation-play-state: paused;
+@keyframes heroParallaxText {
+  to {
+    transform: translate3d(0, -5vh, 0);
+  }
+}
+
+@keyframes heroParallaxTextFade {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .hero-parallax-photo,
+    .hero-parallax-text {
+      /* Some Firefox versions need a nonzero duration; scroll sets the progress */
+      animation-duration: 1ms;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: scroll(root block);
+    }
+
+    .hero-parallax-photo {
+      animation-name: heroParallaxPhoto;
+      animation-range: 0 100vh;
+    }
+
+    .hero-parallax-text {
+      animation-name: heroParallaxText, heroParallaxTextFade;
+      animation-range: 0 100vh, 20vh 30vh;
+    }
+  }
+}
+
+/* Kabinet spotlight: --o is the card's place, --drag follows the pointer */
+.spotlight-stage {
+  --drag: 0;
+  --card-w: 255px;
+  --gap: 58%;
+  height: calc(var(--card-w) * 4 / 3 + 10px);
+  perspective: 1300px;
+  touch-action: pan-y pinch-zoom;
+}
+
+@media (min-width: 640px) {
+  .spotlight-stage {
+    --card-w: 315px;
+    --gap: 72%;
+  }
+}
+
+.spotlight-card {
+  --d: calc(var(--o) + var(--drag));
+  --x: max(var(--d), calc(-1 * var(--d)));
+  left: calc(50% - var(--card-w) / 2);
+  width: var(--card-w);
+  z-index: calc(100 - 10 * var(--x));
+  opacity: clamp(0, calc((2.7 - var(--x)) / 0.5), 1);
+  transform: translateX(calc(var(--d) * var(--gap))) translateZ(calc(var(--x) * -170px)) rotateY(calc(clamp(-1, var(--d), 1) * -34deg));
+  transition: transform 750ms cubic-bezier(0.16, 1, 0.3, 1), opacity 750ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.spotlight-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  opacity: calc(min(var(--x), 2) * 0.22);
+  transition: opacity 750ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.spotlight-dragging .spotlight-card,
+.spotlight-dragging .spotlight-card::after {
+  transition: none;
+}
+
+@starting-style {
+  .spotlight-card {
+    opacity: 0;
+  }
+}
+
+@keyframes spotlightName {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.spotlight-name {
+  animation: spotlightName 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotlight-card,
+  .spotlight-card::after {
+    transition: none;
+  }
+
+  .spotlight-name {
+    animation: none;
+  }
+}
+
+/* Fitur Lembar Lipat: stacked rows that fold vertically on phones, four pages that fold sideways from 768px.
+   Both layouts use the same transform steps, so changing between them stays smooth. */
+.fitur-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 4px 6px;
+  perspective: 900px;
+}
+
+.fitur-item {
+  --fold: 1;
+  --x: 16deg;
+  --y: 0deg;
+  --scale: 1, 1.04;
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 88px;
+  color: #00296E;
+  user-select: none;
+  pointer-events: none;
+  transform-style: preserve-3d;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fitur-item:nth-child(even) {
+  --fold: -1;
+}
+
+/* Pages overlap in page order, so lift the focused one or the next page hides its outline */
+.fitur-item:focus-visible {
+  z-index: 1;
+  outline: none;
+}
+
+/* The clickable area: folded like the page, so clicks match what people see.
+   It never turns, so moving edges cannot flicker. */
+.fitur-item::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  pointer-events: auto;
+}
+
+/* Each scale or width makes up for the tilt (1 / cos of the angle), so the folds still meet */
+.fitur-item::before,
+.fitur-face {
+  width: 100%;
+  transform: rotateX(calc(var(--fold) * var(--x))) rotateY(calc(var(--fold) * var(--y))) scale(var(--scale));
+}
+
+.fitur-face {
+  position: relative;
+  display: grid;
+  flex: none;
+  grid-template-columns: 44px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 16px 18px;
+  background: #E5F4FD;
+  pointer-events: none;
+  transition: transform 700ms cubic-bezier(0.16, 1, 0.3, 1), background-color 300ms ease-out;
+}
+
+.fitur-item:nth-child(even) .fitur-face {
+  background: #CBE8FA;
+}
+
+.fitur-icon {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+}
+
+.fitur-text {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+/* Text follows the visitor's font size. The vw limits keep "Recruitment" on one line. */
+.fitur-title {
+  font-size: min(1.0625rem, 5.5vw);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.fitur-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.fitur-status {
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.fitur-tag {
+  padding: 5px 7px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.fitur-mark {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+
+.fitur-arrow {
+  transition: transform 400ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* A turning page keeps its size, so it covers almost nothing beside it */
+.fitur-item:is(:active, :focus-visible) .fitur-face {
+  --x: 6deg;
+  --scale: 1, 1.0055;
+  background: #A9D8F7;
+}
+
+@media (hover: hover) {
+  .fitur-item:hover .fitur-face {
+    --x: 6deg;
+    --scale: 1, 1.0055;
+    background: #A9D8F7;
+  }
+
+  .fitur-item:hover .fitur-arrow {
+    transform: translateX(4px);
+  }
+}
+
+/* Inside the page, because a tilted page covers an outline around the link */
+.fitur-item:focus-visible .fitur-face {
+  outline: 3px solid #00296E;
+  outline-offset: -8px;
+}
+
+@media (min-width: 768px) {
+  .fitur-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 16px 18px 20px;
+    perspective: 1500px;
+  }
+
+  .fitur-item {
+    --x: 0deg;
+    --y: 24deg;
+    --scale: 1, 1;
+    min-height: 250px;
+  }
+
+  .fitur-item::before,
+  .fitur-face {
+    width: calc(109.46% + 1px);
+    margin-left: calc(-4.73% - 0.5px);
+  }
+
+  .fitur-face {
+    grid-template-rows: auto 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 18px;
+    padding: 18px 16px;
+  }
+
+  .fitur-item:is(:active, :focus-visible) .fitur-face {
+    --x: 0deg;
+    --y: 9deg;
+    --scale: 0.925, 1;
+  }
+
+  .fitur-icon {
+    width: 68px;
+    height: 68px;
+  }
+
+  .fitur-text {
+    align-self: end;
+    gap: 8px;
+  }
+
+  .fitur-title {
+    font-size: min(1.0625rem, 2.9vw);
+  }
+
+  .fitur-meta {
+    min-height: 26px;
+  }
+
+  .fitur-mark {
+    position: absolute;
+    top: 20px;
+    right: 18px;
+  }
+
+  @media (hover: hover) {
+    .fitur-item:hover .fitur-face {
+      --x: 0deg;
+      --y: 9deg;
+      --scale: 0.925, 1;
+    }
+  }
+}
+
+@media (min-width: 1024px) {
+  .fitur-list {
+    padding: 22px 26px 26px;
+  }
+
+  .fitur-item {
+    min-height: 300px;
+  }
+
+  .fitur-face {
+    gap: 32px;
+    padding: 30px 28px;
+  }
+
+  .fitur-icon {
+    width: 88px;
+    height: 88px;
+  }
+
+  .fitur-text {
+    gap: 14px;
+  }
+
+  .fitur-title {
+    font-size: clamp(min(1.25rem, 2.4vw), 2vw, 1.5625rem);
+  }
+
+  .fitur-mark {
+    top: 32px;
+    right: 30px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fitur-face,
+  .fitur-arrow {
+    transition: none;
+  }
 }
 
 /* Print Styles for PDF Rekap Absensi */
