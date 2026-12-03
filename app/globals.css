@@ -133,6 +133,56 @@ body {
   }
 }
 
+/* Hero tiles: white squares close the photo on scroll, bottom row first */
+.hero-tiles {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  pointer-events: none;
+}
+
+.hero-tile {
+  --exit: var(--exit-m);
+  position: relative;
+}
+
+@media (min-width: 768px) {
+  .hero-tiles {
+    grid-template-columns: repeat(10, 1fr);
+  }
+
+  .hero-tile {
+    --exit: var(--exit-d);
+  }
+}
+
+/* -1px overlap hides hairline gaps between fractional-width squares */
+.hero-tile::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  background: #ffffff;
+  opacity: 0;
+}
+
+@keyframes heroTileExit {
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .hero-tile::after {
+      animation-name: heroTileExit;
+      animation-duration: 1ms;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: scroll(root block);
+      animation-range: calc(10vh + var(--exit) * 40vh) calc(30vh + var(--exit) * 40vh);
+    }
+  }
+}
+
 /* Kabinet spotlight: --o is the card's place, --drag follows the pointer */
 .spotlight-stage {
   --drag: 0;
@@ -461,6 +511,37 @@ body {
   .fitur-arrow {
     transition: none;
   }
+}
+
+/* Kabar terkini laci: phones stack the news into the screen, wide screens put it on a layered stage */
+.laci-stack { perspective: 1200px; perspective-origin: 50% 0; padding-top: 78px; touch-action: pan-y; }
+.laci-card {
+  grid-area: 1 / 1;
+  transform-origin: 50% 100%;
+  transform: translateY(calc(var(--depth) * -26px)) translateZ(calc(var(--depth) * -90px)) rotateX(calc(var(--depth) * 3deg));
+  opacity: calc(1 - var(--depth) * 0.18);
+}
+.laci-card.is-buried { visibility: hidden; opacity: 0; }
+.laci-card.is-leaving { transform: translateY(90px) translateZ(140px) rotateX(-28deg); opacity: 0; pointer-events: none; }
+/* Next news piled beside the stage; back cards shrink toward the top so their edges peek above */
+.laci-next { perspective: 1000px; perspective-origin: 50% 0; }
+.laci-peek {
+  position: absolute; inset: 0;
+  transform-origin: 50% 0;
+  transform: translateY(calc(var(--depth) * -26px)) translateZ(calc(var(--depth) * -60px)) rotateX(calc(var(--depth) * 4deg));
+  opacity: calc(1 - var(--depth) * 0.22);
+}
+.laci-peek:hover, .laci-peek:focus-visible { translate: 0 -8px; }
+/* The archive card shows the edges of the older files filed behind it */
+.laci-peek.laci-archive { box-shadow: 10px -10px 0 -1px #fff, 10px -10px 0 0 #cbd5e1, 20px -20px 0 -1px #fff, 20px -20px 0 0 #cbd5e1; }
+.laci-progress { width: 100%; }
+@keyframes laciReaderIn { from { opacity: 0; transform: translateY(8px); } }
+@keyframes laciFill { from { width: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .laci-card { transition: transform 700ms cubic-bezier(.2, .8, .2, 1), opacity 700ms cubic-bezier(.2, .8, .2, 1); }
+  .laci-peek { transition: transform 600ms cubic-bezier(.2, .8, .2, 1), opacity 400ms ease, translate 250ms ease; }
+  .laci-progress { animation: laciFill linear both; } /* duration set inline from AUTOPLAY_MS */
+  .laci-reader { animation: laciReaderIn 450ms cubic-bezier(.2, .8, .2, 1) both; }
 }
 
 /* Print Styles for PDF Rekap Absensi */

@@ -176,6 +176,8 @@ export default function BeritaManager({
       return;
     }
 
+    // Pratinjau base64 tidak boleh ikut tersimpan ke database bila upload gagal
+    const previousImage = formBeritaImage;
     setUploadingBeritaImage(true);
     try {
       const { optimizedBlob, base64Url } = await new Promise<{
@@ -246,7 +248,8 @@ export default function BeritaManager({
           .upload(filePath, optimizedBlob, {
             contentType: "image/jpeg",
             cacheControl: "3600",
-            upsert: true,
+            // upsert butuh policy UPDATE yang tidak dimiliki bucket foto-berita; nama file sudah unik
+            upsert: false,
           });
 
         if (!error && data) {
@@ -260,7 +263,7 @@ export default function BeritaManager({
             .upload(`berita_${filePath}`, optimizedBlob, {
               contentType: "image/jpeg",
               cacheControl: "3600",
-              upsert: true,
+              upsert: false,
             });
           if (!pError && pData) {
             const { data: pubData } = supabase.storage
@@ -277,10 +280,12 @@ export default function BeritaManager({
         setFormBeritaImage(uploadedUrl);
         showToast("Foto sampul berhasil diunggah ke Supabase Storage!");
       } else {
-        showToast("Foto berhasil dimuat & siap disimpan!");
+        setFormBeritaImage(previousImage);
+        showToast("Gagal mengunggah foto sampul ke Storage. Silakan coba lagi.");
       }
     } catch (err) {
       console.error("Gagal memproses upload foto berita:", err);
+      setFormBeritaImage(previousImage);
       showToast("Gagal memproses file foto.");
     } finally {
       setUploadingBeritaImage(false);
@@ -424,7 +429,8 @@ export default function BeritaManager({
   const handleTogglePublished = async (item: BeritaItem) => {
     try {
       const nextStatus = !item.is_published;
-      await togglePublishedBerita(item.id, nextStatus);
+      // togglePublishedBerita menerima status SAAT INI lalu membaliknya sendiri
+      await togglePublishedBerita(item.id, item.is_published);
       const updated = beritaList.map((b) =>
         String(b.id) === String(item.id)
           ? {
@@ -1223,7 +1229,7 @@ export default function BeritaManager({
                 </button>
                 <button
                   type="submit"
-                  disabled={savingBerita}
+                  disabled={savingBerita || uploadingBeritaImage}
                   className="px-5 py-2 rounded-none bg-[#00296E] dark:bg-[#38BDF8] hover:bg-[#001f54] dark:hover:bg-[#0284C7] text-white dark:text-[#001740] text-xs font-bold transition-all shadow-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   {savingBerita ? (

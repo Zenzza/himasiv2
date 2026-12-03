@@ -235,7 +235,8 @@ export async function createBerita(
       .select()
       .single();
 
-    if (!error && data) {
+    if (error) throw new Error(error.message);
+    if (data) {
       createdItem = {
         id: data.id,
         title: data.title,
@@ -255,7 +256,9 @@ export async function createBerita(
       };
     }
   } catch (err) {
-    console.warn("[Berita] Gagal insert ke Supabase, menyimpan ke cache lokal:", err);
+    // Jangan telan error: dashboard harus menampilkannya, bukan melapor "berhasil" lalu hanya menyimpan ke cache lokal
+    console.warn("[Berita] Gagal insert ke Supabase:", err);
+    throw err;
   }
 
   const current = getLocalCache();
@@ -291,14 +294,16 @@ export async function updateBerita(
       .select()
       .single();
 
-    if (!error && data) {
+    if (error) throw new Error(error.message);
+    if (data) {
       const current = getLocalCache();
       const updated = current.map((b) => (String(b.id) === String(id) ? { ...b, ...data } : b));
       saveLocalCache(updated);
       return data;
     }
   } catch (err) {
-    console.warn("[Berita] Update Supabase gagal, memperbarui cache lokal:", err);
+    console.warn("[Berita] Update Supabase gagal:", err);
+    throw err;
   }
 
   const current = getLocalCache();
@@ -340,11 +345,10 @@ export async function updateBeritaStatus(
 export async function deleteBerita(id: number | string): Promise<boolean> {
   try {
     const { error } = await supabase.from("berita").delete().eq("id", id);
-    if (error) {
-      console.warn("[Berita] Supabase delete error:", error.message);
-    }
+    if (error) throw new Error(error.message);
   } catch (err) {
     console.warn("[Berita] Delete Supabase gagal:", err);
+    throw err;
   }
 
   const current = getLocalCache();

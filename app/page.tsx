@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
   CalendarBlank,
@@ -8,8 +8,6 @@ import {
   Users,
   CaretDown,
   CaretUp,
-  CaretLeft,
-  CaretRight,
   Play,
   Clock,
   ArrowRight,
@@ -18,8 +16,6 @@ import {
   UserPlus,
   TShirt,
   Trophy,
-  ShareNetwork,
-  DotsThree,
   Check,
   Smiley,
   Stack,
@@ -32,7 +28,9 @@ import dynamic from "next/dynamic";
 import Footer from "@/components/footer";
 import ScrollReveal from "@/components/scroll-reveal";
 import HeroBannerImage from "@/components/hero-banner-image";
+import HeroTiles from "@/components/hero-tiles";
 import PengurusSpotlight from "@/components/pengurus-spotlight";
+import BeritaLaci from "@/components/berita-laci";
 import FloatingAlert, { type FloatingAlertType } from "@/components/ui/floating-alert";
 
 // Dynamic Imports untuk komponen below-the-fold & modal guna memangkas initial bundle
@@ -49,7 +47,7 @@ const HomepagePopup = dynamic(() => import("@/components/homepage-popup"), {
 });
 import { type BeritaItem, FALLBACK_BERITA } from "@/lib/types/berita";
 import { getPublishedBerita } from "@/lib/supabase/berita";
-import { formatBeritaDate } from "@/lib/utils/slug";
+import { HOME_NEWS_LIMIT } from "@/lib/utils/berita-laci";
 import { supabase } from "@/lib/supabase/client";
 import {
   type PengurusMember,
@@ -198,30 +196,8 @@ export default function Home() {
     }
     return true;
   });
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [transitionEnabled, setTransitionEnabled] = useState(true);
-  const [isTransitioning, setIsTransitioning] = useState(false);
   const [copiedToast, setCopiedToast] = useState(false);
-  const [isDesktop, setIsDesktop] = useState(false);
 
-  // Clones Count dinamis
-  const clonesCount = useMemo(() => {
-    if (newsList.length <= 2) return 0;
-    return Math.min(4, newsList.length);
-  }, [newsList.length]);
-
-  // Slides dinamis dengan clones untuk infinite looping mulus
-  const slides = useMemo(() => {
-    if (newsList.length === 0) return [];
-    if (newsList.length <= 2) {
-      return newsList.map((item, idx) => ({ ...item, uniqueKey: `single-${idx}` }));
-    }
-    return [
-      ...newsList.slice(-clonesCount).map((item, idx) => ({ ...item, uniqueKey: `clone-before-${idx}` })),
-      ...newsList.map((item, idx) => ({ ...item, uniqueKey: `real-${idx}` })),
-      ...newsList.slice(0, clonesCount).map((item, idx) => ({ ...item, uniqueKey: `clone-after-${idx}` })),
-    ];
-  }, [newsList, clonesCount]);
 
   // Memuat data berita live dari Supabase / cache lokal
   useEffect(() => {
@@ -256,125 +232,8 @@ export default function Home() {
     };
   }, []);
 
-  // Update currentIndex ke clonesCount saat berita termuat
-  useEffect(() => {
-    setCurrentIndex(clonesCount);
-  }, [clonesCount]);
-
-  // State untuk Drag & Swipe Geser (Mouse & Touch)
-  const [isDragging, setIsDragging] = useState(false);
-  const [startX, setStartX] = useState(0);
-  const [dragOffset, setDragOffset] = useState(0);
-  const [hasMoved, setHasMoved] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
-
   // State untuk Section FAQ (default item 1 terbuka sesuai referensi)
   const [openFaqId, setOpenFaqId] = useState<number | null>(1);
-
-  // Deteksi ukuran layar (tablet/desktop: 2 kolom per view, mobile: 1 kolom)
-  useEffect(() => {
-    const updateMedia = () => {
-      setIsDesktop(window.innerWidth >= 768);
-    };
-    updateMedia();
-    window.addEventListener("resize", updateMedia, { passive: true });
-    return () => window.removeEventListener("resize", updateMedia);
-  }, []);
-
-  // Re-enable transition setelah snap tanpa transisi selesai
-  useEffect(() => {
-    if (!transitionEnabled) {
-      const id1 = requestAnimationFrame(() => {
-        const id2 = requestAnimationFrame(() => {
-          setTransitionEnabled(true);
-        });
-        return () => cancelAnimationFrame(id2);
-      });
-      return () => cancelAnimationFrame(id1);
-    }
-  }, [transitionEnabled]);
-
-  // Fungsi Navigasi Maju (Next)
-  const handleNext = () => {
-    if (isTransitioning || newsList.length <= 1) return;
-    setIsTransitioning(true);
-    setTransitionEnabled(true);
-    setCurrentIndex((prev) => prev + 1);
-  };
-
-  // Fungsi Navigasi Mundur (Prev)
-  const handlePrev = () => {
-    if (isTransitioning || newsList.length <= 1) return;
-    setIsTransitioning(true);
-    setTransitionEnabled(true);
-    setCurrentIndex((prev) => prev - 1);
-  };
-
-  // Logika Infinite Loop Reset pada boundary clone
-  const handleTransitionEnd = () => {
-    setIsTransitioning(false);
-    if (newsList.length <= 2) return;
-    if (currentIndex >= clonesCount + newsList.length) {
-      // Sampai di clone setelah item akhir -> reset instan ke awal tanpa transisi
-      setTransitionEnabled(false);
-      setCurrentIndex((prev) => prev - newsList.length);
-    } else if (currentIndex < clonesCount) {
-      // Sampai di clone sebelum item awal -> reset instan ke akhir tanpa transisi
-      setTransitionEnabled(false);
-      setCurrentIndex((prev) => prev + newsList.length);
-    }
-  };
-
-  // Auto-play infinite carousel setiap 5.5 detik saat tidak di-hover dan tidak di-drag
-  useEffect(() => {
-    if (isHovered || isDragging || newsList.length <= 1) return;
-    const interval = setInterval(() => {
-      handleNext();
-    }, 5500);
-    return () => clearInterval(interval);
-  }, [isHovered, isDragging, currentIndex, isTransitioning, newsList.length]);
-
-  // Handler Drag & Geser Mouse / Touch
-  const handleDragStart = (clientX: number) => {
-    if (isTransitioning || newsList.length <= 1) return;
-    setIsDragging(true);
-    setStartX(clientX);
-    setDragOffset(0);
-    setHasMoved(false);
-  };
-
-  const handleDragMove = (clientX: number) => {
-    if (!isDragging) return;
-    const diff = clientX - startX;
-    setDragOffset(diff);
-    if (Math.abs(diff) > 6) {
-      setHasMoved(true);
-    }
-  };
-
-  const handleDragEnd = () => {
-    if (!isDragging) return;
-    setIsDragging(false);
-    if (dragOffset < -50) {
-      handleNext();
-    } else if (dragOffset > 50) {
-      handlePrev();
-    }
-    setDragOffset(0);
-  };
-
-  // Titik aktif pagination yang diselaraskan dengan indeks asli berita
-  const activeDotIndex =
-    newsList.length > 0
-      ? ((currentIndex - clonesCount) % newsList.length + newsList.length) % newsList.length
-      : 0;
-
-  const goToDot = (dotIdx: number) => {
-    if (isTransitioning || newsList.length <= 1) return;
-    setIsTransitioning(true);
-    setTransitionEnabled(true);
-    setCurrentIndex(clonesCount + dotIdx);
-  };
 
   const handleShare = (article: BeritaItem) => {
     const articleUrl =
@@ -529,6 +388,7 @@ export default function Home() {
         
         {/* 1. Responsive Hero Banner System (Background Desktop & Mobile Berbeda) */}
         <HeroBannerImage />
+        <HeroTiles />
 
         {/* 3. Ajakan Scroll: Simbol panah mengarah ke bawah memantul kecil di tengah bawah */}
         <button
@@ -536,7 +396,7 @@ export default function Home() {
           onClick={() => {
             document.getElementById("ikhtisar")?.scrollIntoView({ behavior: "smooth" });
           }}
-          className="absolute bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center justify-center p-2 rounded-full cursor-pointer focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#00296E] focus-visible:ring-3 focus-visible:ring-white group select-none animate-bounce motion-reduce:animate-none"
+          className="absolute bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-20 focus-visible:z-30 flex flex-col items-center justify-center p-2 rounded-full cursor-pointer focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#00296E] focus-visible:ring-3 focus-visible:ring-white group select-none animate-bounce motion-reduce:animate-none"
           aria-label="Scroll ke konten bawah"
         >
           <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/85 hover:bg-white backdrop-blur-md border border-slate-200/80 shadow-md hover:shadow-lg flex items-center justify-center transition-all duration-200 group-hover:scale-110 group-active:scale-95">
@@ -947,225 +807,9 @@ export default function Home() {
         </section>
       )}
 
-      {/* SECTION: BERITA & INFORMASI TERKINI (CAROUSEL SESUAI REFERENSI) */}
-      <section id="berita-informasi" className="relative py-14 sm:py-20 px-4 sm:px-6 lg:px-12 bg-[#FFFFFF] w-full overflow-hidden ">
-        <ScrollReveal className="relative max-w-6xl mx-auto">
-          {/* Header Section dengan Navigasi Carousel */}
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-8 sm:mb-10">
-            <div>
-              <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-[#00296E] tracking-tight">
-                Kabar Terkini HIMASI
-              </h2>
-            </div>
-
-            {/* Tombol Aksi & Navigasi Arrow */}
-            <div className="flex items-center gap-3 shrink-0 self-start md:self-end">
-              <Link
-                href="/berita"
-                className="hidden sm:inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#00296E] hover:text-[#0094E0] transition-colors mr-2 group/all"
-              >
-                <span>Lihat Semua Berita</span>
-                <ArrowRight className="w-4 h-4 group-hover/all:translate-x-1 transition-transform" />
-              </Link>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handlePrev}
-                  className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-white border border-slate-200/90 hover:border-[#00296E] hover:bg-[#00296E] hover:text-white text-[#00296E] flex items-center justify-center shadow-sm hover:shadow-md transition-all active:scale-95 cursor-pointer"
-                  aria-label="Berita Sebelumnya"
-                >
-                  <CaretLeft className="w-5 h-5" weight="bold" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleNext}
-                  className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-white border border-slate-200/90 hover:border-[#00296E] hover:bg-[#00296E] hover:text-white text-[#00296E] flex items-center justify-center shadow-sm hover:shadow-md transition-all active:scale-95 cursor-pointer"
-                  aria-label="Berita Selanjutnya"
-                >
-                  <CaretRight className="w-5 h-5" weight="bold" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Carousel Slider Card Container: 2 Kolom Card Per View (Infinite & Geser Drag/Swipe) */}
-          {loadingNews ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 select-none">
-              {[1, 2].map((i) => (
-                <div key={i} className="px-2 sm:px-3 animate-pulse">
-                  <div className="bg-slate-50 rounded-[24px] sm:rounded-[28px] p-4 sm:p-5 border border-slate-100 flex flex-col sm:flex-row gap-4 sm:gap-4.5 items-stretch h-full">
-                    <div className="w-full sm:w-[155px] md:w-[165px] lg:w-[185px] aspect-[16/10] sm:aspect-square shrink-0 rounded-[18px] sm:rounded-[20px] bg-slate-200" />
-                    <div className="flex-1 flex flex-col justify-between py-1 space-y-3">
-                      <div className="space-y-2">
-                        <div className="w-20 h-4 bg-slate-200 rounded-full" />
-                        <div className="w-full h-5 bg-slate-200 rounded" />
-                        <div className="w-3/4 h-5 bg-slate-200 rounded" />
-                        <div className="w-full h-3.5 bg-slate-200 rounded mt-2" />
-                        <div className="w-5/6 h-3.5 bg-slate-200 rounded" />
-                      </div>
-                      <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                        <div className="w-24 h-3 bg-slate-200 rounded" />
-                        <div className="flex gap-2">
-                          <div className="w-8 h-8 rounded-full bg-slate-200" />
-                          <div className="w-8 h-8 rounded-full bg-slate-200" />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : slides.length > 0 ? (
-            <div
-              className={`relative w-full max-w-full overflow-hidden select-none ${
-                isDragging ? "cursor-grabbing" : "cursor-grab"
-              }`}
-              onMouseDown={(e) => handleDragStart(e.clientX)}
-              onMouseMove={(e) => handleDragMove(e.clientX)}
-              onMouseUp={handleDragEnd}
-              onMouseLeave={() => {
-                handleDragEnd();
-                setIsHovered(false);
-              }}
-              onMouseEnter={() => setIsHovered(true)}
-              onTouchStart={(e) => handleDragStart(e.touches[0].clientX)}
-              onTouchMove={(e) => handleDragMove(e.touches[0].clientX)}
-              onTouchEnd={handleDragEnd}
-            >
-              <div
-                className="flex"
-                onTransitionEnd={handleTransitionEnd}
-                style={{
-                  transform: isDragging
-                    ? `translateX(calc(-${currentIndex * (isDesktop ? 50 : 100)}% + ${dragOffset}px))`
-                    : `translateX(-${currentIndex * (isDesktop ? 50 : 100)}%)`,
-                  transition: isDragging
-                    ? "none"
-                    : transitionEnabled
-                    ? "transform 450ms cubic-bezier(0.25, 1, 0.5, 1)"
-                    : "none",
-                }}
-              >
-                {slides.map((item) => (
-                  <div
-                    key={item.uniqueKey}
-                    className="w-full md:w-1/2 shrink-0 px-2 sm:px-3"
-                    onClickCapture={(e) => {
-                      if (hasMoved) {
-                        e.preventDefault();
-                        e.stopPropagation();
-                      }
-                    }}
-                  >
-                    {/* Card Component Sesuai Referensi Gambar */}
-                    <div className="bg-slate-50 rounded-[24px] sm:rounded-[28px] p-4 sm:p-5 border border-slate-100 hover:border-slate-200/80 flex flex-col sm:flex-row gap-4 sm:gap-4.5 items-stretch transition-all duration-300 h-full">
-                      
-                      {/* Sisi Kiri: Gambar dengan Tag Kategori Sesuai Gambar Referensi */}
-                      <Link
-                        href={`/berita/${item.slug}`}
-                        draggable={false}
-                        className="relative w-full sm:w-[155px] md:w-[165px] lg:w-[185px] aspect-[16/10] sm:aspect-square shrink-0 rounded-[18px] sm:rounded-[20px] overflow-hidden bg-slate-900 group/img select-none block"
-                      >
-                        <img
-                          src={item.image_url}
-                          alt={item.title}
-                          draggable={false}
-                          loading="lazy"
-                          decoding="async"
-                          className="w-full h-full object-cover group-hover/img:scale-105 transition-transform duration-500 pointer-events-none"
-                        />
-                        {/* Tag Kategori (seperti #science pada gambar referensi) */}
-                        <span className="absolute top-2.5 left-2.5 z-10 px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-white/95 bg-black/45 backdrop-blur-md border border-white/10 tracking-wide pointer-events-none">
-                          #{item.category_key || "berita"}
-                        </span>
-                      </Link>
-
-                      {/* Sisi Kanan: Judul, Deskripsi, Penulis, dan Tombol Aksi */}
-                      <div className="flex-1 flex flex-col justify-between py-0.5 min-w-0">
-                        <div>
-                          <Link href={`/berita/${item.slug}`} draggable={false}>
-                            <h3 className="text-base sm:text-[17px] lg:text-lg font-bold text-[#00296E] hover:text-[#0094E0] transition-colors leading-snug line-clamp-2 cursor-pointer">
-                              {item.title}
-                            </h3>
-                          </Link>
-                          <p className="mt-2 text-slate-500 text-xs sm:text-[13px] leading-relaxed line-clamp-2 sm:line-clamp-3 font-normal">
-                            {item.excerpt}
-                          </p>
-                        </div>
-
-                        {/* Bar Bawah: Tanggal & Action Buttons */}
-                        <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                          <span className="text-[11px] text-slate-400 font-medium">
-                            {formatBeritaDate(item.published_at)}
-                          </span>
-
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => handleShare(item)}
-                              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#00296E] hover:bg-[#0094E0] text-white flex items-center justify-center shadow-sm hover:shadow-md transition-all hover:scale-105 active:scale-95 cursor-pointer"
-                              aria-label="Bagikan Berita"
-                              title="Bagikan Tautan Berita"
-                            >
-                              <ShareNetwork className="w-3.5 h-3.5 sm:w-4 sm:h-4" weight="bold" />
-                            </button>
-                            <Link
-                              href={`/berita/${item.slug}`}
-                              draggable={false}
-                              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border border-slate-200 hover:border-[#00296E] hover:bg-slate-50 text-slate-700 flex items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-pointer"
-                              aria-label="Baca Selengkapnya"
-                              title="Detail Berita"
-                            >
-                              <DotsThree className="w-4 h-4 sm:w-4.5 sm:h-4.5" weight="bold" />
-                            </Link>
-                          </div>
-                        </div>
-
-                      </div>
-
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="py-12 text-center bg-slate-50 rounded-2xl border border-slate-100">
-              <p className="text-slate-500 text-sm">Belum ada kabar berita terbaru.</p>
-            </div>
-          )}
-
-          {/* Indikator Titik Pagination Carousel */}
-          {!loadingNews && newsList.length > 1 && (
-            <div className="mt-6 sm:mt-8 flex items-center justify-center gap-2">
-              {newsList.map((_, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => goToDot(idx)}
-                  className={`transition-all duration-300 rounded-full cursor-pointer ${
-                    activeDotIndex === idx
-                      ? "w-8 h-2.5 bg-[#00296E]"
-                      : "w-2.5 h-2.5 bg-slate-300 hover:bg-slate-400"
-                  }`}
-                  aria-label={`Ke slide ${idx + 1}`}
-                />
-              ))}
-            </div>
-          )}
-
-          {/* Mobile Link ke Semua Berita */}
-          <div className="mt-6 text-center sm:hidden">
-            <Link
-              href="/berita"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#00296E] hover:text-[#0094E0]"
-            >
-              <span>Lihat Semua Berita</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-
-        </ScrollReveal>
+      {/* SECTION: BERITA & INFORMASI TERKINI (TUMPUKAN KARTU 3D DI HP, LACI ARSIP 3D DI DESKTOP) */}
+      <section id="berita-informasi" className="relative py-14 sm:py-20 px-4 sm:px-6 lg:px-12 bg-[#FFFFFF] w-full overflow-hidden">
+        <BeritaLaci news={newsList.slice(0, HOME_NEWS_LIMIT)} loading={loadingNews} onShare={handleShare} />
       </section>
 
       {/* SECTION: PENGURUS HIMASI (SPOTLIGHT 3D) */}
