@@ -5,6 +5,7 @@
  */
 
 import { supabase } from "@/lib/supabase/client";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordAuditLog } from "@/lib/supabase/audit-log";
 import {
   type AspirasiItem,
@@ -249,10 +250,10 @@ export async function getAspirasiList(filter?: AspirasiFilter): Promise<Aspirasi
 /**
  * Mengambil record aspirasi tunggal berdasarkan ID
  */
-export async function getAspirasiById(id: string): Promise<AspirasiItem | null> {
+export async function getAspirasiById(id: string, client: SupabaseClient = supabase): Promise<AspirasiItem | null> {
   if (isSupabaseConfigured()) {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await client
         .from("aspirasi")
         .select("*")
         .eq("id", id)
@@ -362,7 +363,8 @@ export async function updateAspirasiStatus(
  */
 export async function selesaikanAspirasi(
   id: string,
-  input: SelesaikanAspirasiInput
+  input: SelesaikanAspirasiInput,
+  client: SupabaseClient = supabase
 ): Promise<AspirasiItem> {
   if (!input || typeof input.jawaban_admin !== "string" || !input.jawaban_admin.trim()) {
     throw new Error("Jawaban admin wajib diisi untuk menyelesaikan aspirasi");
@@ -372,7 +374,7 @@ export async function selesaikanAspirasi(
 
   if (isSupabaseConfigured()) {
     try {
-      const { data } = await supabase.from("aspirasi").select("*").eq("id", id).maybeSingle();
+      const { data } = await client.from("aspirasi").select("*").eq("id", id).maybeSingle();
       if (data) currentItem = mapRowToItem(data);
     } catch (err) {
       console.warn("[aspirasi] Supabase get item failed, check local:", err);
@@ -401,7 +403,7 @@ export async function selesaikanAspirasi(
 
   if (isSupabaseConfigured()) {
     try {
-      let res = await supabase
+      let res = await client
         .from("aspirasi")
         .update({
           status: "selesai",
@@ -424,7 +426,7 @@ export async function selesaikanAspirasi(
           res.error.message?.includes("column"))
       ) {
         console.warn("[aspirasi] Kolom baru belum ada di Supabase, update ke catatan_pengurus...");
-        res = await supabase
+        res = await client
           .from("aspirasi")
           .update({
             status: "selesai",
@@ -472,7 +474,7 @@ export async function selesaikanAspirasi(
     aksi: `Menyelesaikan aspirasi tiket ${resultItem.nomor_tiket || id} dengan tanggapan resmi`,
     status: "berhasil",
     detail: `Tanggapan: ${cleanedJawaban.slice(0, 100)}`,
-  }).catch((err) => console.warn("[aspirasi] Gagal mencatat audit log selesaikan:", err));
+  }, client).catch((err) => console.warn("[aspirasi] Gagal mencatat audit log selesaikan:", err));
 
   return resultItem;
 }
@@ -482,11 +484,12 @@ export async function selesaikanAspirasi(
  */
 export async function updateAspirasiEmailStatus(
   id: string,
-  status_email: AspirasiEmailStatus
+  status_email: AspirasiEmailStatus,
+  client: SupabaseClient = supabase
 ): Promise<AspirasiItem> {
   if (isSupabaseConfigured()) {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await client
         .from("aspirasi")
         .update({ status_email })
         .eq("id", id)
@@ -584,19 +587,17 @@ export async function createAspirasi(input: {
 
   if (isSupabaseConfigured()) {
     try {
+      // Tanpa meminta baris balik: pengunjung tidak boleh membaca aspirasi (RLS), jadi id dan tiket dibuat di klien
       // 1. Coba insert dengan field lengkap terlebih dahulu (jika migrasi sudah dijalankan)
-      let res = await supabase
-        .from("aspirasi")
-        .insert({
-          email: newItem.email,
-          angkatan: newItem.angkatan,
-          pesan: newItem.pesan,
-          status: "baru",
-          nomor_tiket: generatedTicket,
-          status_email: "belum_dikirim",
-        })
-        .select()
-        .single();
+      let res = await supabase.from("aspirasi").insert({
+        id: newItem.id,
+        email: newItem.email,
+        angkatan: newItem.angkatan,
+        pesan: newItem.pesan,
+        status: "baru",
+        nomor_tiket: generatedTicket,
+        status_email: "belum_dikirim",
+      });
 
       // 2. Jika skema di Supabase belum memiliki kolom nomor_tiket atau status_email (PGRST204 / 42703)
       if (
@@ -608,24 +609,20 @@ export async function createAspirasi(input: {
         console.warn(
           "[aspirasi] Kolom lanjutan belum ada di Supabase, melakukan insert dengan kolom kompatibel..."
         );
-        res = await supabase
-          .from("aspirasi")
-          .insert({
-            email: newItem.email,
-            angkatan: newItem.angkatan,
-            pesan: newItem.pesan,
-            status: "baru",
-          })
-          .select()
-          .single();
+        res = await supabase.from("aspirasi").insert({
+          id: newItem.id,
+          email: newItem.email,
+          angkatan: newItem.angkatan,
+          pesan: newItem.pesan,
+          status: "baru",
+        });
       }
 
-      if (!res.error && res.data) {
-        const mapped = mapRowToItem(res.data);
+      if (!res.error) {
         const local = getLocalAspirasi();
-        saveLocalAspirasi([mapped, ...local]);
-        resultItem = mapped;
-      } else if (res.error) {
+        saveLocalAspirasi([newItem, ...local]);
+        resultItem = newItem;
+      } else {
         console.error("[aspirasi] Supabase insert failed:", res.error);
       }
     } catch (err) {

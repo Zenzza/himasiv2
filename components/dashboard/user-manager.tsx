@@ -43,9 +43,13 @@ const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
     "Akses penuh tanpa batas: Pengelolaan teknis, Database Supabase, dan Manajemen Hak Pengguna.",
   bph: "Pimpinan organisasi: Monitoring ringkasan, absensi QR, rekapitulasi PDF, aspirasi, dan dokumen.",
   medkominfo:
-    "Editor & Pengelola Harian: Meninjau (Acc/Tolak) draf berita, kalender, banner, dan dokumen publik.",
-  humas_biskraf:
-    "Kontributor Konten: Membuat draf konten berita, agenda, dan showcase (membutuhkan persetujuan Medkominfo sebelum tayang).",
+    "Editor & Pengelola Harian: Meninjau (Acc/Tolak) draf berita, kalender, kartu QR, dan dokumen publik.",
+  humas:
+    "Kontributor HUMAS: Membuat draf berita, agenda, konten, dan mengelola apresiasi serta aspirasi (terbit setelah disetujui Medkominfo).",
+  biskraf:
+    "Kontributor BISKRAF: Hak sama dengan HUMAS, untuk anggota divisi Bisnis Kreatif.",
+  misterius:
+    "Belum diberi role: tidak dapat membuka menu apa pun sampai Super Admin memilih role.",
 };
 
 export default function UserManager({ currentUserEmail, currentUserName }: UserManagerProps) {
@@ -57,8 +61,18 @@ export default function UserManager({ currentUserEmail, currentUserName }: UserM
 
   // State Modal Ubah Role
   const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
-  const [targetRole, setTargetRole] = useState<UserRole>("humas_biskraf");
+  const [targetRole, setTargetRole] = useState<UserRole>("misterius");
   const [savingRole, setSavingRole] = useState(false);
+
+  // Modal ubah role: Esc menutup (kecuali saat menyimpan)
+  useEffect(() => {
+    if (!selectedUser) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !savingRole) setSelectedUser(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedUser, savingRole]);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
@@ -168,7 +182,9 @@ export default function UserManager({ currentUserEmail, currentUserName }: UserM
       super_admin: 0,
       bph: 0,
       medkominfo: 0,
-      humas_biskraf: 0,
+      humas: 0,
+      biskraf: 0,
+      misterius: 0,
     };
     profiles.forEach((p) => {
       if (counts[p.role] !== undefined) {
@@ -238,12 +254,12 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   nama_lengkap TEXT,
   jabatan TEXT DEFAULT 'Pengurus HIMASI',
   divisi TEXT DEFAULT 'Kabinet REKSABUDAYA',
-  role TEXT NOT NULL DEFAULT 'humas_biskraf',
+  role TEXT NOT NULL DEFAULT 'misterius',
   avatar_url TEXT,
   created_at TIMESTAMPTZ DEFAULT now() NOT NULL
 );
 
-ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'humas_biskraf';
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'misterius';
 
 -- 2. Aktifkan Row Level Security (RLS)
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
@@ -272,7 +288,7 @@ BEGIN
     COALESCE(NEW.raw_user_meta_data->>'divisi', 'Kabinet REKSABUDAYA'),
     CASE 
       WHEN NEW.email = 'himasi@atmaluhur.ac.id' THEN 'super_admin'
-      ELSE 'humas_biskraf'
+      ELSE 'misterius'
     END
   )
   ON CONFLICT (id) DO UPDATE SET
@@ -294,7 +310,7 @@ SELECT
   COALESCE(raw_user_meta_data->>'full_name', split_part(email, '@', 1)),
   CASE 
     WHEN email = 'himasi@atmaluhur.ac.id' THEN 'super_admin'
-    ELSE 'humas_biskraf'
+    ELSE 'misterius'
   END
 FROM auth.users
 ON CONFLICT (id) DO UPDATE SET
@@ -509,8 +525,8 @@ NOTIFY pgrst, 'reload schema';`;
           {
             order: "04.",
             label: "DIVISI KONTEN",
-            value: stats.medkominfo + stats.humas_biskraf,
-            sublabel: `${stats.medkominfo} Medkom, ${stats.humas_biskraf} Humas`,
+            value: stats.medkominfo + stats.humas + stats.biskraf,
+            sublabel: `${stats.medkominfo} Medkom, ${stats.humas} Humas, ${stats.biskraf} Biskraf · ${stats.misterius} menunggu role`,
             variant: "warning",
             icon: <ShieldWarning className="w-4 h-4" />,
             loading: loading,
@@ -553,7 +569,9 @@ NOTIFY pgrst, 'reload schema';`;
             <option value="super_admin" className="bg-white dark:bg-[#001740] text-slate-900 dark:text-white">Super Admin ({stats.super_admin})</option>
             <option value="bph" className="bg-white dark:bg-[#001740] text-slate-900 dark:text-white">BPH ({stats.bph})</option>
             <option value="medkominfo" className="bg-white dark:bg-[#001740] text-slate-900 dark:text-white">Medkominfo ({stats.medkominfo})</option>
-            <option value="humas_biskraf" className="bg-white dark:bg-[#001740] text-slate-900 dark:text-white">HUMAS &amp; BISKRAF ({stats.humas_biskraf})</option>
+            <option value="humas" className="bg-white dark:bg-[#001740] text-slate-900 dark:text-white">HUMAS ({stats.humas})</option>
+            <option value="biskraf" className="bg-white dark:bg-[#001740] text-slate-900 dark:text-white">BISKRAF ({stats.biskraf})</option>
+            <option value="misterius" className="bg-white dark:bg-[#001740] text-slate-900 dark:text-white">Misterius ({stats.misterius})</option>
           </select>
         </div>
       </div>
@@ -680,10 +698,19 @@ NOTIFY pgrst, 'reload schema';`;
 
       {/* 6. Modal Ubah Hak Akses Pengguna */}
       {selectedUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-[#001438] rounded-none max-w-lg w-full border border-[#00296E]/20 dark:border-white/10 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in duration-200"
+          onClick={() => !savingRole && setSelectedUser(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Ubah hak akses pengguna"
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-[#001438] rounded-none max-w-lg w-full max-h-[calc(100dvh-2rem)] flex flex-col border border-[#00296E]/20 dark:border-white/10 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
+          >
             {/* Header Modal */}
-            <div className="flex items-center justify-between p-5 border-b border-[#00296E]/15 dark:border-white/10 bg-[#FAFBFC] dark:bg-[#001233]">
+            <div className="shrink-0 flex items-center justify-between p-5 border-b border-[#00296E]/15 dark:border-white/10 bg-[#FAFBFC] dark:bg-[#001233]">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-none bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-500/30 flex items-center justify-center">
                   <ShieldWarning className="w-4 h-4" />
@@ -696,6 +723,8 @@ NOTIFY pgrst, 'reload schema';`;
               <button
                 type="button"
                 onClick={() => setSelectedUser(null)}
+                disabled={savingRole}
+                aria-label="Tutup"
                 className="w-8 h-8 rounded-none flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -703,7 +732,7 @@ NOTIFY pgrst, 'reload schema';`;
             </div>
 
             {/* Konten Modal */}
-            <div className="p-5 sm:p-6 space-y-4">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-4">
               <div className="p-3 bg-slate-50 dark:bg-white/5 rounded-none border border-[#00296E]/15 dark:border-white/10 text-xs">
                 <span className="text-slate-500 dark:text-slate-400 block uppercase tracking-wider text-[10px]">Nama Pengurus:</span>
                 <span className="font-bold text-slate-900 dark:text-white text-sm">{selectedUser.nama_lengkap}</span>
@@ -720,7 +749,7 @@ NOTIFY pgrst, 'reload schema';`;
                   Pilih Tingkat Wewenang:
                 </label>
 
-                {(["super_admin", "bph", "medkominfo", "humas_biskraf"] as UserRole[]).map((r) => {
+                {(["super_admin", "bph", "medkominfo", "humas", "biskraf", "misterius"] as UserRole[]).map((r) => {
                   const isChecked = targetRole === r;
                   return (
                     <label
@@ -776,7 +805,7 @@ NOTIFY pgrst, 'reload schema';`;
             </div>
 
             {/* Footer Modal */}
-            <div className="p-4 sm:p-5 border-t border-[#00296E]/15 dark:border-white/10 bg-[#FAFBFC] dark:bg-[#001233] flex items-center justify-end gap-2.5">
+            <div className="shrink-0 p-4 sm:p-5 border-t border-[#00296E]/15 dark:border-white/10 bg-[#FAFBFC] dark:bg-[#001233] flex items-center justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setSelectedUser(null)}

@@ -39,6 +39,7 @@ import {
 } from "@/lib/supabase/berita";
 import { supabase } from "@/lib/supabase/client";
 import { recordAuditLog } from "@/lib/supabase/audit-log";
+import { getAllUserProfiles } from "@/lib/supabase/users";
 import { slugify, estimateReadTime } from "@/lib/utils/slug";
 import DashboardPageHeader from "@/components/dashboard/ui/dashboard-page-header";
 import DashboardMetricStrip from "@/components/dashboard/ui/dashboard-metric-strip";
@@ -52,7 +53,7 @@ interface BeritaManagerProps {
 }
 
 export default function BeritaManager({
-  currentUserRole = "humas_biskraf",
+  currentUserRole = "misterius",
   currentUserName = "Pengurus HIMASI",
   showToast = (msg: string) => console.log(msg),
   beritaList: externalBeritaList,
@@ -113,6 +114,22 @@ export default function BeritaManager({
       fetchBerita();
     }
   }, [externalBeritaList, fetchBerita]);
+
+  // Nama akun untuk keterangan "Diubah oleh"; updated_by diisi trigger database
+  const [namaProfil, setNamaProfil] = useState<Map<string, string>>(new Map());
+  useEffect(() => {
+    getAllUserProfiles()
+      .then((list) => setNamaProfil(new Map(list.map((p) => [p.id, p.nama_lengkap]))))
+      .catch((err) => console.warn("Gagal memuat nama pengubah berita:", err));
+  }, []);
+  const keteranganPengubah = (item: BeritaItem) =>
+    item.updated_by
+      ? `Diubah oleh ${namaProfil.get(item.updated_by) || "akun tidak dikenal"}${
+          item.updated_at
+            ? ` · ${new Date(item.updated_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}`
+            : ""
+        }`
+      : null;
 
   // Handler Buka Modal Tambah
   const handleOpenTambahBerita = () => {
@@ -691,6 +708,9 @@ export default function BeritaManager({
                       </td>
                       <td className="py-3.5 px-4 text-slate-600 dark:text-slate-400">
                         {item.author}
+                        {keteranganPengubah(item) && (
+                          <span className="block mt-0.5 text-[10px] font-mono text-slate-400">{keteranganPengubah(item)}</span>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 text-center">
                         <div className="flex flex-col items-center gap-1">
@@ -816,6 +836,9 @@ export default function BeritaManager({
                     </div>
                   </div>
 
+                  {keteranganPengubah(item) && (
+                    <p className="text-[10px] text-slate-400 font-mono">{keteranganPengubah(item)}</p>
+                  )}
                   <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono pt-1">
                     <span>{item.author}</span>
                     <span>

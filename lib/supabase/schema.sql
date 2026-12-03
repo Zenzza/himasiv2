@@ -1,6 +1,9 @@
 -- ===================================================================
 -- SKEMA DATABASE POSTGRESQL SUPABASE - HIMASI ISB ATMA LUHUR
 -- Jalankan skrip ini di SQL Editor dashboard Supabase Anda.
+-- Policy di file ini adalah versi awal yang terbuka. Hak akses per role untuk tabel
+-- dashboard dan storage dikelola supabase/migrations/20261203_rbac_kunci_database.sql;
+-- jalankan migrasi itu sesudah file ini, jangan menjalankan ulang policy di bawah sesudahnya.
 -- ===================================================================
 
 -- 1. Tabel Aspirasi Mahasiswa (Terkoneksi langsung dari Form Aspirasi Beranda)
@@ -17,14 +20,12 @@ CREATE TABLE IF NOT EXISTS public.aspirasi (
 -- Aktifkan Row Level Security (RLS)
 ALTER TABLE public.aspirasi ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Mahasiswa dapat mengirim aspirasi"
-  ON public.aspirasi FOR INSERT WITH CHECK (true);
+-- "Mahasiswa dapat mengirim aspirasi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 CREATE POLICY "Pengurus dapat membaca aspirasi"
   ON public.aspirasi FOR SELECT TO authenticated USING (true);
 
-CREATE POLICY "Pengurus dapat mengupdate status aspirasi"
-  ON public.aspirasi FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
+-- "Pengurus dapat mengupdate status aspirasi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 
 -- 2. Tabel Berita / Warta Himpunan (CMS Pengurus)
@@ -40,7 +41,11 @@ CREATE TABLE IF NOT EXISTS public.berita (
   read_time TEXT DEFAULT '5 min read',
   image_url TEXT,
   is_published BOOLEAN DEFAULT true,
-  published_at TIMESTAMPTZ DEFAULT now()
+  published_at TIMESTAMPTZ DEFAULT now(),
+  created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL DEFAULT auth.uid(),
+  -- Diisi trigger berita_set_updated_by (migrasi 20261203_rbac_kunci_database.sql)
+  updated_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  updated_at TIMESTAMPTZ
 );
 
 ALTER TABLE public.berita ENABLE ROW LEVEL SECURITY;
@@ -48,8 +53,7 @@ ALTER TABLE public.berita ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Publik dapat membaca berita terbit"
   ON public.berita FOR SELECT USING (is_published = true);
 
-CREATE POLICY "Pengurus dapat mengelola berita"
-  ON public.berita FOR ALL TO authenticated USING (true);
+-- "Pengurus dapat mengelola berita": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 
 -- 3. Tabel Profil Pengurus (Terhubung ke auth.users bawaan Supabase)
@@ -59,7 +63,8 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   nama_lengkap TEXT,
   jabatan TEXT DEFAULT 'Pengurus HIMASI',
   divisi TEXT DEFAULT 'Kabinet REKSABUDAYA',
-  role TEXT NOT NULL DEFAULT 'humas_biskraf',
+  role TEXT NOT NULL DEFAULT 'misterius'
+    CHECK (role IN ('super_admin', 'bph', 'medkominfo', 'humas', 'biskraf', 'misterius')),
   avatar_url TEXT,
   created_at TIMESTAMPTZ DEFAULT now() NOT NULL
 );
@@ -87,7 +92,7 @@ BEGIN
     COALESCE(NEW.raw_user_meta_data->>'divisi', 'Kabinet REKSABUDAYA'),
     CASE 
       WHEN NEW.email = 'himasi@atmaluhur.ac.id' THEN 'super_admin'
-      ELSE 'humas_biskraf'
+      ELSE 'misterius'
     END
   )
   ON CONFLICT (id) DO UPDATE SET
@@ -109,7 +114,7 @@ SELECT
   COALESCE(raw_user_meta_data->>'full_name', split_part(email, '@', 1)),
   CASE 
     WHEN email = 'himasi@atmaluhur.ac.id' THEN 'super_admin'
-    ELSE 'humas_biskraf'
+    ELSE 'misterius'
   END
 FROM auth.users
 ON CONFLICT (id) DO UPDATE SET
@@ -129,6 +134,7 @@ CREATE TABLE IF NOT EXISTS public.pengurus (
   divisi TEXT NOT NULL,
   qr_token TEXT UNIQUE NOT NULL,
   foto_url TEXT,
+  email TEXT,
   urutan INT DEFAULT 0,
   is_active BOOLEAN DEFAULT true,
   created_at TIMESTAMPTZ DEFAULT now() NOT NULL
@@ -144,8 +150,7 @@ CREATE POLICY "Pengurus dapat melihat daftar anggota"
 CREATE POLICY "Publik dapat melihat profil pengurus aktif"
   ON public.pengurus FOR SELECT TO anon USING (is_active = true);
 
-CREATE POLICY "Admin dapat mengelola data pengurus"
-  ON public.pengurus FOR ALL TO authenticated USING (true);
+-- "Admin dapat mengelola data pengurus": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 
 -- Tabel Agenda / Kegiatan Absensi (Dinamis diinput oleh Admin)
@@ -163,8 +168,7 @@ ALTER TABLE public.kegiatan_absensi ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Semua dapat melihat kegiatan"
   ON public.kegiatan_absensi FOR SELECT USING (true);
 
-CREATE POLICY "Semua dapat mengelola kegiatan absensi"
-  ON public.kegiatan_absensi FOR ALL USING (true);
+-- "Semua dapat mengelola kegiatan absensi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 
 -- Tabel Log Hasil Scan Absensi QR Code (Dinamis dari scanner)
@@ -185,8 +189,7 @@ ALTER TABLE public.absensi_log ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Semua dapat melihat log absensi"
   ON public.absensi_log FOR SELECT USING (true);
 
-CREATE POLICY "Semua dapat menginput dan mengelola log absensi"
-  ON public.absensi_log FOR ALL USING (true);
+-- "Semua dapat menginput dan mengelola log absensi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 
 -- ===================================================================
@@ -203,13 +206,7 @@ ON storage.objects FOR SELECT
 TO public
 USING (bucket_id IN ('foto-pengurus', 'foto-berita'));
 
-CREATE POLICY "Authenticated Upload Storage Objects" 
-ON storage.objects FOR INSERT 
-TO authenticated 
-WITH CHECK (
-    bucket_id IN ('foto-pengurus', 'foto-berita') AND 
-    auth.role() = 'authenticated'
-);
+-- "Authenticated Upload Storage Objects": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 
 -- ===================================================================
@@ -254,20 +251,11 @@ ON storage.objects FOR SELECT
 TO public
 USING (bucket_id = 'dokumen-organisasi');
 
-CREATE POLICY "Public Upload Dokumen Organisasi" 
-ON storage.objects FOR INSERT 
-TO public
-WITH CHECK (bucket_id = 'dokumen-organisasi');
+-- "Public Upload Dokumen Organisasi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
-CREATE POLICY "Public Update Dokumen Organisasi" 
-ON storage.objects FOR UPDATE 
-TO public
-USING (bucket_id = 'dokumen-organisasi');
+-- "Public Update Dokumen Organisasi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
-CREATE POLICY "Public Delete Dokumen Organisasi" 
-ON storage.objects FOR DELETE 
-TO public
-USING (bucket_id = 'dokumen-organisasi');
+-- "Public Delete Dokumen Organisasi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 
 -- ===================================================================
@@ -365,8 +353,7 @@ CREATE POLICY "Publik dapat melihat showcase apresiasi"
   ON public.apresiasi_showcase FOR SELECT USING (true);
 
 DROP POLICY IF EXISTS "Pengurus dapat mengelola showcase apresiasi" ON public.apresiasi_showcase;
-CREATE POLICY "Pengurus dapat mengelola showcase apresiasi"
-  ON public.apresiasi_showcase FOR ALL USING (true) WITH CHECK (true);
+-- "Pengurus dapat mengelola showcase apresiasi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 
 -- 2. Tabel Pengajuan Submisi Mandiri Apresiasi Mahasiswa
@@ -393,12 +380,10 @@ ALTER TABLE public.apresiasi_submisi ENABLE ROW LEVEL SECURITY;
 GRANT ALL ON TABLE public.apresiasi_submisi TO anon, authenticated, service_role;
 
 DROP POLICY IF EXISTS "Mahasiswa dapat mengajukan apresiasi" ON public.apresiasi_submisi;
-CREATE POLICY "Mahasiswa dapat mengajukan apresiasi"
-  ON public.apresiasi_submisi FOR INSERT WITH CHECK (true);
+-- "Mahasiswa dapat mengajukan apresiasi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 DROP POLICY IF EXISTS "Pengurus dapat mengelola submisi apresiasi" ON public.apresiasi_submisi;
-CREATE POLICY "Pengurus dapat mengelola submisi apresiasi"
-  ON public.apresiasi_submisi FOR ALL USING (true) WITH CHECK (true);
+-- "Pengurus dapat mengelola submisi apresiasi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 
 -- 3. Data Awal (Seed Data) Galeri Showcase Apresia-SI
@@ -497,7 +482,7 @@ END $$;
 
 -- 1. Tambah kolom role ke tabel profiles jika belum ada
 ALTER TABLE public.profiles 
-ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'humas_biskraf';
+ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'misterius';
 
 -- 2. Tetapkan akun resmi HIMASI sebagai Super Admin
 UPDATE public.profiles 
@@ -532,8 +517,7 @@ CREATE POLICY "Pengaturan sistem dapat dibaca publik"
   ON public.system_settings FOR SELECT USING (true);
 
 DROP POLICY IF EXISTS "Super admin dapat mengelola pengaturan sistem" ON public.system_settings;
-CREATE POLICY "Super admin dapat mengelola pengaturan sistem"
-  ON public.system_settings FOR ALL TO authenticated USING (true);
+-- "Super admin dapat mengelola pengaturan sistem": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 GRANT ALL ON TABLE public.system_settings TO authenticated, service_role;
 
@@ -619,16 +603,16 @@ ALTER TABLE public.voting_suara DISABLE ROW LEVEL SECURITY;
 
 -- Kebijakan Permisif Cadangan (Bila administrator menyalakan kembali RLS)
 DROP POLICY IF EXISTS "voting_sesi_all" ON public.voting_sesi;
-CREATE POLICY "voting_sesi_all" ON public.voting_sesi FOR ALL TO anon, authenticated, service_role USING (true) WITH CHECK (true);
+-- "voting_sesi_all": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261114_harden_evoting_security.sql + 20261203_rbac_kunci_database.sql
 
 DROP POLICY IF EXISTS "voting_kandidat_all" ON public.voting_kandidat;
-CREATE POLICY "voting_kandidat_all" ON public.voting_kandidat FOR ALL TO anon, authenticated, service_role USING (true) WITH CHECK (true);
+-- "voting_kandidat_all": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261114_harden_evoting_security.sql + 20261203_rbac_kunci_database.sql
 
 DROP POLICY IF EXISTS "voting_dpt_all" ON public.voting_dpt;
-CREATE POLICY "voting_dpt_all" ON public.voting_dpt FOR ALL TO anon, authenticated, service_role USING (true) WITH CHECK (true);
+-- "voting_dpt_all": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261114_harden_evoting_security.sql + 20261203_rbac_kunci_database.sql
 
 DROP POLICY IF EXISTS "voting_suara_all" ON public.voting_suara;
-CREATE POLICY "voting_suara_all" ON public.voting_suara FOR ALL TO anon, authenticated, service_role USING (true) WITH CHECK (true);
+-- "voting_suara_all": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261114_harden_evoting_security.sql + 20261203_rbac_kunci_database.sql
 
 DO $$
 BEGIN

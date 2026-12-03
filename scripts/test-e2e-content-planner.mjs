@@ -550,7 +550,7 @@ console.log("📌 [SUITE 5] Verifikasi Matriks Otorisasi Peran (RBAC)");
 console.log("--------------------------------------------------------------------------------");
 
 // 5.1 Akses Tab 'content-planner' untuk Semua Peran
-const testRoles = ["super_admin", "bph", "medkominfo", "humas_biskraf"];
+const testRoles = ["super_admin", "bph", "medkominfo", "humas", "biskraf"];
 for (const role of testRoles) {
   const allowed = canAccessTab(role, "content-planner");
   assert.equal(
@@ -559,33 +559,35 @@ for (const role of testRoles) {
     `Peran '${role}' harus memiliki hak akses ke tab 'content-planner'`
   );
 }
-console.log("  ✓ 5.1 canAccessTab mengizinkan tab 'content-planner' untuk semua 4 peran");
+console.log("  ✓ 5.1 canAccessTab mengizinkan tab 'content-planner' untuk semua 5 peran aktif");
 
 // 5.2 Fallback Akses Tab Aman saat Role Kosong atau Tidak Dikenal
 assert.equal(
   canAccessTab(null, "content-planner"),
-  true,
-  "canAccessTab dengan role null harus fallback aman ke humas_biskraf (akses diizinkan)"
+  false,
+  "canAccessTab dengan role null harus jatuh ke misterius (tanpa akses)"
 );
 assert.equal(
   canAccessTab("unknown_role_xyz", "content-planner"),
-  true,
+  false,
   "canAccessTab dengan role antah berantah harus fallback aman ke default"
 );
-console.log("  ✓ 5.2 Fallback peran tak dikenal atau null tetap aman dan mengizinkan tab");
+console.log("  ✓ 5.2 Fallback peran tak dikenal atau null jatuh ke misterius dan ditolak");
 
 // 5.3 Verifikasi Keberadaan Tab di ROLE_PERMISSIONS
 assert(ROLE_PERMISSIONS.super_admin.tabs.includes("content-planner"));
 assert(ROLE_PERMISSIONS.bph.tabs.includes("content-planner"));
 assert(ROLE_PERMISSIONS.medkominfo.tabs.includes("content-planner"));
-assert(ROLE_PERMISSIONS.humas_biskraf.tabs.includes("content-planner"));
+assert(ROLE_PERMISSIONS.humas.tabs.includes("content-planner"));
+assert(ROLE_PERMISSIONS.biskraf.tabs.includes("content-planner"));
 console.log("  ✓ 5.3 Konfigurasi ROLE_PERMISSIONS memuat tab 'content-planner' di setiap profil");
 
 // 5.4 Verifikasi Hak Kurasi & Publikasi (canPublishContent)
 assert.equal(canPublishContent("super_admin"), true, "super_admin harus bisa publish");
 assert.equal(canPublishContent("bph"), true, "bph harus bisa publish");
 assert.equal(canPublishContent("medkominfo"), true, "medkominfo harus bisa publish");
-assert.equal(canPublishContent("humas_biskraf"), false, "humas_biskraf tidak boleh publish (hanya ideate)");
+assert.equal(canPublishContent("humas"), false, "humas tidak boleh publish (hanya ideate)");
+assert.equal(canPublishContent("biskraf"), false, "biskraf tidak boleh publish (hanya ideate)");
 console.log("  ✓ 5.4 Hak publish terkunci untuk Medkominfo, BPH, & Super Admin; Humas dibatasi");
 
 

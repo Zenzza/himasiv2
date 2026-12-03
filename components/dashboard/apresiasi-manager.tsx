@@ -66,7 +66,7 @@ interface ApresiasiManagerProps {
 }
 
 export default function ApresiasiManager({
-  currentUserRole = "humas_biskraf",
+  currentUserRole = "misterius",
   currentUserName = "Pengurus HIMASI",
 }: ApresiasiManagerProps) {
   const canPublish = canPublishContent(currentUserRole);

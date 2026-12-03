@@ -89,8 +89,17 @@ import {
 import dynamic from "next/dynamic";
 import type { AbsensiRecord } from "@/components/absensi/admin-qr-scanner";
 import OverviewManager from "@/components/dashboard/overview-manager";
+import AkunTanpaRole from "@/components/dashboard/akun-tanpa-role";
 import DashboardPageHeader from "@/components/dashboard/ui/dashboard-page-header";
 import DashboardMetricStrip from "@/components/dashboard/ui/dashboard-metric-strip";
+
+// Kelompok navigasi: sumber tunggal untuk tab atas dan judul kategori sidebar
+const KELOMPOK_TAB = {
+  berita: ["berita", "apresiasi", "aspirasi"],
+  organisasi: ["kartu-qr", "kalender", "dokumen", "persuratan", "voting", "content-planner", "shortlink"],
+  presensi: ["absensi", "rekap-absensi"],
+  sistem: ["banner", "database", "users", "audit-log"],
+} as const;
 
 const TabLoadingFallback = () => (
   <div className="w-full min-h-[320px] rounded-3xl bg-white/60 dark:bg-[#00173d]/50 border border-slate-200/80 dark:border-white/10 p-8 flex items-center justify-center animate-pulse">
@@ -313,7 +322,7 @@ export default function DashboardPage() {
       window.removeEventListener("touchend", handleTouchEnd);
     };
   }, [sidebarOpen]);
-  const [currentUserRole, setCurrentUserRole] = useState<UserRole>("humas_biskraf");
+  const [currentUserRole, setCurrentUserRole] = useState<UserRole>("misterius");
 
   // Swiss Minimalist Dual-Theme State (Light / Dark)
   const [theme, setTheme] = useState<"light" | "dark">("light");
@@ -519,6 +528,13 @@ export default function DashboardPage() {
     null
   );
   const [authLoading, setAuthLoading] = useState(true);
+  // true setelah profil (dan role) termuat; mencegah kilasan halaman misterius untuk akun sah
+  const [profileLoaded, setProfileLoaded] = useState(false);
+  const [profileError, setProfileError] = useState(false);
+  const bolehMuatData = profileLoaded && canAccessTab(currentUserRole, "overview");
+  // Kategori tanpa satu pun tab yang boleh dibuka role ini tidak ditampilkan
+  const tabPertama = (grup: keyof typeof KELOMPOK_TAB) =>
+    KELOMPOK_TAB[grup].find((tab) => canAccessTab(currentUserRole, tab));
   const [currentUserName, setCurrentUserName] = useState<string>("Pengurus HIMASI");
 
   // Aspirasi State
@@ -591,8 +607,9 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
+    if (!bolehMuatData) return;
     fetchBerita();
-  }, [fetchBerita]);
+  }, [fetchBerita, bolehMuatData]);
 
   const handleSaveBanner = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -787,6 +804,8 @@ export default function DashboardPage() {
 
           const profile = await getCurrentUserProfile(basicUser);
           if (profile) {
+            setProfileLoaded(true);
+            setProfileError(false);
             setCurrentUserRole(profile.role);
             if (profile.nama_lengkap) {
               setCurrentUserName(profile.nama_lengkap);
@@ -794,11 +813,13 @@ export default function DashboardPage() {
               setCurrentUserName(basicUser.full_name);
             }
           } else {
-            setCurrentUserName(basicUser.full_name);
+            // Gagal memuat: role yang sudah termuat tetap dipakai; pemuatan pertama menampilkan pesan galat
+            setProfileError(true);
           }
         } else {
           setUser(null);
-          setCurrentUserRole("humas_biskraf");
+          setCurrentUserRole("misterius");
+          setProfileLoaded(false);
           setCurrentUserName("Pengurus HIMASI");
         }
       } catch (err) {
@@ -826,6 +847,8 @@ export default function DashboardPage() {
 
         const profile = await getCurrentUserProfile(basicUser);
         if (profile) {
+          setProfileLoaded(true);
+          setProfileError(false);
           setCurrentUserRole(profile.role);
           if (profile.nama_lengkap) {
             setCurrentUserName(profile.nama_lengkap);
@@ -833,11 +856,13 @@ export default function DashboardPage() {
             setCurrentUserName(basicUser.full_name);
           }
         } else {
-          setCurrentUserName(basicUser.full_name);
+          // Gagal memuat: role yang sudah termuat tetap dipakai; pemuatan pertama menampilkan pesan galat
+          setProfileError(true);
         }
       } else {
         setUser(null);
-        setCurrentUserRole("humas_biskraf");
+        setCurrentUserRole("misterius");
+        setProfileLoaded(false);
         setCurrentUserName("Pengurus HIMASI");
       }
     });
@@ -856,10 +881,11 @@ export default function DashboardPage() {
 
   // View Guard: Jika tab yang dipilih tidak diizinkan untuk role saat ini, arahkan ke /error/403
   useEffect(() => {
-    if (!authLoading && user && !canAccessTab(currentUserRole, activeTab)) {
+    // Role tanpa akses sama sekali (misterius) mendapat halaman sendiri, bukan 403
+    if (!authLoading && user && profileLoaded && canAccessTab(currentUserRole, "overview") && !canAccessTab(currentUserRole, activeTab)) {
       router.push("/error/403");
     }
-  }, [activeTab, currentUserRole, authLoading, user, router]);
+  }, [activeTab, currentUserRole, authLoading, user, profileLoaded, router]);
 
   // 2. Fetch Aspirasi dari Supabase Table 'public.aspirasi'
   const fetchAspirasi = useCallback(async () => {
@@ -891,8 +917,9 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
+    if (!bolehMuatData) return;
     fetchAspirasi();
-  }, [fetchAspirasi]);
+  }, [fetchAspirasi, bolehMuatData]);
 
   // Fetch Audit Log untuk Widget Overview (Limit 4 entri terkini)
   const fetchOverviewAuditLogs = useCallback(async () => {
@@ -908,14 +935,10 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    fetchOverviewAuditLogs();
-  }, [fetchOverviewAuditLogs]);
-
-  useEffect(() => {
-    if (activeTab === "overview") {
+    if (bolehMuatData && activeTab === "overview") {
       fetchOverviewAuditLogs();
     }
-  }, [activeTab, fetchOverviewAuditLogs]);
+  }, [activeTab, fetchOverviewAuditLogs, bolehMuatData]);
 
   // 3. Ambil Kegiatan Absensi dari Supabase Cloud (dengan sinkronisasi Realtime & Deduplikasi)
   const fetchKegiatan = useCallback(async () => {
@@ -1043,7 +1066,7 @@ export default function DashboardPage() {
           divisi: (row.divisi || "").trim().toUpperCase(),
           qrToken: row.qr_token || row.qrToken || generateQrToken(row.nim, row.nama),
           image: row.foto_url || row.image || "/DSC01203.jpg",
-          email: row.email || `${row.nim}@atmaluhur.ac.id`,
+          email: row.email || `${row.nim}@mahasiswa.atmaluhur.ac.id`,
           urutan: row.urutan != null ? Number(row.urutan) : undefined,
         }));
       } else if (!error && (!data || data.length === 0)) {
@@ -1074,7 +1097,7 @@ export default function DashboardPage() {
             divisi: (row.divisi || "").trim().toUpperCase(),
             qrToken: row.qr_token || generateQrToken(row.nim, row.nama),
             image: row.foto_url || "/DSC01203.jpg",
-            email: row.email || `${row.nim}@atmaluhur.ac.id`,
+            email: row.email || `${row.nim}@mahasiswa.atmaluhur.ac.id`,
             urutan: row.urutan != null ? Number(row.urutan) : undefined,
           }));
         } else {
@@ -1108,6 +1131,7 @@ export default function DashboardPage() {
 
   // Realtime Subscription Supabase (Multi-Device Auto-Sync)
   useEffect(() => {
+    if (!bolehMuatData) return;
     fetchKegiatan();
     fetchAbsensiLogs();
     fetchPengurus();
@@ -1155,7 +1179,7 @@ export default function DashboardPage() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [fetchKegiatan, fetchAbsensiLogs, fetchAspirasi, fetchPengurus, fetchDokumenList]);
+  }, [fetchKegiatan, fetchAbsensiLogs, fetchAspirasi, fetchPengurus, fetchDokumenList, bolehMuatData]);
 
   // 5. Handler saat scan absensi berhasil
   const handleAttendanceSuccess = (record: AbsensiRecord) => {
@@ -1472,7 +1496,7 @@ export default function DashboardPage() {
     setFormPengurusNim(member.nim);
     setFormPengurusDivisi(member.divisi);
     setFormPengurusJabatan(member.jabatan);
-    setFormPengurusEmail(member.email || `${member.nim}@atmaluhur.ac.id`);
+    setFormPengurusEmail(member.email || `${member.nim}@mahasiswa.atmaluhur.ac.id`);
     setFormPengurusImage(member.image || "/DSC01203.jpg");
     setFormPengurusToken(member.qrToken || generateQrToken(member.nim, member.nama));
     setFormPengurusUrutan(member.urutan != null ? member.urutan : 0);
@@ -1595,7 +1619,7 @@ export default function DashboardPage() {
 
     const cleanNama = formPengurusNama.trim().toUpperCase();
     const cleanJabatan = formPengurusJabatan.trim() || `Pengurus ${cleanDivisi}`;
-    const cleanEmail = formPengurusEmail.trim() || `${cleanNim}@atmaluhur.ac.id`;
+    const cleanEmail = formPengurusEmail.trim() || `${cleanNim}@mahasiswa.atmaluhur.ac.id`;
     const cleanImage = formPengurusImage.trim() || "/DSC01203.jpg";
     const cleanToken = formPengurusToken.trim() || generateQrToken(cleanNim, cleanNama);
     const cleanUrutan = formPengurusUrutan > 0 ? formPengurusUrutan : undefined;
@@ -2112,31 +2136,13 @@ TO public
 USING (bucket_id IN ('foto-pengurus', 'foto-berita'));
 
 -- b. HANYA PENGURUS TERAUTENTIKASI (Login) yang dapat mengunggah berkas foto
-CREATE POLICY "Authenticated Upload Storage Objects" 
-ON storage.objects FOR INSERT 
-TO authenticated 
-WITH CHECK (
-    bucket_id IN ('foto-pengurus', 'foto-berita') AND 
-    auth.role() = 'authenticated'
-);
+-- "Authenticated Upload Storage Objects": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 -- c. HANYA PENGURUS TERAUTENTIKASI yang dapat memperbarui berkas foto
-CREATE POLICY "Authenticated Update Foto Pengurus" 
-ON storage.objects FOR UPDATE 
-TO authenticated 
-USING (
-    bucket_id = 'foto-pengurus' AND 
-    auth.role() = 'authenticated'
-);
+-- "Authenticated Update Foto Pengurus": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 -- d. HANYA PENGURUS TERAUTENTIKASI yang dapat menghapus berkas foto
-CREATE POLICY "Authenticated Delete Foto Pengurus" 
-ON storage.objects FOR DELETE 
-TO authenticated 
-USING (
-    bucket_id = 'foto-pengurus' AND 
-    auth.role() = 'authenticated'
-);
+-- "Authenticated Delete Foto Pengurus": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 -- 8. TABEL DOKUMEN ORGANISASI & STORAGE BUCKET
 CREATE TABLE IF NOT EXISTS public.dokumen_organisasi (
@@ -2175,20 +2181,11 @@ ON storage.objects FOR SELECT
 TO public
 USING (bucket_id = 'dokumen-organisasi');
 
-CREATE POLICY "Public Upload Dokumen Organisasi" 
-ON storage.objects FOR INSERT 
-TO public
-WITH CHECK (bucket_id = 'dokumen-organisasi');
+-- "Public Upload Dokumen Organisasi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
-CREATE POLICY "Public Update Dokumen Organisasi" 
-ON storage.objects FOR UPDATE 
-TO public
-USING (bucket_id = 'dokumen-organisasi');
+-- "Public Update Dokumen Organisasi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
-CREATE POLICY "Public Delete Dokumen Organisasi" 
-ON storage.objects FOR DELETE 
-TO public
-USING (bucket_id = 'dokumen-organisasi');
+-- "Public Delete Dokumen Organisasi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 -- 9. TABEL AGENDA KALENDER & SEED DATA
 CREATE TABLE IF NOT EXISTS public.agenda_kalender (
@@ -2252,7 +2249,7 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, se
 DROP POLICY IF EXISTS "Publik dapat melihat showcase apresiasi" ON public.apresiasi_showcase;
 CREATE POLICY "Publik dapat melihat showcase apresiasi" ON public.apresiasi_showcase FOR SELECT USING (true);
 DROP POLICY IF EXISTS "Pengurus dapat mengelola showcase apresiasi" ON public.apresiasi_showcase;
-CREATE POLICY "Pengurus dapat mengelola showcase apresiasi" ON public.apresiasi_showcase FOR ALL USING (true) WITH CHECK (true);
+-- "Pengurus dapat mengelola showcase apresiasi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 CREATE TABLE IF NOT EXISTS public.apresiasi_submisi (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -2276,9 +2273,9 @@ ALTER TABLE public.apresiasi_submisi ENABLE ROW LEVEL SECURITY;
 GRANT ALL ON TABLE public.apresiasi_submisi TO anon, authenticated, service_role;
 
 DROP POLICY IF EXISTS "Mahasiswa dapat mengajukan apresiasi" ON public.apresiasi_submisi;
-CREATE POLICY "Mahasiswa dapat mengajukan apresiasi" ON public.apresiasi_submisi FOR INSERT WITH CHECK (true);
+-- "Mahasiswa dapat mengajukan apresiasi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 DROP POLICY IF EXISTS "Pengurus dapat mengelola submisi apresiasi" ON public.apresiasi_submisi;
-CREATE POLICY "Pengurus dapat mengelola submisi apresiasi" ON public.apresiasi_submisi FOR ALL USING (true) WITH CHECK (true);
+-- "Pengurus dapat mengelola submisi apresiasi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 -- 11. TABEL SHORT LINKS & QR GENERATOR
 CREATE TABLE IF NOT EXISTS public.short_links (
@@ -2305,11 +2302,11 @@ GRANT ALL ON TABLE public.short_links TO anon, authenticated, service_role;
 DROP POLICY IF EXISTS "short_links_select_all" ON public.short_links;
 CREATE POLICY "short_links_select_all" ON public.short_links FOR SELECT USING (true);
 DROP POLICY IF EXISTS "short_links_insert_all" ON public.short_links;
-CREATE POLICY "short_links_insert_all" ON public.short_links FOR INSERT WITH CHECK (true);
+-- "short_links_insert_all": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 DROP POLICY IF EXISTS "short_links_update_all" ON public.short_links;
-CREATE POLICY "short_links_update_all" ON public.short_links FOR UPDATE USING (true);
+-- "short_links_update_all": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 DROP POLICY IF EXISTS "short_links_delete_all" ON public.short_links;
-CREATE POLICY "short_links_delete_all" ON public.short_links FOR DELETE USING (true);
+-- "short_links_delete_all": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 CREATE OR REPLACE FUNCTION increment_short_link_clicks(link_slug TEXT)
 RETURNS void AS $$
@@ -2345,11 +2342,11 @@ GRANT ALL ON TABLE public.homepage_popups TO anon, authenticated, service_role;
 DROP POLICY IF EXISTS "homepage_popups_select_all" ON public.homepage_popups;
 CREATE POLICY "homepage_popups_select_all" ON public.homepage_popups FOR SELECT USING (true);
 DROP POLICY IF EXISTS "homepage_popups_insert_all" ON public.homepage_popups;
-CREATE POLICY "homepage_popups_insert_all" ON public.homepage_popups FOR INSERT WITH CHECK (true);
+-- "homepage_popups_insert_all": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 DROP POLICY IF EXISTS "homepage_popups_update_all" ON public.homepage_popups;
-CREATE POLICY "homepage_popups_update_all" ON public.homepage_popups FOR UPDATE USING (true);
+-- "homepage_popups_update_all": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 DROP POLICY IF EXISTS "homepage_popups_delete_all" ON public.homepage_popups;
-CREATE POLICY "homepage_popups_delete_all" ON public.homepage_popups FOR DELETE USING (true);
+-- "homepage_popups_delete_all": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 CREATE OR REPLACE FUNCTION set_active_homepage_popup(target_id UUID)
 RETURNS void AS $$
@@ -2424,8 +2421,8 @@ NOTIFY pgrst, 'reload schema';`;
   const totalHadir = currentLogs.filter((l) => l.status === "Hadir").length;
   const totalTerlambat = currentLogs.filter((l) => l.status === "Terlambat").length;
 
-  // Guard: Tampilkan layar pemuatan dan cegah tampilan dashboard jika pengguna belum login
-  if (authLoading || !user) {
+  // Guard: Tampilkan layar pemuatan dan cegah tampilan dashboard jika pengguna belum login atau profil belum termuat
+  if (authLoading || !user || !profileLoaded) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-[#00173d] via-[#00296E] to-[#00173d] flex flex-col items-center justify-center p-4 text-white">
         <div className="w-16 h-16 rounded-2xl bg-white/10 p-2.5 flex items-center justify-center mb-4 shadow-2xl border border-white/20 backdrop-blur-md animate-pulse">
@@ -2435,12 +2432,30 @@ NOTIFY pgrst, 'reload schema';`;
             className="w-full h-full object-contain"
           />
         </div>
-        <div className="flex items-center gap-2.5 text-sky-200 text-xs font-semibold">
-          <ArrowsClockwise className="w-4 h-4 animate-spin text-sky-400" />
-          <span>Memeriksa hak akses pengurus...</span>
-        </div>
+        {profileError && user && !authLoading ? (
+          <div role="alert" className="flex flex-col items-center gap-3 text-sky-100 text-xs font-semibold text-center">
+            <span>Gagal memuat profil dan role Anda. Periksa koneksi, lalu muat ulang.</span>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-3 py-1.5 border border-white/30 hover:bg-white/10 cursor-pointer"
+            >
+              Muat ulang
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2.5 text-sky-200 text-xs font-semibold">
+            <ArrowsClockwise className="w-4 h-4 animate-spin text-sky-400" />
+            <span>Memeriksa hak akses pengurus...</span>
+          </div>
+        )}
       </div>
     );
+  }
+
+
+  if (!canAccessTab(currentUserRole, "overview")) {
+    return <AkunTanpaRole email={user.email} onLogout={handleLogout} />;
   }
 
   return (
@@ -2490,56 +2505,64 @@ NOTIFY pgrst, 'reload schema';`;
           </button>
 
           {/* 02. Berita & Aspirasi -> Menuju ke Berita & Berita */}
-          <button
-            type="button"
-            onClick={() => handleTabChange("berita")}
-            className={`px-3.5 xl:px-5 2xl:px-6 h-full flex items-center text-xs tracking-tight border-r border-[#00296E]/20 dark:border-white/10 transition-colors whitespace-nowrap cursor-pointer select-none shrink-0 ${
-              ["berita", "apresiasi", "aspirasi"].includes(activeTab)
-                ? "font-extrabold text-[#00296E] dark:text-white border-b-2 border-b-[#00296E] dark:border-b-[#38BDF8] bg-white dark:bg-[#001438]"
-                : "font-semibold text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/[0.02]"
-            }`}
-          >
-            02. Berita &amp; Aspirasi
-          </button>
+          {tabPertama("berita") && (
+            <button
+              type="button"
+              onClick={() => handleTabChange(tabPertama("berita")!)}
+              className={`px-3.5 xl:px-5 2xl:px-6 h-full flex items-center text-xs tracking-tight border-r border-[#00296E]/20 dark:border-white/10 transition-colors whitespace-nowrap cursor-pointer select-none shrink-0 ${
+                (KELOMPOK_TAB.berita as readonly string[]).includes(activeTab)
+                  ? "font-extrabold text-[#00296E] dark:text-white border-b-2 border-b-[#00296E] dark:border-b-[#38BDF8] bg-white dark:bg-[#001438]"
+                  : "font-semibold text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/[0.02]"
+              }`}
+            >
+              02. Berita &amp; Aspirasi
+            </button>
+          )}
 
           {/* 03. Organisasi & Arsip -> Menuju ke Kartu QR & Profil */}
-          <button
-            type="button"
-            onClick={() => handleTabChange("kartu-qr")}
-            className={`px-3.5 xl:px-5 2xl:px-6 h-full flex items-center text-xs tracking-tight border-r border-[#00296E]/20 dark:border-white/10 transition-colors whitespace-nowrap cursor-pointer select-none shrink-0 ${
-              ["kartu-qr", "kalender", "dokumen", "persuratan", "voting", "content-planner", "shortlink"].includes(activeTab)
-                ? "font-extrabold text-[#00296E] dark:text-white border-b-2 border-b-[#00296E] dark:border-b-[#38BDF8] bg-white dark:bg-[#001438]"
-                : "font-semibold text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/[0.02]"
-            }`}
-          >
-            03. Organisasi &amp; Arsip
-          </button>
+          {tabPertama("organisasi") && (
+            <button
+              type="button"
+              onClick={() => handleTabChange(tabPertama("organisasi")!)}
+              className={`px-3.5 xl:px-5 2xl:px-6 h-full flex items-center text-xs tracking-tight border-r border-[#00296E]/20 dark:border-white/10 transition-colors whitespace-nowrap cursor-pointer select-none shrink-0 ${
+                (KELOMPOK_TAB.organisasi as readonly string[]).includes(activeTab)
+                  ? "font-extrabold text-[#00296E] dark:text-white border-b-2 border-b-[#00296E] dark:border-b-[#38BDF8] bg-white dark:bg-[#001438]"
+                  : "font-semibold text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/[0.02]"
+              }`}
+            >
+              03. Organisasi &amp; Arsip
+            </button>
+          )}
 
           {/* 04. Operasional Presensi -> Menuju ke Absensi Kegiatan QR */}
-          <button
-            type="button"
-            onClick={() => handleTabChange("absensi")}
-            className={`px-3.5 xl:px-5 2xl:px-6 h-full flex items-center text-xs tracking-tight border-r border-[#00296E]/20 dark:border-white/10 transition-colors whitespace-nowrap cursor-pointer select-none shrink-0 ${
-              ["absensi", "rekap-absensi"].includes(activeTab)
-                ? "font-extrabold text-[#00296E] dark:text-white border-b-2 border-b-[#00296E] dark:border-b-[#38BDF8] bg-white dark:bg-[#001438]"
-                : "font-semibold text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/[0.02]"
-            }`}
-          >
-            04. Operasional Presensi
-          </button>
+          {tabPertama("presensi") && (
+            <button
+              type="button"
+              onClick={() => handleTabChange(tabPertama("presensi")!)}
+              className={`px-3.5 xl:px-5 2xl:px-6 h-full flex items-center text-xs tracking-tight border-r border-[#00296E]/20 dark:border-white/10 transition-colors whitespace-nowrap cursor-pointer select-none shrink-0 ${
+                (KELOMPOK_TAB.presensi as readonly string[]).includes(activeTab)
+                  ? "font-extrabold text-[#00296E] dark:text-white border-b-2 border-b-[#00296E] dark:border-b-[#38BDF8] bg-white dark:bg-[#001438]"
+                  : "font-semibold text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/[0.02]"
+              }`}
+            >
+              04. Operasional Presensi
+            </button>
+          )}
 
           {/* 05. Sistem & Keamanan -> Menuju ke Pengaturan & Mode */}
-          <button
-            type="button"
-            onClick={() => handleTabChange("banner")}
-            className={`px-3.5 xl:px-5 2xl:px-6 h-full flex items-center text-xs tracking-tight border-r border-[#00296E]/20 dark:border-white/10 transition-colors whitespace-nowrap cursor-pointer select-none shrink-0 ${
-              ["banner", "database", "users", "audit-log"].includes(activeTab)
-                ? "font-extrabold text-[#00296E] dark:text-white border-b-2 border-b-[#00296E] dark:border-b-[#38BDF8] bg-white dark:bg-[#001438]"
-                : "font-semibold text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/[0.02]"
-            }`}
-          >
-            05. Sistem &amp; Keamanan
-          </button>
+          {tabPertama("sistem") && (
+            <button
+              type="button"
+              onClick={() => handleTabChange(tabPertama("sistem")!)}
+              className={`px-3.5 xl:px-5 2xl:px-6 h-full flex items-center text-xs tracking-tight border-r border-[#00296E]/20 dark:border-white/10 transition-colors whitespace-nowrap cursor-pointer select-none shrink-0 ${
+                (KELOMPOK_TAB.sistem as readonly string[]).includes(activeTab)
+                  ? "font-extrabold text-[#00296E] dark:text-white border-b-2 border-b-[#00296E] dark:border-b-[#38BDF8] bg-white dark:bg-[#001438]"
+                  : "font-semibold text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/[0.02]"
+              }`}
+            >
+              05. Sistem &amp; Keamanan
+            </button>
+          )}
         </div>
 
         {/* Kolom Kanan: Refresh, Theme Toggle Switch & SUPER ADMIN */}
@@ -2680,297 +2703,314 @@ NOTIFY pgrst, 'reload schema';`;
             </nav>
 
             {/* SUBBAGIAN 1: Berita & Berita, Apresia-SI Mahasiswa, Kotak Aspirasi */}
-            <div className="px-5 pt-5 pb-1.5 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-poppins">
-              01. BERITA &amp; ASPIRASI
-            </div>
-            <nav className="space-y-0.5 px-3">
-              {/* Berita & Berita */}
-              {canAccessTab(currentUserRole, "berita") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("berita")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "berita"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Berita</span>
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300">
-                      {beritaList.length > 0 ? beritaList.length : 24}
-                    </span>
-                    {activeTab === "berita" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                  </div>
-                </button>
-              )}
+            {tabPertama("berita") && (
+              <>
+              <div className="px-5 pt-5 pb-1.5 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-poppins">
+                01. BERITA &amp; ASPIRASI
+              </div>
+              <nav className="space-y-0.5 px-3">
+                {/* Berita & Berita */}
+                {canAccessTab(currentUserRole, "berita") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("berita")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "berita"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Berita</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300">
+                        {beritaList.length > 0 ? beritaList.length : 24}
+                      </span>
+                      {activeTab === "berita" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                    </div>
+                  </button>
+                )}
 
-              {/* Apresia-SI Mahasiswa */}
-              {canAccessTab(currentUserRole, "apresiasi") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("apresiasi")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "apresiasi"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Apresia-SI Mahasiswa</span>
-                  {activeTab === "apresiasi" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                </button>
-              )}
+                {/* Apresia-SI Mahasiswa */}
+                {canAccessTab(currentUserRole, "apresiasi") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("apresiasi")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "apresiasi"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Apresia-SI Mahasiswa</span>
+                    {activeTab === "apresiasi" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
 
-              {/* Kotak Aspirasi */}
-              {canAccessTab(currentUserRole, "aspirasi") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("aspirasi")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "aspirasi"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Kotak Aspirasi</span>
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300">
-                      {aspirasiList.length > 0 ? aspirasiList.length : 12}
-                    </span>
-                    {activeTab === "aspirasi" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                  </div>
-                </button>
-              )}
-            </nav>
+                {/* Kotak Aspirasi */}
+                {canAccessTab(currentUserRole, "aspirasi") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("aspirasi")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "aspirasi"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Kotak Aspirasi</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300">
+                        {aspirasiList.length > 0 ? aspirasiList.length : 12}
+                      </span>
+                      {activeTab === "aspirasi" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                    </div>
+                  </button>
+                )}
+              </nav>
+              </>
+            )}
 
             {/* SUBBAGIAN 2: Kartu QR & Profil, Kalender Agenda, Dokumen Organisasi */}
-            <div className="px-5 pt-5 pb-1.5 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-poppins">
-              02. ORGANISASI &amp; ARSIP
-            </div>
-            <nav className="space-y-0.5 px-3">
-              {/* Kartu Identitas & QR */}
-              {canAccessTab(currentUserRole, "kartu-qr") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("kartu-qr")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "kartu-qr"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Kartu QR &amp; Profil</span>
-                  {activeTab === "kartu-qr" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                </button>
-              )}
+            {tabPertama("organisasi") && (
+              <>
+              <div className="px-5 pt-5 pb-1.5 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-poppins">
+                02. ORGANISASI &amp; ARSIP
+              </div>
+              <nav className="space-y-0.5 px-3">
+                {/* Kartu Identitas & QR */}
+                {canAccessTab(currentUserRole, "kartu-qr") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("kartu-qr")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "kartu-qr"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Kartu QR &amp; Profil</span>
+                    {activeTab === "kartu-qr" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
 
-              {/* Kalender Agenda */}
-              {canAccessTab(currentUserRole, "kalender") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("kalender")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "kalender"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Kalender Agenda</span>
-                  {activeTab === "kalender" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                </button>
-              )}
+                {/* Kalender Agenda */}
+                {canAccessTab(currentUserRole, "kalender") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("kalender")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "kalender"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Kalender Agenda</span>
+                    {activeTab === "kalender" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
 
-              {/* Dokumen Organisasi */}
-              {canAccessTab(currentUserRole, "dokumen") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("dokumen")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "dokumen"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Dokumen Organisasi</span>
-                  {activeTab === "dokumen" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                </button>
-              )}
+                {/* Dokumen Organisasi */}
+                {canAccessTab(currentUserRole, "dokumen") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("dokumen")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "dokumen"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Dokumen Organisasi</span>
+                    {activeTab === "dokumen" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
 
-              {/* Persuratan & Penomoran Otomatis */}
-              {canAccessTab(currentUserRole, "persuratan") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("persuratan")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "persuratan"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Persuratan</span>
-                  {activeTab === "persuratan" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                </button>
-              )}
+                {/* Persuratan & Penomoran Otomatis */}
+                {canAccessTab(currentUserRole, "persuratan") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("persuratan")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "persuratan"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Persuratan</span>
+                    {activeTab === "persuratan" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
 
-              {/* E-Voting Pemilihan Ketua Himpunan */}
-              {canAccessTab(currentUserRole, "voting") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("voting")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "voting"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>E-Voting Pemilihan</span>
-                  {activeTab === "voting" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                </button>
-              )}
+                {/* E-Voting Pemilihan Ketua Himpunan */}
+                {canAccessTab(currentUserRole, "voting") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("voting")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "voting"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>E-Voting Pemilihan</span>
+                    {activeTab === "voting" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
 
-              {/* Content Planner */}
-              {canAccessTab(currentUserRole, "content-planner") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("content-planner")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "content-planner"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Content Planner</span>
-                  {activeTab === "content-planner" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                </button>
-              )}
+                {/* Content Planner */}
+                {canAccessTab(currentUserRole, "content-planner") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("content-planner")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "content-planner"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Content Planner</span>
+                    {activeTab === "content-planner" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
 
-              {/* Tautan Singkat & QR Hub */}
-              {canAccessTab(currentUserRole, "shortlink") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("shortlink")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "shortlink"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Tautan &amp; QR</span>
-                  {activeTab === "shortlink" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                </button>
-              )}
-            </nav>
+                {/* Tautan Singkat & QR Hub */}
+                {canAccessTab(currentUserRole, "shortlink") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("shortlink")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "shortlink"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Tautan &amp; QR</span>
+                    {activeTab === "shortlink" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
+              </nav>
+              </>
+            )}
 
             {/* SUBBAGIAN 3: Absensi Kegiatan QR, Rekapitulasi Presensi */}
-            <div className="px-5 pt-5 pb-1.5 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-poppins">
-              03. OPERASIONAL PRESENSI
-            </div>
-            <nav className="space-y-0.5 px-3">
-              {/* Absensi Kegiatan QR */}
-              {canAccessTab(currentUserRole, "absensi") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("absensi")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "absensi"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Absensi Kegiatan QR</span>
-                  {activeTab === "absensi" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                </button>
-              )}
+            {tabPertama("presensi") && (
+              <>
+              <div className="px-5 pt-5 pb-1.5 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-poppins">
+                03. OPERASIONAL PRESENSI
+              </div>
+              <nav className="space-y-0.5 px-3">
+                {/* Absensi Kegiatan QR */}
+                {canAccessTab(currentUserRole, "absensi") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("absensi")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "absensi"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Absensi Kegiatan QR</span>
+                    {activeTab === "absensi" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
 
-              {/* Rekapitulasi Presensi */}
-              {canAccessTab(currentUserRole, "rekap-absensi") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("rekap-absensi")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "rekap-absensi"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Rekapitulasi Presensi</span>
-                  {activeTab === "rekap-absensi" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                </button>
-              )}
-            </nav>
+                {/* Rekapitulasi Presensi */}
+                {canAccessTab(currentUserRole, "rekap-absensi") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("rekap-absensi")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "rekap-absensi"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Rekapitulasi Presensi</span>
+                    {activeTab === "rekap-absensi" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
+              </nav>
+              </>
+            )}
 
             {/* SUBBAGIAN 4: Pengaturan & Mode, Supabase Database, Manajemen Pengguna, Audit Log Aktivitas */}
-            <div className="px-5 pt-5 pb-1.5 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-poppins">
-              04. SISTEM &amp; KEAMANAN
-            </div>
-            <nav className="space-y-0.5 px-3">
-              {/* Pengaturan & Mode */}
-              {canAccessTab(currentUserRole, "banner") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("banner")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "banner"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Pengaturan &amp; Mode</span>
-                  {activeTab === "banner" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                </button>
-              )}
+            {tabPertama("sistem") && (
+              <>
+              <div className="px-5 pt-5 pb-1.5 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-poppins">
+                04. SISTEM &amp; KEAMANAN
+              </div>
+              <nav className="space-y-0.5 px-3">
+                {/* Pengaturan & Mode */}
+                {canAccessTab(currentUserRole, "banner") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("banner")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "banner"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Pengaturan &amp; Mode</span>
+                    {activeTab === "banner" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
 
-              {/* Supabase Database */}
-              {canAccessTab(currentUserRole, "database") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("database")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "database"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Supabase Database</span>
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
-                    {activeTab === "database" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                  </div>
-                </button>
-              )}
+                {/* Supabase Database */}
+                {canAccessTab(currentUserRole, "database") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("database")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "database"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Supabase Database</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
+                      {activeTab === "database" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                    </div>
+                  </button>
+                )}
 
-              {/* Manajemen Pengguna */}
-              {canAccessTab(currentUserRole, "users") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("users")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "users"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Manajemen Pengguna</span>
-                  {activeTab === "users" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                </button>
-              )}
+                {/* Manajemen Pengguna */}
+                {canAccessTab(currentUserRole, "users") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("users")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "users"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Manajemen Pengguna</span>
+                    {activeTab === "users" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
 
-              {/* Audit Log Aktivitas */}
-              {(currentUserRole === "super_admin" || currentUserRole === "bph") && canAccessTab(currentUserRole, "audit-log") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("audit-log")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "audit-log"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Audit Log Aktivitas</span>
-                  {activeTab === "audit-log" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                </button>
-              )}
-            </nav>
+                {/* Audit Log Aktivitas */}
+                {(currentUserRole === "super_admin" || currentUserRole === "bph") && canAccessTab(currentUserRole, "audit-log") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("audit-log")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "audit-log"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Audit Log Aktivitas</span>
+                    {activeTab === "audit-log" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
+              </nav>
+              </>
+            )}
+
           </div>
 
           {/* Footer Sidebar: User & Links (Swiss Border-T) */}
@@ -3120,8 +3160,16 @@ NOTIFY pgrst, 'reload schema';`;
                 overviewAuditLogs={overviewAuditLogs}
                 loadingOverviewAuditLogs={loadingOverviewAuditLogs}
                 currentUserRole={currentUserRole}
+                currentUserId={user?.id}
+                currentUserEmail={user?.email}
+                currentUserName={currentUserName}
                 formatTanggalIndo={formatTanggalIndo}
                 onRefresh={fetchOverviewAuditLogs}
+                onPengurusDiubah={(id, perubahan) =>
+                  setPengurusList((prev) =>
+                    prev.map((p) => (p.id === id ? { ...p, nama: perubahan.nama, image: perubahan.image ?? p.image } : p))
+                  )
+                }
               />
             )}
 
@@ -4489,7 +4537,7 @@ NOTIFY pgrst, 'reload schema';`;
                 </label>
                 <input
                   type="email"
-                  placeholder="nama@atmaluhur.ac.id"
+                  placeholder="nim@mahasiswa.atmaluhur.ac.id"
                   value={formPengurusEmail}
                   onChange={(e) => setFormPengurusEmail(e.target.value)}
                   className="w-full px-3.5 py-2.5 text-xs rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8]"

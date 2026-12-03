@@ -41,7 +41,7 @@ import {
   formatDateToYYYYMMDD,
   getCalendarWeekNumber,
 } from "@/lib/utils/calendar-week";
-import { type UserRole } from "@/lib/types/auth";
+import { type UserRole, canAccessTab } from "@/lib/types/auth";
 
 export interface CwTableViewProps {
   plans: ContentPlanItem[];
@@ -70,12 +70,7 @@ export function CwTableView({
   onQuickUpdate,
   onAddForDate,
 }: CwTableViewProps) {
-  const canManage =
-    currentUserRole === "super_admin" ||
-    currentUserRole === "bph" ||
-    currentUserRole === "medkominfo" ||
-    currentUserRole === "humas_biskraf" ||
-    true;
+  const canManage = canAccessTab(currentUserRole, "content-planner");
 
   // State Inline Edit Topik
   const [editingTopicId, setEditingTopicId] = useState<string | null>(null);

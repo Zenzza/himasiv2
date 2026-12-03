@@ -33,7 +33,7 @@ import {
   formatDayOfWeek,
   formatDateToYYYYMMDD,
 } from "@/lib/utils/calendar-week";
-import { type UserRole } from "@/lib/types/auth";
+import { type UserRole, canAccessTab } from "@/lib/types/auth";
 
 export interface ContentModalProps {
   isOpen: boolean;
@@ -57,12 +57,7 @@ export function ContentModal({
   isSubmitting = false,
 }: ContentModalProps) {
   // Wewenang role: Seluruh pengurus aktif dapat mengelola dan merancang jadwal konten secara kolaboratif
-  const canManage =
-    currentUserRole === "super_admin" ||
-    currentUserRole === "bph" ||
-    currentUserRole === "medkominfo" ||
-    currentUserRole === "humas_biskraf" ||
-    true;
+  const canManage = canAccessTab(currentUserRole, "content-planner");
 
   // State Form
   const [platform, setPlatform] = useState<PlatformKonten>("Instagram");

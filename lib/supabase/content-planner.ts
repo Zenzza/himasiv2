@@ -283,7 +283,6 @@ export async function createContentPlan(input: ContentPlanInput): Promise<Conten
         progress: newItem.progress,
         is_done: newItem.is_done,
         catatan: newItem.catatan,
-        created_by: newItem.created_by,
       })
       .select()
       .single();
@@ -335,11 +334,15 @@ export async function updateContentPlan(
     return updated;
   }
 
+  // Pemilik diisi database (DEFAULT auth.uid()); null eksplisit dari klien akan menimpanya
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { created_by: _abaikan, ...updatesAman } = updates;
+
   try {
     const { data, error } = await supabase
       .from("content_plans")
       .update({
-        ...updates,
+        ...updatesAman,
         updated_at: now,
       })
       .eq("id", id)

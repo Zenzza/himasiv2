@@ -45,7 +45,7 @@ import {
   getCalendarWeekNumber,
   getCalendarWeekDetailsForMonth,
 } from "@/lib/utils/calendar-week";
-import { type UserRole } from "@/lib/types/auth";
+import { type UserRole, canAccessTab } from "@/lib/types/auth";
 import { CwTableView } from "@/components/dashboard/content-planner/cw-table-view";
 import { CalendarGridView } from "@/components/dashboard/content-planner/calendar-grid-view";
 import { ContentModal } from "@/components/dashboard/content-planner/content-modal";
@@ -61,12 +61,7 @@ export default function ContentPlannerManager({
 }: ContentPlannerManagerProps) {
   const actorName = currentUserName || (currentUserRole === "super_admin" ? "Super Admin" : "Tim Medkominfo");
   // Wewenang role: Seluruh pengurus aktif di dashboard memiliki akses kolaborasi penuh secara realtime
-  const canManage =
-    currentUserRole === "super_admin" ||
-    currentUserRole === "bph" ||
-    currentUserRole === "medkominfo" ||
-    currentUserRole === "humas_biskraf" ||
-    true;
+  const canManage = canAccessTab(currentUserRole, "content-planner");
 
   // Data utama & Loading State
   const [plans, setPlans] = useState<ContentPlanItem[]>([]);

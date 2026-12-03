@@ -51,7 +51,7 @@ const NAMA_BULAN_ID = [
 const HARI_SINGKAT = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 
 export default function KalenderManager({
-  currentUserRole = "humas_biskraf",
+  currentUserRole = "misterius",
   currentUserName = "Pengurus HIMASI",
   showToast = (msg: string) => console.log(msg),
 }: KalenderManagerProps) {

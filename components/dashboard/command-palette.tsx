@@ -59,7 +59,7 @@ export default function CommandPalette({
   isOpen,
   onClose,
   onNavigateTab,
-  currentUserRole = "humas_biskraf",
+  currentUserRole = "misterius",
   onToggleTheme,
   isDarkMode,
   onRefreshData,

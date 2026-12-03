@@ -22,7 +22,7 @@ export async function POST(request: Request) {
             authCheck.error ||
             "Akses ditolak: Anda harus login sebagai pengurus untuk mengirim ulang email.",
         },
-        { status: 401 }
+        { status: authCheck.status || 401 }
       );
     }
 
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const item = await getAspirasiById(id);
+    const item = await getAspirasiById(id, authCheck.client);
     if (!item) {
       return NextResponse.json(
         { success: false, error: "Aspirasi tidak ditemukan" },
@@ -68,7 +68,7 @@ export async function POST(request: Request) {
     }
 
     // Set status ke pending sementara
-    await updateAspirasiEmailStatus(id, "pending");
+    await updateAspirasiEmailStatus(id, "pending", authCheck.client);
 
     // Kirim email
     const emailResult = await sendAspirasiEmail({
@@ -84,7 +84,7 @@ export async function POST(request: Request) {
     const maskedTo = maskEmail(item.email || "");
 
     if (emailResult.success) {
-      const updated = await updateAspirasiEmailStatus(id, "terkirim");
+      const updated = await updateAspirasiEmailStatus(id, "terkirim", authCheck.client);
       console.log(
         `[EMAIL SENT] Tiket: ${item.nomor_tiket} | To: ${maskedTo} | Respon: ${emailResult.message}`
       );
@@ -94,7 +94,7 @@ export async function POST(request: Request) {
         message: `Email resmi berhasil dikirim ulang ke ${maskedTo}`,
       });
     } else {
-      const updated = await updateAspirasiEmailStatus(id, "gagal");
+      const updated = await updateAspirasiEmailStatus(id, "gagal", authCheck.client);
       console.warn(
         `[EMAIL FAILED] Tiket: ${item.nomor_tiket} | To: ${maskedTo} | Error: ${emailResult.error}`
       );

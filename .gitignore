@@ -19,6 +19,7 @@
 
 # production
 /build
+/supabase
 
 # misc & OS files
 .DS_Store

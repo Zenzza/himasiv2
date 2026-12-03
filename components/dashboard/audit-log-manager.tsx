@@ -48,7 +48,9 @@ const ROLE_LABELS: Record<string, string> = {
   super_admin: "Super Admin",
   bph: "BPH (Pimpinan)",
   medkominfo: "Medkominfo",
-  humas_biskraf: "HUMAS & BISKRAF",
+  humas: "HUMAS",
+  biskraf: "BISKRAF",
+  misterius: "Misterius",
 };
 
 const ROLE_BADGE_STYLES: Record<string, string> = {
@@ -58,8 +60,12 @@ const ROLE_BADGE_STYLES: Record<string, string> = {
     "bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/50",
   medkominfo:
     "bg-sky-100 dark:bg-sky-950/50 text-[#00296E] dark:text-sky-300 border-sky-200 dark:border-sky-800/50",
-  humas_biskraf:
+  humas:
     "bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/50",
+  biskraf:
+    "bg-orange-100 dark:bg-orange-950/50 text-orange-800 dark:text-orange-300 border-orange-200 dark:border-orange-800/50",
+  misterius:
+    "bg-slate-100 dark:bg-slate-900/50 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700/50",
 };
 
 function formatWaktuIndo(isoString: string): string {

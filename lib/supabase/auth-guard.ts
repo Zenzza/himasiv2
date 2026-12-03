@@ -1,5 +1,7 @@
 import { supabase } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/aspirasi";
+import { createUserClient } from "@/lib/supabase/user-client";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export interface ServerAuthCheckResult {
   authorized: boolean;
@@ -7,6 +9,9 @@ export interface ServerAuthCheckResult {
   email?: string;
   error?: string;
   isSimulated?: boolean;
+  // Client yang membawa JWT pengguna; kosong untuk mode simulasi dan shared secret
+  client?: SupabaseClient;
+  status?: 401 | 403;
 }
 
 /**
@@ -66,10 +71,21 @@ export async function verifyServerAdminAuth(request: Request): Promise<ServerAut
       };
     }
 
+    const client = createUserClient(tokenFromBearer);
+    const { data: bolehAspirasi, error: rpcError } = await client.rpc("can_access_tab", { tab: "aspirasi" });
+    if (rpcError || bolehAspirasi !== true) {
+      return {
+        authorized: false,
+        status: 403,
+        error: "Akses ditolak: role Anda tidak dapat mengelola aspirasi.",
+      };
+    }
+
     return {
       authorized: true,
       userId: data.user.id,
       email: data.user.email,
+      client,
     };
   } catch (err: unknown) {
     console.error("[verifyServerAdminAuth] Error validating auth token:", err);
