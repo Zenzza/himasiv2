@@ -71,6 +71,7 @@ export default function Navbar() {
       !pathname ||
       normalized === "/login" ||
       normalized.startsWith("/dashboard") ||
+      normalized === "/voting/reveal" ||
       normalized.startsWith("/error") ||
       !isKnownRoute(pathname)
     ) {
@@ -192,6 +193,7 @@ export default function Navbar() {
   if (
     normalized === "/login" ||
     normalized.startsWith("/dashboard") ||
+    normalized === "/voting/reveal" ||
     normalized.startsWith("/error") ||
     !isKnownRoute(pathname)
   ) {

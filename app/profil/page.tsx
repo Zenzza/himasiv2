@@ -25,6 +25,7 @@ import {
   DEFAULT_DOKUMEN_ORGANISASI,
 } from "@/lib/types/dokumen";
 import { getDokumenOrganisasi } from "@/lib/supabase/dokumen";
+import { FOTO_DEFAULT, pakaiFotoDefault } from "@/lib/utils/foto-default";
 
 // ===================================================================
 // DATA SINGKAT KABINET (PERSIS SESUAI HOMEPAGE)
@@ -160,7 +161,7 @@ export default function ProfilPage() {
           jabatan: row.jabatan || "",
           divisi: (row.divisi || "").trim().toUpperCase(),
           qrToken: "",
-          image: row.foto_url || "/DSC01203.jpg",
+          image: row.foto_url || FOTO_DEFAULT,
           email: "",
           urutan: row.urutan != null ? Number(row.urutan) : undefined,
         }));
@@ -773,13 +774,13 @@ export default function ProfilPage() {
                   {/* Foto Pengurus Full */}
                   <div className="absolute inset-0 bg-slate-100 overflow-hidden">
                     <img
-                      src={member.image || "/DSC01203.jpg"}
+                      src={member.image || FOTO_DEFAULT}
                       alt={member.nama}
                       draggable={false}
                       loading="lazy"
                       decoding="async"
                       onError={(e) => {
-                        (e.currentTarget as HTMLImageElement).src = "/DSC01203.jpg";
+                        pakaiFotoDefault(e);
                       }}
                       className="w-full h-full object-cover object-top group-hover/card:scale-105 transition-transform duration-500 pointer-events-none"
                     />

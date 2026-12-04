@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   IdentificationCard,
   CalendarBlank,
@@ -11,21 +11,33 @@ import {
   X,
   ShieldCheck,
 } from "@phosphor-icons/react";
-import type { VotingDPT } from "@/lib/types/voting";
+import type { VotingDPT, BuktiSudahMemilih } from "@/lib/types/voting";
 import { verifyDPTVoter } from "@/lib/supabase/voting";
 import { formatDateInput } from "@/lib/utils/voting-helpers";
+import { useMediaQuery } from "@/lib/hooks/use-media-query";
 
 interface StepVerificationProps {
   sesiId: string;
   onVerified: (voter: VotingDPT) => void;
+  onSudahMemilih: (bukti: BuktiSudahMemilih) => void;
 }
 
-export default function StepVerification({ sesiId, onVerified }: StepVerificationProps) {
+export default function StepVerification({ sesiId, onVerified, onSudahMemilih }: StepVerificationProps) {
   const [nim, setNim] = useState("");
   const [birthDate, setBirthDate] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showGuideModal, setShowGuideModal] = useState(false);
+  const isDesktop = useMediaQuery("(min-width: 64rem)");
+
+  useEffect(() => {
+    if (!showGuideModal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowGuideModal(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showGuideModal]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,6 +61,8 @@ export default function StepVerification({ sesiId, onVerified }: StepVerificatio
       const res = await verifyDPTVoter(sesiId, cleanNIM, cleanDate);
       if (res.success && res.voter) {
         onVerified(res.voter);
+      } else if (res.bukti) {
+        onSudahMemilih(res.bukti);
       } else {
         setErrorMessage(res.error || "Verifikasi gagal. Silakan periksa kembali data Anda.");
       }
@@ -62,7 +76,7 @@ export default function StepVerification({ sesiId, onVerified }: StepVerificatio
 
   return (
     <>
-      <div className="w-full bg-white border border-slate-200 rounded-3xl p-6 sm:p-9 shadow-xl relative overflow-hidden text-slate-900 font-poppins">
+      <div className="w-full bg-white border border-slate-200 rounded-3xl p-6 sm:p-9 shadow-xl relative overflow-hidden text-slate-900 font-poppins max-lg:border-0 max-lg:rounded-none max-lg:shadow-none">
         <div className="space-y-6 relative z-10">
           {/* Card Header */}
           <div className="space-y-2">
@@ -144,7 +158,7 @@ export default function StepVerification({ sesiId, onVerified }: StepVerificatio
                     setBirthDate(formatted);
                     if (errorMessage) setErrorMessage(null);
                   }}
-                  placeholder="DD/MM/YYYY (Contoh: 17/08/2004)"
+                  placeholder={isDesktop ? "DD/MM/YYYY (Contoh: 17/08/2004)" : "Contoh: 17/08/2004"}
                   disabled={isLoading}
                   autoComplete="off"
                   className="w-full pl-11 pr-4 py-3.5 rounded-xl bg-slate-50/80 border border-slate-200 text-slate-900 placeholder-slate-400 text-sm sm:text-base font-poppins focus:bg-white focus:outline-hidden focus:border-[#0094e0] focus:ring-1 focus:ring-[#0094e0] transition-all disabled:opacity-50"
@@ -159,7 +173,7 @@ export default function StepVerification({ sesiId, onVerified }: StepVerificatio
             <button
               type="submit"
               disabled={isLoading || !nim.trim() || !birthDate.trim()}
-              className="w-full mt-2 py-4 px-6 rounded-xl bg-gradient-to-r from-[#00296E] to-[#0047b3] hover:from-[#001f54] hover:to-[#00388f] text-white font-bold text-sm sm:text-base shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none font-poppins"
+              className="w-full mt-2 py-4 px-6 rounded-xl bg-gradient-to-r from-[#00296E] to-[#0047b3] max-lg:bg-none max-lg:bg-[#00296E] hover:from-[#001f54] hover:to-[#00388f] text-white font-bold text-sm sm:text-base shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none font-poppins"
             >
               {isLoading ? (
                 <>
@@ -176,18 +190,11 @@ export default function StepVerification({ sesiId, onVerified }: StepVerificatio
           </form>
 
           {/* Footer Helper Links */}
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs sm:text-sm text-slate-500 font-poppins">
+          <div className="pt-3 border-t border-slate-100 flex items-center justify-end text-xs sm:text-sm text-slate-500 font-poppins">
             <button
               type="button"
               onClick={() => setShowGuideModal(true)}
-              className="hover:text-[#00296E] transition-colors inline-flex items-center gap-1.5 cursor-pointer font-medium"
-            >
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowGuideModal(true)}
-              className="hover:text-[#00296E] transition-colors cursor-pointer text-slate-500 hover:underline font-medium"
+              className="hover:text-[#00296E] transition-colors cursor-pointer text-slate-500 hover:underline font-medium max-lg:min-h-10"
             >
               Panduan Memilih
             </button>
@@ -197,21 +204,26 @@ export default function StepVerification({ sesiId, onVerified }: StepVerificatio
 
       {/* Modal Panduan & Bantuan DPT */}
       {showGuideModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150 font-poppins">
-          <div className="bg-white border border-slate-200 rounded-3xl max-w-lg w-full p-6 sm:p-8 text-slate-900 space-y-5 shadow-2xl relative font-poppins">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="panduan-judul"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150 font-poppins">
+          <div className="bg-white border border-slate-200 rounded-3xl max-w-lg w-full p-6 sm:p-8 max-lg:max-h-[calc(100dvh-2rem)] max-lg:overflow-y-auto text-slate-900 space-y-5 shadow-2xl relative font-poppins">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3">
                 <div className="p-2.5 rounded-xl bg-sky-50 text-[#00296E]">
                   <ShieldCheck className="w-6 h-6" weight="bold" />
                 </div>
-                <h3 className="font-bold text-base sm:text-lg font-poppins text-slate-900">
+                <h3 id="panduan-judul" className="font-bold text-base sm:text-lg font-poppins text-slate-900">
                   Panduan Autentikasi Pemilih
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowGuideModal(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                aria-label="Tutup panduan"
+                className="max-lg:min-w-10 max-lg:min-h-10 max-lg:flex max-lg:items-center max-lg:justify-center p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>

@@ -44,7 +44,7 @@ const normalizeName = (name: string) => name.trim().replace(/\s+/g, " ").toUpper
 /** Returns null when initials must be shown instead of someone else's or a stock photo. */
 export function getMemberPhoto(image: string, name: string, portraitOwner: string): string | null {
   const photo = image.trim();
-  if (!photo || photo.includes("images.unsplash.com")) return null;
+  if (!photo || photo === "/logo-himasi.png" || photo.includes("images.unsplash.com")) return null;
   // Live data can still point to the PNG that was replaced by this JPG
   if (/\/DSC01203\.(?:png|jpg)$/i.test(photo.split(/[?#]/)[0])) {
     const owner = normalizeName(portraitOwner);

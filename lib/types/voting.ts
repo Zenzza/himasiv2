@@ -42,6 +42,13 @@ export interface VotingDPT {
   created_at: string;
 }
 
+/** Bukti untuk pemilih yang sudah memilih; tidak memuat pilihan suaranya. */
+export interface BuktiSudahMemilih {
+  nama: string;
+  nim: string;
+  voted_at: string | null;
+}
+
 export interface VotingSuaraResult {
   kandidat_id: string;
   nomor_urut: number;

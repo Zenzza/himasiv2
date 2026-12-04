@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { Spinner } from "@phosphor-icons/react";
 import Footer from "@/components/footer";
 import { supabase } from "@/lib/supabase/client";
-import type { VotingSesi, VotingKandidat, VotingDPT } from "@/lib/types/voting";
+import type { VotingSesi, VotingKandidat, VotingDPT, BuktiSudahMemilih } from "@/lib/types/voting";
 import {
   clearLegacyVotingLocalCache,
   fetchActiveVotingSessionStatus,
@@ -12,7 +12,9 @@ import {
 } from "@/lib/supabase/voting";
 import { resolveVotingSyncTransition } from "@/lib/utils/voting-helpers";
 import VotingStepper, { type StepNumber } from "@/components/voting/voting-stepper";
-import VotingHeroCountdown from "@/components/voting/voting-hero-countdown";
+import VotingHeroCountdown, {
+  VotingCountdownRingkas,
+} from "@/components/voting/voting-hero-countdown";
 import VotingClosedBanner from "@/components/voting/voting-closed-banner";
 import StepVerification from "@/components/voting/step-verification";
 import StepBallot from "@/components/voting/step-ballot";
@@ -40,6 +42,8 @@ export default function VotingPage() {
   const [receiptId, setReceiptId] = useState<string | null>(null);
   const [completedPeriode, setCompletedPeriode] = useState<string>("");
   const [isLoading, setIsLoading] = useState(true);
+  // tidak disimpan ke sessionStorage: perangkat bisa dipakai bergantian
+  const [buktiUlang, setBuktiUlang] = useState<BuktiSudahMemilih | null>(null);
 
   // Refs to prevent stale closures & coalesce overlapping Realtime/polling sync events
   const currentStepRef = useRef<StepNumber>(currentStep);
@@ -71,6 +75,7 @@ export default function VotingPage() {
     voterRef.current = null;
     receiptIdRef.current = null;
     currentStepRef.current = 1;
+    setBuktiUlang(null);
     setVoter(null);
     setSelectedKandidatId(null);
     setReceiptId(null);
@@ -333,6 +338,11 @@ export default function VotingPage() {
     }
   };
 
+  const handleSudahMemilih = (bukti: BuktiSudahMemilih) => {
+    setBuktiUlang(bukti);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const handleSelectCandidate = (candId: string) => {
     setSelectedKandidatId(candId);
     if (voter) {
@@ -391,11 +401,12 @@ export default function VotingPage() {
   return (
     <div className="min-h-screen bg-white text-slate-900 flex flex-col justify-between selection:bg-[#0094e0]/20 selection:text-[#00296E] relative overflow-x-hidden">
       {/* Main Wrapper with generous gap from sticky Navbar */}
-      <div className="flex-1 w-full relative z-10 flex flex-col pt-8 sm:pt-12">
+      {/* Tanpa z-index: modal di dalamnya harus bisa menutupi footer */}
+      <div className="flex-1 w-full relative flex flex-col pt-8 sm:pt-12">
         {/* Top Stepper Bar (Visible when session is active or voter is viewing Step 4 receipt) */}
         {(isStep4Completed || (sesi && sesi.status === "open")) && (
           <div className="print:hidden mb-6 sm:mb-8">
-            <VotingStepper currentStep={currentStep} />
+            <VotingStepper currentStep={buktiUlang ? 4 : currentStep} />
           </div>
         )}
 
@@ -422,20 +433,33 @@ export default function VotingPage() {
           ) : !sesi || sesi.status !== "open" ? (
             /* Closed / Inactive Session State */
             <VotingClosedBanner sesi={sesi} />
+          ) : buktiUlang ? (
+            /* Pemilih yang sudah memilih, terverifikasi NIM + tanggal lahir */
+            <StepCompleted
+              voterName={buktiUlang.nama}
+              voterNIM={buktiUlang.nim}
+              tahunPeriode={sesi.tahun_periode}
+              votedAt={buktiUlang.voted_at}
+            />
           ) : (
             /* Active Wizard Steps (Step 1–3) */
             <div>
               {/* STEP 1: VERIFIKASI IDENTITAS DPT (Split View matching mockup) */}
               {currentStep === 1 && (
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-                  <div className="lg:col-span-7">
-                    <VotingHeroCountdown sesi={sesi} />
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center max-lg:gap-0 max-lg:items-stretch max-lg:overflow-hidden max-lg:rounded-[28px] max-lg:border max-lg:border-slate-200/90 max-lg:bg-white max-lg:shadow-[0_15px_40px_rgba(0,41,110,0.06)]">
+                  <div className="lg:col-span-7 max-lg:order-2 max-lg:bg-gradient-to-br max-lg:from-[#00296E] max-lg:via-[#002257] max-lg:to-[#00173d] max-lg:p-6">
+                    <VotingHeroCountdown key={sesi.closed_at ?? "none"} sesi={sesi} />
                   </div>
-                  <div className="lg:col-span-5">
+                  <div className="lg:col-span-5 max-lg:order-1">
+                    <VotingCountdownRingkas
+                      key={sesi.closed_at ?? "none"}
+                      closedAt={sesi.closed_at}
+                    />
                     <StepVerification
                       key={sesi.id}
                       sesiId={sesi.id}
                       onVerified={handleVerified}
+                      onSudahMemilih={handleSudahMemilih}
                     />
                   </div>
                 </div>

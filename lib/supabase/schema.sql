@@ -590,16 +590,11 @@ CREATE INDEX IF NOT EXISTS idx_voting_dpt_status ON public.voting_dpt(sesi_id, s
 CREATE INDEX IF NOT EXISTS idx_voting_suara_sesi ON public.voting_suara(sesi_id, kandidat_id);
 
 -- Hak Akses API & Izin Akses CRUD Publik & Admin
-GRANT ALL ON TABLE public.voting_sesi TO anon, authenticated, service_role;
-GRANT ALL ON TABLE public.voting_kandidat TO anon, authenticated, service_role;
-GRANT ALL ON TABLE public.voting_dpt TO anon, authenticated, service_role;
-GRANT ALL ON TABLE public.voting_suara TO anon, authenticated, service_role;
-
--- Nonaktifkan RLS agar operasi voting & CMS admin berjalan konsisten di semua browser
-ALTER TABLE public.voting_sesi DISABLE ROW LEVEL SECURITY;
-ALTER TABLE public.voting_kandidat DISABLE ROW LEVEL SECURITY;
-ALTER TABLE public.voting_dpt DISABLE ROW LEVEL SECURITY;
-ALTER TABLE public.voting_suara DISABLE ROW LEVEL SECURITY;
+-- Hak akses & policy: supabase/migrations/20261205_evoting_tutup_celah.sql
+ALTER TABLE public.voting_sesi ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.voting_kandidat ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.voting_dpt ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.voting_suara ENABLE ROW LEVEL SECURITY;
 
 -- Kebijakan Permisif Cadangan (Bila administrator menyalakan kembali RLS)
 DROP POLICY IF EXISTS "voting_sesi_all" ON public.voting_sesi;

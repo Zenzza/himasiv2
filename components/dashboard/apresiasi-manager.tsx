@@ -1130,8 +1130,8 @@ export default function ApresiasiManager({
             </div>
           }
         >
-          <div className="space-y-3 text-xs">
-            <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 dark:bg-white/5 border border-[#00296E]/15 dark:border-white/10 rounded-none">
+          <div className="space-y-3 max-lg:space-y-5 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 max-lg:gap-4 max-lg:p-4 max-lg:[&>div>span:first-child]:mb-1 bg-slate-50 dark:bg-white/5 border border-[#00296E]/15 dark:border-white/10 rounded-none [&>div]:min-w-0">
               <div>
                 <span className="text-slate-400 dark:text-slate-400 block text-[10px]">Nama Pengaju:</span>
                 <span className="font-bold text-slate-800 dark:text-slate-200">{selectedSubmisi.studentName}</span>
@@ -1142,7 +1142,7 @@ export default function ApresiasiManager({
               </div>
               <div>
                 <span className="text-slate-400 dark:text-slate-400 block text-[10px]">Kontak WhatsApp/Email:</span>
-                <span className="font-bold text-[#00296E] dark:text-[#38BDF8]">{selectedSubmisi.contact}</span>
+                <span className="block break-all font-bold text-[#00296E] dark:text-[#38BDF8]">{selectedSubmisi.contact}</span>
               </div>
               <div>
                 <span className="text-slate-400 dark:text-slate-400 block text-[10px]">Kategori & Tingkat:</span>
@@ -1151,7 +1151,7 @@ export default function ApresiasiManager({
                 </span>
               </div>
               {selectedSubmisi.teamMembers && (
-                <div className="col-span-2">
+                <div className="sm:col-span-2">
                   <span className="text-slate-400 dark:text-slate-400 block text-[10px]">Anggota Tim:</span>
                   <span className="font-medium text-slate-700 dark:text-slate-300">{selectedSubmisi.teamMembers}</span>
                 </div>
@@ -1162,23 +1162,26 @@ export default function ApresiasiManager({
               <span className="text-slate-400 dark:text-slate-400 block text-[10px] font-bold uppercase">
                 Penyelenggara / Mitra Perusahaan:
               </span>
-              <p className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">{selectedSubmisi.organizerOrCompany}</p>
+              <p className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5 max-lg:mt-2">{selectedSubmisi.organizerOrCompany}</p>
             </div>
 
             <div>
               <span className="text-slate-400 dark:text-slate-400 block text-[10px] font-bold uppercase">
                 Deskripsi Inovasi / Capaian:
               </span>
-              <p className="text-slate-600 dark:text-slate-300 leading-relaxed mt-0.5 whitespace-pre-line bg-slate-50 dark:bg-white/5 p-3 rounded-none border border-[#00296E]/15 dark:border-white/10">
+              <p className="text-slate-600 dark:text-slate-300 leading-relaxed mt-0.5 max-lg:mt-2 whitespace-pre-line bg-slate-50 dark:bg-white/5 p-3 max-lg:p-4 rounded-none border border-[#00296E]/15 dark:border-white/10">
                 {selectedSubmisi.description}
               </p>
             </div>
 
-            <div className="space-y-1.5 pt-2">
+            <div className="space-y-1.5 max-lg:space-y-2 pt-2 max-lg:pt-0">
               <span className="text-slate-400 dark:text-slate-400 block text-[10px] font-bold uppercase">
                 Tautan Bukti & Demo:
               </span>
               <div className="flex flex-wrap gap-2">
+                {!selectedSubmisi.proofUrl && !selectedSubmisi.linkDemoOrRepo && (
+                  <p className="text-slate-500 dark:text-slate-400 italic">Tidak ada tautan yang dilampirkan.</p>
+                )}
                 {selectedSubmisi.proofUrl && (
                   <a
                     href={selectedSubmisi.proofUrl}

@@ -426,12 +426,8 @@ export default function ContentPlannerManager({
         title="CONTENT PLANNING & EDITORIAL MATRIX"
         subtitle="Papan kalender editorial Divisi Medkominfo tersinkronisasi real-time multi-pengurus."
         badge={
-          isRealtimeActive ? (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/30 text-[10px] font-mono tracking-wider font-bold">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              LIVE REALTIME SYNC
-            </span>
-          ) : (
+          // hanya keadaan tidak tersambung yang perlu diberitahukan
+          isRealtimeActive ? undefined : (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30 text-[10px] font-mono tracking-wider font-bold">
               <span className="w-2 h-2 rounded-full bg-amber-500" />
               OFFLINE LOCAL MODE

@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import Image from "next/image";
 import { X, Archive, Sparkle, Target, ListBullets } from "@phosphor-icons/react";
 import type { VotingKandidat } from "@/lib/types/voting";
@@ -11,6 +11,17 @@ interface CandidateDetailModalProps {
 }
 
 export default function CandidateDetailModal({ candidate, onClose }: CandidateDetailModalProps) {
+  const terbuka = Boolean(candidate);
+
+  useEffect(() => {
+    if (!terbuka) return;
+    const sebelumnya = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = sebelumnya;
+    };
+  }, [terbuka]);
+
   if (!candidate) return null;
 
   const isKotakKosong =
@@ -18,7 +29,7 @@ export default function CandidateDetailModal({ candidate, onClose }: CandidateDe
     candidate.nama_calon.toLowerCase().includes("kotak kosong");
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto font-poppins">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto font-poppins">
       <div className="bg-white border border-slate-200 rounded-3xl max-w-2xl w-full p-6 sm:p-8 text-slate-900 space-y-6 shadow-2xl relative my-8 max-h-[90vh] overflow-y-auto font-poppins">
         {/* Modal Topbar */}
         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
