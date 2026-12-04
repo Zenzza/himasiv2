@@ -26,6 +26,7 @@ import {
 } from "@/lib/types/dokumen";
 import { getDokumenOrganisasi } from "@/lib/supabase/dokumen";
 import { FOTO_DEFAULT, pakaiFotoDefault } from "@/lib/utils/foto-default";
+import { ambilPengurusPublik } from "@/lib/supabase/pengurus-publik";
 
 // ===================================================================
 // DATA SINGKAT KABINET (PERSIS SESUAI HOMEPAGE)
@@ -147,16 +148,13 @@ export default function ProfilPage() {
 
   const fetchPengurusData = useCallback(async () => {
     try {
-      const { data, error } = await supabase
-        .from("pengurus")
-        .select("*")
-        .order("created_at", { ascending: true });
+      const { data, error } = await ambilPengurusPublik();
 
       if (!error && data && data.length > 0) {
         const activeRows = data.filter((row: any) => row.is_active !== false);
         const mapped: PengurusMember[] = activeRows.map((row: any) => ({
           id: String(row.id),
-          nim: row.nim || "",
+          nim: "",
           nama: row.nama || "",
           jabatan: row.jabatan || "",
           divisi: (row.divisi || "").trim().toUpperCase(),

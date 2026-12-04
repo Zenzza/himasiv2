@@ -56,6 +56,7 @@ import {
   uploadBerkasSurat,
 } from "@/lib/supabase/persuratan";
 import { recordAuditLog } from "@/lib/supabase/audit-log";
+import TautanBerkasSurat from "@/components/dashboard/tautan-berkas-surat";
 import { type UserRole, ROLE_LABELS } from "@/lib/types/auth";
 import DashboardPageHeader from "@/components/dashboard/ui/dashboard-page-header";
 import DashboardMetricStrip from "@/components/dashboard/ui/dashboard-metric-strip";
@@ -970,16 +971,14 @@ export default function PersuratanManager({
                             </button>
 
                             {item.file_url ? (
-                              <a
-                                href={item.file_url}
-                                target="_blank"
-                                rel="noreferrer"
-                                download={item.file_name || undefined}
+                              <TautanBerkasSurat
+                                url={item.file_url}
+                                nama={item.file_name}
                                 className="p-1.5 rounded-none border border-[#00296E]/20 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 text-[#00296E] dark:text-[#38BDF8] transition-colors"
                                 title={`Unduh Berkas: ${item.file_name || "Surat"}`}
                               >
                                 <DownloadSimple className="w-3.5 h-3.5" />
-                              </a>
+                              </TautanBerkasSurat>
                             ) : (
                               <button
                                 type="button"
@@ -1120,16 +1119,14 @@ export default function PersuratanManager({
                             </button>
 
                             {item.file_url && (
-                              <a
-                                href={item.file_url}
-                                target="_blank"
-                                rel="noreferrer"
-                                download={item.file_name || undefined}
+                              <TautanBerkasSurat
+                                url={item.file_url}
+                                nama={item.file_name}
                                 className="p-1.5 rounded-none border border-[#00296E]/20 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 text-[#00296E] dark:text-[#38BDF8] transition-colors"
                                 title={`Unduh Berkas: ${item.file_name || "Surat"}`}
                               >
                                 <DownloadSimple className="w-3.5 h-3.5" />
-                              </a>
+                              </TautanBerkasSurat>
                             )}
 
                             {isBphOrAdmin && (
@@ -1233,17 +1230,15 @@ export default function PersuratanManager({
                         </button>
 
                         {item.file_url ? (
-                          <a
-                            href={item.file_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            download={item.file_name || undefined}
+                          <TautanBerkasSurat
+                            url={item.file_url}
+                            nama={item.file_name}
                             className="p-1.5 min-w-10 justify-center rounded-none border border-[#00296E]/20 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 text-[#00296E] dark:text-[#38BDF8] transition-colors"
                             title={`Unduh Berkas: ${item.file_name || "Surat"}`}
                             aria-label={`Unduh Berkas: ${item.file_name || "Surat"}`}
                           >
                             <DownloadSimple className="w-3.5 h-3.5" />
-                          </a>
+                          </TautanBerkasSurat>
                         ) : (
                           <button
                             type="button"
@@ -1328,17 +1323,15 @@ export default function PersuratanManager({
                       </button>
 
                       {item.file_url && (
-                        <a
-                          href={item.file_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          download={item.file_name || undefined}
+                        <TautanBerkasSurat
+                          url={item.file_url}
+                          nama={item.file_name}
                           className="p-1.5 min-w-10 justify-center rounded-none border border-[#00296E]/20 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 text-[#00296E] dark:text-[#38BDF8] transition-colors"
                           title={`Unduh Berkas: ${item.file_name || "Surat"}`}
                           aria-label={`Unduh Berkas: ${item.file_name || "Surat"}`}
                         >
                           <DownloadSimple className="w-3.5 h-3.5" />
-                        </a>
+                        </TautanBerkasSurat>
                       )}
 
                       {isBphOrAdmin && (
@@ -1846,16 +1839,14 @@ export default function PersuratanManager({
                         </div>
                       </div>
   
-                      <a
-                        href={selectedSurat.file_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        download={selectedSurat.file_name || undefined}
+                      <TautanBerkasSurat
+                        url={selectedSurat.file_url}
+                        nama={selectedSurat.file_name}
                         className="px-3 py-1.5 rounded-none bg-[#00296E] hover:bg-[#001f52] text-white font-mono text-xs font-bold flex items-center gap-1.5"
                       >
                         <DownloadSimple className="w-3.5 h-3.5" />
                         <span>Unduh Dokumen</span>
-                      </a>
+                      </TautanBerkasSurat>
                     </div>
                   ) : (
                     <div className="space-y-2">

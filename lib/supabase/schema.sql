@@ -1,3 +1,5 @@
+-- HANYA UNTUK DATABASE BARU. Setelah berkas ini, jalankan supabase/migrations/ berurutan.
+-- Menjalankannya lagi pada database berjalan membuka kembali hak baca yang sudah ditutup.
 -- ===================================================================
 -- SKEMA DATABASE POSTGRESQL SUPABASE - HIMASI ISB ATMA LUHUR
 -- Jalankan skrip ini di SQL Editor dashboard Supabase Anda.
@@ -225,7 +227,7 @@ CREATE TABLE IF NOT EXISTS public.dokumen_organisasi (
 );
 
 GRANT ALL ON TABLE public.dokumen_organisasi TO anon, authenticated, service_role;
-ALTER TABLE public.dokumen_organisasi DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.dokumen_organisasi ENABLE ROW LEVEL SECURITY;
 
 -- Seed Data Awal Dokumen Organisasi (AD, ART, SK)
 INSERT INTO public.dokumen_organisasi (id, judul, deskripsi, file_url, file_name, file_size, urutan)
@@ -275,7 +277,7 @@ CREATE TABLE IF NOT EXISTS public.agenda_kalender (
 );
 
 GRANT ALL ON TABLE public.agenda_kalender TO anon, authenticated, service_role;
-ALTER TABLE public.agenda_kalender DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.agenda_kalender ENABLE ROW LEVEL SECURITY;
 
 -- Seed Data Awal Kalender (September - Oktober 2026)
 INSERT INTO public.agenda_kalender (id, tanggal_mulai, tanggal_selesai, judul, kategori, waktu, lokasi, deskripsi)

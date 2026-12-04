@@ -23,12 +23,14 @@ export default function FormAspirasi() {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [ticketId, setTicketId] = useState("");
   const [copied, setCopied] = useState(false);
+  const [galat, setGalat] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim() || !pesan.trim()) return;
 
     setIsSubmitting(true);
+    setGalat("");
 
     try {
       // Simpan aspirasi via service Supabase (dengan sinkronisasi nomor tiket database / offline fallback)
@@ -44,6 +46,7 @@ export default function FormAspirasi() {
       setIsSubmitted(true);
     } catch (err) {
       console.warn("Koneksi Supabase error / offline:", err);
+      setGalat(err instanceof Error ? err.message : "Aspirasi gagal dikirim. Coba lagi.");
     } finally {
       setIsSubmitting(false);
     }
@@ -267,6 +270,12 @@ export default function FormAspirasi() {
                     Saya menyatakan bahwa aspirasi yang disampaikan bersifat konstruktif, objektif, dan dapat dipertanggungjawabkan.
                   </span>
                 </div>
+
+                {galat && (
+                  <p role="alert" className="text-xs font-semibold text-rose-600">
+                    {galat}
+                  </p>
+                )}
 
                 {/* Tombol Submit */}
                 <div className="pt-2">

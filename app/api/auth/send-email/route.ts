@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import crypto from "node:crypto";
 import { sendAuthEmail, type AuthEmailActionType } from "@/lib/email/auth-mailer";
 import { maskEmail } from "@/lib/utils/mask-email";
+import { rahasiaSama } from "@/lib/utils/rahasia-sama";
 
 /**
  * Memverifikasi keabsahan request dari Supabase Auth Hook.
@@ -20,6 +21,8 @@ function verifyWebhookSignature(
 
     // Jika Supabase mengirimkan header Standard Webhooks (webhook-signature, webhook-id, webhook-timestamp)
     if (signatureHeader && msgId && timestamp) {
+      // tolak kiriman lama yang diputar ulang (toleransi 5 menit, sesuai Standard Webhooks)
+      if (!(Math.abs(Date.now() / 1000 - Number(timestamp)) <= 300)) return false;
       const cleanSecret = secret.startsWith("v1,whsec_")
         ? secret.slice(9)
         : secret;
@@ -62,7 +65,7 @@ function verifyWebhookSignature(
       ? authHeader.slice(7).trim()
       : authHeader.trim();
 
-    return tokenFromBearer === secret || customSecretHeader === secret;
+    return rahasiaSama(tokenFromBearer, secret) || rahasiaSama(customSecretHeader, secret);
   } catch (err) {
     console.error("[api/auth/send-email] Gagal memverifikasi signature webhook:", err);
     return false;
@@ -103,7 +106,12 @@ export async function POST(request: Request) {
       }
     } else if (process.env.NODE_ENV === "production") {
       console.warn(
-        "[api/auth/send-email] PERINGATAN KEAMANAN: SUPABASE_AUTH_HOOK_SECRET belum dikonfigurasi di environment produksi. Sangat disarankan untuk mengatur variabel ini di dashboard hosting untuk mencegah request tidak sah."
+        "[api/auth/send-email] PERINGATAN KEAMANAN: SUPABASE_AUTH_HOOK_SECRET belum dikonfigurasi di environment produksi. Permintaan ditolak sampai variabel ini diatur di dashboard hosting."
+      );
+      // tanpa secret siapa pun bisa mengirim email resmi dengan tautan bebas: tolak
+      return NextResponse.json(
+        { success: false, error: "Hook email belum dikonfigurasi di server." },
+        { status: 503 }
       );
     }
 
@@ -215,10 +223,9 @@ export async function POST(request: Request) {
       );
     }
   } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : String(err);
     console.error("[api/auth/send-email] Error internal:", err);
     return NextResponse.json(
-      { success: false, error: `Kesalahan internal server: ${errorMsg}` },
+      { success: false, error: "Terjadi kesalahan internal pada server" },
       { status: 500 }
     );
   }

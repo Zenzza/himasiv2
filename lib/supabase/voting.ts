@@ -547,19 +547,21 @@ export async function fetchVotingResults(
 
   try {
     if (supabase) {
-      const { data, error } = await supabase
-        .from("voting_suara")
-        .select("kandidat_id")
-        .eq("sesi_id", sesiId);
+      // Dihitung database per kandidat: select biasa berhenti di 1000 baris
+      const hitungan = await Promise.all(
+        candidates.map(async (c) => {
+          const { count, error } = await supabase
+            .from("voting_suara")
+            .select("kandidat_id", { count: "exact", head: true })
+            .eq("sesi_id", sesiId)
+            .eq("kandidat_id", c.id);
+          return { id: c.id, count, error };
+        })
+      );
 
-      if (!error && data && data.length > 0) {
-        tallies = data.reduce(
-          (acc, row) => {
-            acc[row.kandidat_id] = (acc[row.kandidat_id] || 0) + 1;
-            return acc;
-          },
-          {} as Record<string, number>
-        );
+      // satu hitungan gagal berarti persentase salah, jadi tidak ada yang dipakai
+      if (hitungan.every((h) => !h.error && h.count !== null)) {
+        tallies = Object.fromEntries(hitungan.map((h) => [h.id, h.count as number]));
       }
     }
   } catch (err) {

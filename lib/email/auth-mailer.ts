@@ -1,3 +1,4 @@
+import { escapeHtml } from "@/lib/utils/escape-html";
 /**
  * Layanan Pengiriman Email Autentikasi Pengurus HIMASI ISB Atma Luhur
  * Menggunakan Google Apps Script Webhook Relay Resmi
@@ -47,7 +48,7 @@ interface ActionMeta {
 }
 
 function getActionMeta(actionType: AuthEmailActionType, fullName?: string): ActionMeta {
-  const nameGreeting = fullName ? fullName.trim() : "Pengurus HIMASI";
+  const nameGreeting = fullName ? escapeHtml(fullName.trim()) : "Pengurus HIMASI";
 
   switch (actionType) {
     case "invite":

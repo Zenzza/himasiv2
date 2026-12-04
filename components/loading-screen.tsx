@@ -51,6 +51,8 @@ export default function LoadingScreen({ children, forceShow = false, onComplete 
     }
   }, []);
   const [progress, setProgress] = useState(0);
+  const preloaderRef = useRef<HTMLDivElement>(null);
+  const [tinggiKeluar, setTinggiKeluar] = useState(0);
   const [showText, setShowText] = useState(false);
 
   const onCompleteRef = useRef(onComplete);
@@ -65,12 +67,14 @@ export default function LoadingScreen({ children, forceShow = false, onComplete 
     onCompleteRef.current = onComplete;
   }, [onComplete]);
 
-  // Transisi exit: kontainer utama meluncur -100vh ke atas, menarik navbar & halaman langsung di bawah preloader
+  // Transisi exit: kontainer utama meluncur setinggi preloader ke atas, menarik navbar & halaman langsung di bawah preloader
   const exitIntro = () => {
     if (snapTimerRef.current) clearTimeout(snapTimerRef.current);
     if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     if (delayTimerRef.current) clearTimeout(delayTimerRef.current);
 
+    // geser tepat setinggi preloader, berapa pun tinggi bilah alamat browser
+    setTinggiKeluar(preloaderRef.current?.offsetHeight ?? window.innerHeight);
     setPhase("exiting");
 
     if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
@@ -246,20 +250,21 @@ export default function LoadingScreen({ children, forceShow = false, onComplete 
     <div
       className="w-full relative overflow-hidden"
       style={{
-        transform: isExiting ? "translate3d(0, -100vh, 0)" : "none",
+        transform: isExiting ? `translate3d(0, -${tinggiKeluar}px, 0)` : "none",
         transition: isExiting ? `transform ${EXIT_DURATION_MS}ms cubic-bezier(0.76, 0, 0.24, 1)` : "none",
         willChange: isExiting ? "transform" : "auto",
         backfaceVisibility: "hidden",
         WebkitBackfaceVisibility: "hidden",
       }}
     >
-      {/* 1. Preloader Screen: Mengisi tepat 100vh pertama di layar */}
+      {/* 1. Preloader Screen: mengisi tepat area layar yang terlihat (dvh; 100vh di HP melewati bilah alamat) */}
       <div
+        ref={preloaderRef}
         id="himasi-preloader-root"
         aria-label="Memuat Portal HIMASI"
         role="status"
         aria-live="polite"
-        className="w-full h-screen relative flex flex-col justify-between overflow-hidden select-none bg-[#00296E] shrink-0"
+        className="w-full h-screen supports-[height:100dvh]:h-dvh relative flex flex-col justify-between overflow-hidden select-none bg-[#00296E] shrink-0"
       >
         {/* Subtle Ambient Vertical Rays (GPU Accelerated) */}
         <div className="absolute inset-0 pointer-events-none overflow-hidden">
@@ -352,7 +357,7 @@ export default function LoadingScreen({ children, forceShow = false, onComplete 
         </div>
       </div>
 
-      {/* 2. Seluruh Konten Website: Berada persis di bawah preloader (100vh), lalu ikut naik bersamaan saat exit */}
+      {/* 2. Seluruh Konten Website: Berada persis di bawah preloader, lalu ikut naik bersamaan saat exit */}
       <div className="w-full min-h-screen flex flex-col bg-white shrink-0">
         {children}
       </div>

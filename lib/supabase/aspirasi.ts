@@ -584,6 +584,7 @@ export async function createAspirasi(input: {
   };
 
   let resultItem: AspirasiItem | null = null;
+  let ditolak = "";
 
   if (isSupabaseConfigured()) {
     try {
@@ -623,12 +624,16 @@ export async function createAspirasi(input: {
         saveLocalAspirasi([newItem, ...local]);
         resultItem = newItem;
       } else {
+        if (res.error.code === "P0001") ditolak = res.error.message;
         console.error("[aspirasi] Supabase insert failed:", res.error);
       }
     } catch (err) {
       console.warn("[aspirasi] Supabase insert failed, fallback offline:", err);
     }
   }
+
+  // ditolak database: jangan pura-pura terkirim
+  if (ditolak) throw new Error(ditolak);
 
   if (!resultItem) {
     const local = getLocalAspirasi();

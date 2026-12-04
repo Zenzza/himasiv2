@@ -91,6 +91,10 @@ export default function FormPengajuanApresiasi() {
 
     try {
       const res = await submitApresiasiMahasiswa(payload);
+      if (!res.success) {
+        setErrorMsg(res.message);
+        return;
+      }
       setSubmitMessage(res.message);
       setIsSubmitted(true);
     } catch (err: any) {

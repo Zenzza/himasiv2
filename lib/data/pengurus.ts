@@ -1,4 +1,7 @@
 // Data Master Pengurus HIMASI ISB Atma Luhur Kabinet REKSABUDAYA
+/** Kolom pengurus yang boleh dibaca publik; harus sama dengan GRANT di 20261209. */
+export const KOLOM_PENGURUS_PUBLIK = "id,nama,jabatan,divisi,foto_url,urutan,is_active,created_at";
+
 export interface PengurusMember {
   id: string;
   nim: string;
@@ -243,15 +246,10 @@ export const PRESET_AVATAR_LIST: string[] = [
   "https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?q=80&w=800&auto=format&fit=crop",
 ];
 
-export function generateQrToken(nim: string, nama: string): string {
-  const initials = nama
-    .trim()
-    .split(/\s+/)
-    .map((w) => w[0]?.toUpperCase() || "")
-    .join("")
-    .slice(0, 3);
-  const cleanNim = nim.trim() || "00000";
-  return `HIMASI-QR-${cleanNim}-${initials || "MB"}`;
+/** Bagian acak membuat kartu tidak bisa dipalsukan hanya dengan tahu NIM dan nama. */
+export function generateQrToken(nim: string): string {
+  const acak = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
+  return `HIMASI-QR-${nim.trim() || "00000"}-${acak}`;
 }
 
 /**

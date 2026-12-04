@@ -516,7 +516,7 @@ export async function deleteSurat(id: string): Promise<boolean> {
 }
 
 /**
- * 8. Mengunggah berkas PDF surat ke Supabase Storage (bucket: dokumen_organisasi)
+ * 8. Mengunggah berkas PDF surat ke Supabase Storage (bucket privat: surat-arsip)
  * dengan fallback Base64 data URL untuk keandalan offline/tanpa bucket.
  */
 export async function uploadBerkasSurat(
@@ -527,17 +527,24 @@ export async function uploadBerkasSurat(
     const filePath = `surat_${Date.now()}_${cleanName}`;
     const formattedSize = formatFileSize(file.size);
 
-    // Coba upload ke bucket Supabase
-    const bucketCandidates = ["dokumen_organisasi", "dokumen-organisasi"];
+    const opsi = { contentType: file.type || "application/pdf", cacheControl: "3600" };
+
+    // Surat disimpan di bucket privat; dibuka lewat signed URL
+    const privat = await supabase.storage.from("surat-arsip").upload(filePath, file, opsi);
+    if (!privat.error) {
+      return { url: `storage://surat-arsip/${filePath}`, fileName: file.name, fileSize: formattedSize };
+    }
+
+    // Bucket publik lama hanya dipakai selama bucket privat belum dibuat (20261211).
+    // Galat lain tidak boleh membuat surat jatuh ke bucket publik.
+    const bucketCandidates = /bucket not found/i.test(privat.error.message)
+      ? ["dokumen_organisasi", "dokumen-organisasi"]
+      : [];
     for (const bucket of bucketCandidates) {
       try {
         const { data, error } = await supabase.storage
           .from(bucket)
-          .upload(filePath, file, {
-            contentType: file.type || "application/pdf",
-            cacheControl: "3600",
-            upsert: true,
-          });
+          .upload(filePath, file, { ...opsi, upsert: true });
 
         if (!error && data) {
           const { data: publicUrlData } = supabase.storage

@@ -237,114 +237,11 @@ export default function UserManager({ currentUserEmail, currentUserName }: UserM
     }
   };
 
-  const SQL_MIGRATION_TEXT = `-- SQL Script Migrasi & Sinkronisasi User Profiles Supabase HIMASI
--- Jalankan skrip ini di Supabase SQL Editor:
-
--- 1. Buat Tabel public.profiles jika belum ada
-CREATE TABLE IF NOT EXISTS public.profiles (
-  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  email TEXT,
-  nama_lengkap TEXT,
-  jabatan TEXT DEFAULT 'Pengurus HIMASI',
-  divisi TEXT DEFAULT 'Kabinet REKSABUDAYA',
-  role TEXT NOT NULL DEFAULT 'misterius',
-  avatar_url TEXT,
-  created_at TIMESTAMPTZ DEFAULT now() NOT NULL
-);
-
-ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'misterius';
-
--- 2. Aktifkan Row Level Security (RLS)
-ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS "Pengurus dapat membaca profil" ON public.profiles;
-CREATE POLICY "Pengurus dapat membaca profil"
-  ON public.profiles FOR SELECT TO authenticated USING (true);
-
-DROP POLICY IF EXISTS "Pengurus dapat mengupdate profil sendiri" ON public.profiles;
-CREATE POLICY "Pengurus dapat mengupdate profil sendiri"
-  ON public.profiles FOR UPDATE TO authenticated USING (auth.uid() = id);
-
--- Policy Super Admin dan perlindungan role dibuat oleh supabase/migrations/20261201_secure_fitur_utama.sql.
--- Jangan membuat policy FOR ALL dengan USING (true), karena semua akun bisa mengubah dan menghapus profil.
-
--- 3. Trigger otomatis saat user baru terdaftar di auth.users
-CREATE OR REPLACE FUNCTION public.handle_new_user()
-RETURNS TRIGGER AS $$
-BEGIN
-  INSERT INTO public.profiles (id, email, nama_lengkap, jabatan, divisi, role)
-  VALUES (
-    NEW.id,
-    NEW.email,
-    COALESCE(NEW.raw_user_meta_data->>'full_name', split_part(NEW.email, '@', 1)),
-    COALESCE(NEW.raw_user_meta_data->>'role', 'Pengurus HIMASI'),
-    COALESCE(NEW.raw_user_meta_data->>'divisi', 'Kabinet REKSABUDAYA'),
-    CASE 
-      WHEN NEW.email = 'himasi@atmaluhur.ac.id' THEN 'super_admin'
-      ELSE 'misterius'
-    END
-  )
-  ON CONFLICT (id) DO UPDATE SET
-    email = EXCLUDED.email;
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
-DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
-CREATE TRIGGER on_auth_user_created
-  AFTER INSERT ON auth.users
-  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
-
--- 4. SINKRONISASI SEMUA USER DARI auth.users KE public.profiles
-INSERT INTO public.profiles (id, email, nama_lengkap, role)
-SELECT 
-  id, 
-  email, 
-  COALESCE(raw_user_meta_data->>'full_name', split_part(email, '@', 1)),
-  CASE 
-    WHEN email = 'himasi@atmaluhur.ac.id' THEN 'super_admin'
-    ELSE 'misterius'
-  END
-FROM auth.users
-ON CONFLICT (id) DO UPDATE SET
-  email = EXCLUDED.email;
-
--- 5. Kolom status persetujuan pada berita & kalender
-ALTER TABLE public.berita 
-ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'published',
-ADD COLUMN IF NOT EXISTS catatan_revisi TEXT;
-
-ALTER TABLE public.agenda_kalender 
-ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'published',
-ADD COLUMN IF NOT EXISTS catatan_revisi TEXT;
-
--- 6. Tabel Pengaturan Sistem & Mode Pemeliharaan (503)
-CREATE TABLE IF NOT EXISTS public.system_settings (
-  key TEXT PRIMARY KEY,
-  value JSONB,
-  updated_at TIMESTAMPTZ DEFAULT now() NOT NULL
-);
-
-ALTER TABLE public.system_settings ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS "Pengaturan sistem dapat dibaca publik" ON public.system_settings;
-CREATE POLICY "Pengaturan sistem dapat dibaca publik"
-  ON public.system_settings FOR SELECT USING (true);
-
-DROP POLICY IF EXISTS "Super admin dapat mengelola pengaturan sistem" ON public.system_settings;
-CREATE POLICY "Super admin dapat mengelola pengaturan sistem"
-  ON public.system_settings FOR ALL TO authenticated USING (true);
-
-DO $$
-BEGIN
-  BEGIN
-    ALTER PUBLICATION supabase_realtime ADD TABLE public.system_settings;
-  EXCEPTION WHEN OTHERS THEN
-    NULL;
-  END;
-END $$;
-
-NOTIFY pgrst, 'reload schema';`;
+  const SQL_MIGRATION_TEXT = `-- Jangan matikan RLS dan jangan buat policy tulis yang terbuka.
+-- Database baru: jalankan lib/supabase/schema.sql, lalu berkas di supabase/migrations/
+-- berurutan menurut tanggal.
+-- Database yang sudah berjalan: jalankan hanya berkas migrasi yang belum diterapkan.
+-- Syarat dan waktu menjalankan tiap berkas tertulis di komentar bagian atasnya.`;
 
   const handleCopySql = () => {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
@@ -363,7 +260,7 @@ NOTIFY pgrst, 'reload schema';`;
         onRefresh={fetchUsers}
         refreshLoading={loading}
         secondaryAction={{
-          label: showSqlMigration ? "Tutup Skrip SQL" : "Skrip SQL Supabase",
+          label: showSqlMigration ? "Tutup Panduan" : "Panduan Migrasi",
           onClick: () => setShowSqlMigration(!showSqlMigration),
           icon: <Code className="w-4 h-4 text-[#0094E0] dark:text-[#38BDF8]" />,
         }}
@@ -376,7 +273,7 @@ NOTIFY pgrst, 'reload schema';`;
             <div className="flex items-center gap-2">
               <Code className="w-4 h-4 text-purple-400" />
               <span className="text-xs font-bold text-white uppercase tracking-wider">
-                SQL Migration Script (Supabase SQL Editor)
+                Panduan Migrasi Database
               </span>
             </div>
             <button
@@ -385,15 +282,12 @@ NOTIFY pgrst, 'reload schema';`;
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-none text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition-colors cursor-pointer"
             >
               {copiedSql ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copiedSql ? "Tersalin!" : "Salin Skrip SQL"}</span>
+              <span>{copiedSql ? "Tersalin!" : "Salin Panduan"}</span>
             </button>
           </div>
           <pre className="text-[11px] font-mono bg-slate-950 p-4 rounded-none overflow-x-auto text-emerald-400 border border-slate-800/80">
             {SQL_MIGRATION_TEXT}
           </pre>
-          <p className="text-[11px] text-slate-400 mt-2">
-            💡 Skrip ini memastikan tabel <code>profiles</code> memiliki kolom <code>role</code>, serta tabel <code>berita</code> &amp; <code>agenda_kalender</code> memiliki kolom <code>status</code> &amp; <code>catatan_revisi</code>.
-          </p>
         </div>
       )}
 

@@ -1,3 +1,4 @@
+import { escapeHtml } from "@/lib/utils/escape-html";
 /**
  * Layanan Pengiriman Email Notifikasi Aspirasi Mahasiswa/Alumni
  * Menggunakan Google Apps Script Webhook Relay Resmi HIMASI ISB Atma Luhur
@@ -58,7 +59,7 @@ export function generateAspirasiEmailHtml(params: SendAspirasiEmailParams): stri
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light">
   <meta name="supported-color-schemes" content="light">
-  <title>Tanggapan Resmi Aspirasi HIMASI #${params.nomorTiket}</title>
+  <title>Tanggapan Resmi Aspirasi HIMASI #${escapeHtml(params.nomorTiket)}</title>
 </head>
 <body style="margin: 0; padding: 0; background-color: #F1F5F9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: #0F172A; line-height: 1.6; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;">
   
@@ -93,7 +94,7 @@ export function generateAspirasiEmailHtml(params: SendAspirasiEmailParams): stri
                             Nomor Tiket Aspirasi
                           </div>
                           <div style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace; font-size: 16px; font-weight: 800; color: #38BDF8; letter-spacing: 1px; margin-top: 2px;">
-                            ${params.nomorTiket}
+                            ${escapeHtml(params.nomorTiket)}
                           </div>
                         </td>
                         <td align="right" valign="middle">
@@ -123,7 +124,7 @@ export function generateAspirasiEmailHtml(params: SendAspirasiEmailParams): stri
               <!-- Bubble 1: Pesan Mahasiswa (Soft Slate Card) -->
               <div style="margin-bottom: 20px;">
                 <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748B; letter-spacing: 0.5px; margin-bottom: 6px;">
-                  Pesan yang Anda Kirimkan (Angkatan ${params.angkatan}):
+                  Pesan yang Anda Kirimkan (Angkatan ${escapeHtml(params.angkatan)}):
                 </div>
                 <div style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 18px; border-top-left-radius: 4px; padding: 16px 18px; font-size: 13px; color: #334155; line-height: 1.6; font-style: italic; white-space: pre-wrap;">&ldquo;${sanitizedPesan}&rdquo;</div>
               </div>
@@ -139,7 +140,7 @@ export function generateAspirasiEmailHtml(params: SendAspirasiEmailParams): stri
                     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                       <tr>
                         <td align="left" style="font-size: 11px; color: #047857; vertical-align: middle;">
-                          <strong>Dijawab oleh:</strong> ${responder}
+                          <strong>Dijawab oleh:</strong> ${escapeHtml(responder)}
                         </td>
                         <td align="right" style="font-size: 11px; color: #047857; vertical-align: middle;">
                           ${tanggalFormat}

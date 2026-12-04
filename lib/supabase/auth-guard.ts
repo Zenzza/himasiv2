@@ -9,7 +9,7 @@ export interface ServerAuthCheckResult {
   email?: string;
   error?: string;
   isSimulated?: boolean;
-  // Client yang membawa JWT pengguna; kosong untuk mode simulasi dan shared secret
+  // Client yang membawa JWT pengguna; kosong untuk mode simulasi
   client?: SupabaseClient;
   status?: 401 | 403;
 }
@@ -20,14 +20,16 @@ export interface ServerAuthCheckResult {
  *
  * Mekanisme Pemeriksaan:
  * 1. Bearer JWT token diverifikasi melalui layanan autentikasi Supabase (`supabase.auth.getUser(token)`).
- * 2. Shared secret token (`x-secret-token` atau Bearer) dicocokkan dengan `HIMASI_EMAIL_SECRET_TOKEN`
- *    untuk pemanggilan otomatis server-to-server atau skrip internal.
- * 3. Jika kredensial Supabase belum disetel (mode offline, preview, atau unit test),
+ * 2. Jika kredensial Supabase belum disetel (mode offline, preview, atau unit test),
  *    sistem menggunakan mode simulasi terisolasi agar workflow tidak terputus.
  */
 export async function verifyServerAdminAuth(request: Request): Promise<ServerAuthCheckResult> {
   // Jika Supabase environment credentials belum disetel (preview / test runner)
   if (!isSupabaseConfigured()) {
+    // di produksi env yang hilang berarti salah pasang, bukan izin untuk siapa pun
+    if (process.env.NODE_ENV === "production") {
+      return { authorized: false, error: "Akses ditolak: server belum dikonfigurasi." };
+    }
     return {
       authorized: true,
       isSimulated: true,
@@ -41,19 +43,6 @@ export async function verifyServerAdminAuth(request: Request): Promise<ServerAut
     ? authHeader.slice(7).trim()
     : authHeader.trim();
 
-  const secretToken = process.env.HIMASI_EMAIL_SECRET_TOKEN;
-  const customSecretHeader = request.headers.get("x-secret-token") || "";
-
-  // Jalur 1: Shared secret token untuk integrasi internal / relay server
-  if (secretToken && (tokenFromBearer === secretToken || customSecretHeader === secretToken)) {
-    return {
-      authorized: true,
-      userId: "system-token",
-      email: "system@himasi.web.id",
-    };
-  }
-
-  // Jalur 2: Verifikasi Bearer JWT Supabase Auth
   if (!tokenFromBearer) {
     return {
       authorized: false,

@@ -16,7 +16,8 @@ import {
   CameraRotate,
   Spinner,
 } from "@phosphor-icons/react";
-import { DAFTAR_PENGURUS_HIMASI, type PengurusMember } from "@/lib/data/pengurus";
+import type { PengurusMember } from "@/lib/data/pengurus";
+import { cariPengurusDariQr } from "@/lib/utils/cocok-qr";
 import { supabase } from "@/lib/supabase/client";
 import { recordAuditLog } from "@/lib/supabase/audit-log";
 
@@ -136,52 +137,13 @@ export default function AdminQrScanner({
       setDuplicateWarning(null);
 
       try {
-        const activeList =
-          pengurusList && pengurusList.length > 0
-            ? pengurusList
-            : DAFTAR_PENGURUS_HIMASI;
-        let foundMember: PengurusMember | undefined;
-
-        // 1. Coba parse JSON payload QR
-        try {
-          const parsed = JSON.parse(trimmedText);
-          const parsedNim = parsed.nim ? String(parsed.nim).trim() : "";
-          const parsedToken = parsed.token ? String(parsed.token).trim() : "";
-          const parsedNama = parsed.nama
-            ? String(parsed.nama).trim().toLowerCase()
-            : "";
-
-          foundMember = activeList.find((p) => {
-            const matchNim = parsedNim && String(p.nim).trim() === parsedNim;
-            const matchToken =
-              parsedToken &&
-              p.qrToken &&
-              p.qrToken.trim().toLowerCase() === parsedToken.toLowerCase();
-            const matchNama =
-              parsedNama && p.nama.trim().toLowerCase() === parsedNama;
-            return matchNim || matchToken || matchNama;
-          });
-        } catch {
-          // Bukan format JSON, parsing sebagai teks biasa
+        // tanpa daftar bawaan: tokennya ikut terkirim ke browser publik
+        if (!pengurusList || pengurusList.length === 0) {
+          playBeep("warning");
+          setCameraError("Daftar pengurus belum termuat dari database. Muat ulang halaman, lalu scan lagi.");
+          return;
         }
-
-        // 2. Jika belum ditemukan, cek string token / NIM / Nama secara langsung
-        if (!foundMember) {
-          const lowerText = trimmedText.toLowerCase();
-          foundMember = activeList.find((p) => {
-            const pNim = String(p.nim).trim();
-            const pToken = (p.qrToken || "").trim().toLowerCase();
-            const pNama = p.nama.trim().toLowerCase();
-
-            return (
-              pNim === trimmedText ||
-              (pToken && pToken === lowerText) ||
-              (pToken && lowerText.includes(pToken)) ||
-              pNama === lowerText ||
-              (pNama.length > 4 && lowerText.includes(pNama))
-            );
-          });
-        }
+        const foundMember = cariPengurusDariQr(trimmedText, pengurusList);
 
         if (!foundMember) {
           playBeep("warning");
