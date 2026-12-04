@@ -10,6 +10,7 @@ import {
   WarningCircle,
   ListNumbers,
 } from "@phosphor-icons/react";
+import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
 import type { VotingSesi, VotingKandidat } from "@/lib/types/voting";
 import CandidateModal from "./candidate-modal";
 
@@ -31,6 +32,7 @@ export default function VotingCandidatesTab({
   const [modalOpen, setModalOpen] = useState(false);
   const [editingCandidate, setEditingCandidate] = useState<VotingKandidat | null>(null);
   const [deleteCandidateId, setDeleteCandidateId] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const isEditable = sesi.status === "draft";
 
@@ -46,11 +48,14 @@ export default function VotingCandidatesTab({
 
   const handleConfirmDelete = async () => {
     if (!deleteCandidateId) return;
+    setIsDeleting(true);
     try {
       await onDeleteCandidate(deleteCandidateId);
       setDeleteCandidateId(null);
     } catch {
       // handle error
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -110,7 +115,7 @@ export default function VotingCandidatesTab({
                   <button
                     type="button"
                     onClick={() => handleOpenEdit(cand)}
-                    className="p-1.5 text-slate-500 hover:text-[#00296E] dark:hover:text-[#38BDF8] rounded-none hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer"
+                    className="max-lg:min-w-10 max-lg:min-h-10 max-lg:inline-flex max-lg:items-center max-lg:justify-center p-1.5 text-slate-500 hover:text-[#00296E] dark:hover:text-[#38BDF8] rounded-none hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer"
                     title="Edit Profil"
                   >
                     <PencilSimple className="w-4 h-4" />
@@ -118,7 +123,7 @@ export default function VotingCandidatesTab({
                   <button
                     type="button"
                     onClick={() => setDeleteCandidateId(cand.id)}
-                    className="p-1.5 text-slate-500 hover:text-rose-600 rounded-none hover:bg-rose-50 dark:hover:bg-rose-950/20 transition cursor-pointer"
+                    className="max-lg:min-w-10 max-lg:min-h-10 max-lg:inline-flex max-lg:items-center max-lg:justify-center p-1.5 text-slate-500 hover:text-rose-600 rounded-none hover:bg-rose-50 dark:hover:bg-rose-950/20 transition cursor-pointer"
                     title="Hapus Kandidat"
                   >
                     <Trash className="w-4 h-4" />
@@ -199,40 +204,44 @@ export default function VotingCandidatesTab({
       />
 
       {/* Dialog Konfirmasi Hapus */}
-      {deleteCandidateId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-white dark:bg-[#001438] border border-[#00296E]/20 dark:border-white/15 rounded-none p-6 max-w-sm w-full shadow-2xl space-y-4">
-            <div className="flex items-center gap-3 text-rose-600">
-              <div className="p-2.5 rounded-none bg-rose-100 dark:bg-rose-900/30 border border-rose-300 dark:border-rose-800">
-                <Trash className="w-5 h-5" />
-              </div>
-              <h3 className="font-bold text-sm text-slate-900 dark:text-white font-mono uppercase tracking-wider">
-                Hapus Data Kandidat?
-              </h3>
-            </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              Data kandidat ini akan dihapus dari sesi pemilihan. Tindakan ini hanya dapat dilakukan
-              selama sesi berstatus draf.
-            </p>
-            <div className="pt-2 flex items-center justify-end gap-2 border-t border-[#00296E]/15 dark:border-white/10">
-              <button
-                type="button"
-                onClick={() => setDeleteCandidateId(null)}
-                className="px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 border border-[#00296E]/20 dark:border-white/20 rounded-none transition cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmDelete}
-                className="px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-white bg-rose-600 hover:bg-rose-700 rounded-none shadow-none transition cursor-pointer"
-              >
-                Hapus
-              </button>
-            </div>
+      <DashboardModal
+        open={!!deleteCandidateId}
+        onClose={() => setDeleteCandidateId(null)}
+        variant="konfirmasi"
+        size="sm"
+        busy={isDeleting}
+        icon={
+          <div className="p-2.5 rounded-none bg-rose-100 dark:bg-rose-900/30 border border-rose-300 dark:border-rose-800 text-rose-600">
+            <Trash className="w-5 h-5" />
           </div>
-        </div>
-      )}
+        }
+        title="Hapus Data Kandidat?"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setDeleteCandidateId(null)}
+              disabled={isDeleting}
+              className="px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 border border-[#00296E]/20 dark:border-white/20 rounded-none transition cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmDelete}
+              disabled={isDeleting}
+              className="px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-white bg-rose-600 hover:bg-rose-700 rounded-none shadow-none transition cursor-pointer disabled:opacity-50"
+            >
+              Hapus
+            </button>
+          </>
+        }
+      >
+        <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+          Data kandidat ini akan dihapus dari sesi pemilihan. Tindakan ini hanya dapat dilakukan
+          selama sesi berstatus draf.
+        </p>
+      </DashboardModal>
     </div>
   );
 }

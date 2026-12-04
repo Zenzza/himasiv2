@@ -21,6 +21,8 @@ import {
   Trash,
 } from "@phosphor-icons/react";
 import DashboardMetricStrip, { type MetricItem } from "@/components/dashboard/ui/dashboard-metric-strip";
+import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
+import FilterChipsRow from "@/components/dashboard/ui/filter-chips-row";
 import DashboardPageHeader from "@/components/dashboard/ui/dashboard-page-header";
 import type {
   VotingSesi,
@@ -556,7 +558,7 @@ NOTIFY pgrst, 'reload schema';`;
           <select
             value={selectedSesi?.id || ""}
             onChange={(e) => handleSelectSesi(e.target.value)}
-            className="appearance-none pl-3 pr-8 py-2 text-xs font-mono font-bold bg-white dark:bg-[#001740] border border-[#00296E]/20 dark:border-white/20 rounded-none focus:outline-none focus:border-[#00296E] text-slate-800 dark:text-slate-200 cursor-pointer"
+            className="max-lg:min-h-10 appearance-none pl-3 pr-8 py-2 text-xs font-mono font-bold bg-white dark:bg-[#001740] border border-[#00296E]/20 dark:border-white/20 rounded-none focus:outline-none focus:border-[#00296E] text-slate-800 dark:text-slate-200 cursor-pointer"
           >
             {sessions.length === 0 ? (
               <option value="">(Belum Ada Sesi Pemilihan)</option>
@@ -568,14 +570,14 @@ NOTIFY pgrst, 'reload schema';`;
               ))
             )}
           </select>
-          <CaretDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-3 pointer-events-none" />
+          <CaretDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-3 max-lg:top-1/2 max-lg:-translate-y-1/2 pointer-events-none" />
         </div>
 
         {/* Button Sesi Baru */}
         <button
           type="button"
           onClick={() => setShowNewSesiModal(true)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-white bg-[#00296E] hover:bg-[#001f54] rounded-none transition cursor-pointer"
+          className="max-lg:min-h-10 inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-white bg-[#00296E] hover:bg-[#001f54] rounded-none transition cursor-pointer"
           title="Buat Sesi Pemilihan Periode Baru"
         >
           <Plus className="w-3.5 h-3.5" />
@@ -587,7 +589,7 @@ NOTIFY pgrst, 'reload schema';`;
           <button
             type="button"
             onClick={handleDeleteCurrentSesi}
-            className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 border border-rose-500/30 rounded-none transition cursor-pointer"
+            className="max-lg:min-h-10 inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 border border-rose-500/30 rounded-none transition cursor-pointer"
             title="Hapus Sesi Ini"
           >
             <Trash className="w-3.5 h-3.5" />
@@ -666,10 +668,12 @@ NOTIFY pgrst, 'reload schema';`;
       </div>
 
       {/* 3. Segmented Sub-tab Navigation (Swiss Minimalist Grid) */}
-      <div className="bg-white dark:bg-[#001438] border border-[#00296E]/15 dark:border-white/10 flex items-stretch overflow-x-auto no-scrollbar print:hidden">
+      <div className="bg-white dark:bg-[#001438] border border-[#00296E]/15 dark:border-white/10 print:hidden">
+        <FilterChipsRow ariaLabel="Sub-tab e-voting" activeKey={activeSubTab} className="items-stretch">
         <button
           type="button"
           onClick={() => setActiveSubTab("session")}
+          aria-pressed={activeSubTab === "session"}
           className={`flex items-center gap-2 px-4 py-3 text-xs font-mono uppercase tracking-wider border-r border-[#00296E]/15 dark:border-white/10 transition-colors whitespace-nowrap cursor-pointer select-none ${
             activeSubTab === "session"
               ? "font-extrabold bg-slate-50 dark:bg-white/5 text-[#00296E] dark:text-[#38BDF8] border-b-2 border-b-[#00296E] dark:border-b-[#38BDF8]"
@@ -683,6 +687,7 @@ NOTIFY pgrst, 'reload schema';`;
         <button
           type="button"
           onClick={() => setActiveSubTab("candidates")}
+          aria-pressed={activeSubTab === "candidates"}
           className={`flex items-center gap-2 px-4 py-3 text-xs font-mono uppercase tracking-wider border-r border-[#00296E]/15 dark:border-white/10 transition-colors whitespace-nowrap cursor-pointer select-none ${
             activeSubTab === "candidates"
               ? "font-extrabold bg-slate-50 dark:bg-white/5 text-[#00296E] dark:text-[#38BDF8] border-b-2 border-b-[#00296E] dark:border-b-[#38BDF8]"
@@ -696,6 +701,7 @@ NOTIFY pgrst, 'reload schema';`;
         <button
           type="button"
           onClick={() => setActiveSubTab("dpt")}
+          aria-pressed={activeSubTab === "dpt"}
           className={`flex items-center gap-2 px-4 py-3 text-xs font-mono uppercase tracking-wider border-r border-[#00296E]/15 dark:border-white/10 transition-colors whitespace-nowrap cursor-pointer select-none ${
             activeSubTab === "dpt"
               ? "font-extrabold bg-slate-50 dark:bg-white/5 text-[#00296E] dark:text-[#38BDF8] border-b-2 border-b-[#00296E] dark:border-b-[#38BDF8]"
@@ -709,6 +715,7 @@ NOTIFY pgrst, 'reload schema';`;
         <button
           type="button"
           onClick={() => setActiveSubTab("berita_acara")}
+          aria-pressed={activeSubTab === "berita_acara"}
           className={`flex items-center gap-2 px-4 py-3 text-xs font-mono uppercase tracking-wider border-r border-[#00296E]/15 dark:border-white/10 transition-colors whitespace-nowrap cursor-pointer select-none ${
             activeSubTab === "berita_acara"
               ? "font-extrabold bg-slate-50 dark:bg-white/5 text-[#00296E] dark:text-[#38BDF8] border-b-2 border-b-[#00296E] dark:border-b-[#38BDF8]"
@@ -718,6 +725,7 @@ NOTIFY pgrst, 'reload schema';`;
           <FileText className="w-4 h-4" />
           <span>04. Berita Acara &amp; Cetak PDF</span>
         </button>
+      </FilterChipsRow>
       </div>
 
       {/* 4. Sub-Tab Active View */}
@@ -781,7 +789,7 @@ NOTIFY pgrst, 'reload schema';`;
           <button
             type="button"
             onClick={() => setShowNewSesiModal(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider rounded-none transition cursor-pointer mx-auto shadow-none"
+            className="max-lg:min-h-10 inline-flex items-center gap-2 px-4 py-2.5 bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider rounded-none transition cursor-pointer mx-auto shadow-none"
           >
             <Plus className="w-4 h-4" />
             <span>Buat Sesi Pemilihan Baru</span>
@@ -790,90 +798,81 @@ NOTIFY pgrst, 'reload schema';`;
       ) : null}
 
       {/* Modal Buat Sesi Baru (Swiss Minimalist Grid) */}
-      {showNewSesiModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-white dark:bg-[#001438] border border-[#00296E]/20 dark:border-white/15 rounded-none max-w-md w-full shadow-2xl p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-3 border-b border-[#00296E]/15 dark:border-white/10">
-              <h3 className="text-sm font-bold text-[#00296E] dark:text-white font-mono uppercase tracking-wider">
-                Buat Sesi Pemilihan Baru
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowNewSesiModal(false)}
-                className="p-1 rounded-none text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
+      <DashboardModal
+        open={showNewSesiModal}
+        onClose={() => setShowNewSesiModal(false)}
+        size="md"
+        busy={isCreatingSesi}
+        title="Buat Sesi Pemilihan Baru"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setShowNewSesiModal(false)}
+              disabled={isCreatingSesi}
+              className="px-4 py-2 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 border border-[#00296E]/20 dark:border-white/20 rounded-none transition cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="voting-new-sesi-form"
+              disabled={isCreatingSesi}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white bg-[#00296E] hover:bg-[#001f54] rounded-none transition cursor-pointer disabled:opacity-50"
+            >
+              {isCreatingSesi ? (
+                <ArrowClockwise className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Check className="w-3.5 h-3.5" />
+              )}
+              Buat Sesi
+            </button>
+          </>
+        }
+      >
+        <form id="voting-new-sesi-form" onSubmit={handleCreateSesi} className="space-y-4">
+            <div>
+              <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1">
+                Judul Sesi Pemilihan
+              </label>
+              <input
+                type="text"
+                placeholder="misal: Pemilihan Ketua HIMASI Periode 2026/2027"
+                value={newJudul}
+                onChange={(e) => setNewJudul(e.target.value)}
+                className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-white/5 border border-[#00296E]/20 dark:border-white/20 rounded-none focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8] text-slate-900 dark:text-white"
+                required
+              />
             </div>
 
-            <form onSubmit={handleCreateSesi} className="space-y-4">
-              <div>
-                <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1">
-                  Judul Sesi Pemilihan
-                </label>
-                <input
-                  type="text"
-                  placeholder="misal: Pemilihan Ketua HIMASI Periode 2026/2027"
-                  value={newJudul}
-                  onChange={(e) => setNewJudul(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-white/5 border border-[#00296E]/20 dark:border-white/20 rounded-none focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8] text-slate-900 dark:text-white"
-                  required
-                />
-              </div>
+            <div>
+              <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1">
+                Tahun Periode
+              </label>
+              <input
+                type="text"
+                placeholder="misal: 2026/2027"
+                value={newPeriode}
+                onChange={(e) => setNewPeriode(e.target.value)}
+                className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-white/5 border border-[#00296E]/20 dark:border-white/20 rounded-none focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8] text-slate-900 dark:text-white font-mono"
+                required
+              />
+            </div>
 
-              <div>
-                <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1">
-                  Tahun Periode
-                </label>
-                <input
-                  type="text"
-                  placeholder="misal: 2026/2027"
-                  value={newPeriode}
-                  onChange={(e) => setNewPeriode(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-white/5 border border-[#00296E]/20 dark:border-white/20 rounded-none focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8] text-slate-900 dark:text-white font-mono"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1">
-                  Deskripsi / Keterangan (Opsional)
-                </label>
-                <textarea
-                  rows={2}
-                  placeholder="Keterangan singkat seputar pelaksanaan pemilihan..."
-                  value={newDeskripsi}
-                  onChange={(e) => setNewDeskripsi(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-white/5 border border-[#00296E]/20 dark:border-white/20 rounded-none focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8] text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div className="pt-3 flex items-center justify-end gap-2 border-t border-[#00296E]/15 dark:border-white/10">
-                <button
-                  type="button"
-                  onClick={() => setShowNewSesiModal(false)}
-                  disabled={isCreatingSesi}
-                  className="px-4 py-2 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 border border-[#00296E]/20 dark:border-white/20 rounded-none transition cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={isCreatingSesi}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white bg-[#00296E] hover:bg-[#001f54] rounded-none transition cursor-pointer disabled:opacity-50"
-                >
-                  {isCreatingSesi ? (
-                    <ArrowClockwise className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Check className="w-3.5 h-3.5" />
-                  )}
-                  Buat Sesi
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            <div>
+              <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1">
+                Deskripsi / Keterangan (Opsional)
+              </label>
+              <textarea
+                rows={2}
+                placeholder="Keterangan singkat seputar pelaksanaan pemilihan..."
+                value={newDeskripsi}
+                onChange={(e) => setNewDeskripsi(e.target.value)}
+                className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-white/5 border border-[#00296E]/20 dark:border-white/20 rounded-none focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8] text-slate-900 dark:text-white"
+              />
+            </div>
+        </form>
+      </DashboardModal>
     </div>
   );
 }

@@ -3,11 +3,11 @@ import { createClient } from "@supabase/supabase-js";
 // Gunakan environment variable jika tersedia.
 // Jika sedang proses build/prerender (SSG) dan env belum diisi di dashboard hosting,
 // gunakan placeholder yang valid secara sintaksis agar Next.js tidak crash 'supabaseUrl is required'.
-const supabaseUrl =
+export const supabaseUrl =
   process.env.NEXT_PUBLIC_SUPABASE_URL ||
   "https://placeholder-himasi.supabase.co";
 
-const supabaseAnonKey =
+export const supabaseAnonKey =
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
   "placeholder-anon-key";

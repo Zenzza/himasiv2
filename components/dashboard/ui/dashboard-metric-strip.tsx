@@ -67,6 +67,10 @@ const VARIANT_STYLES: Record<
   },
 };
 
+// Di bawah lg (2 kolom): garis kanan + bawah per sel, tanpa garis di tepi luar / sel kosong.
+const CELL_2COL =
+  "max-lg:border-b max-lg:border-r max-lg:border-[#00296E]/15 max-lg:dark:border-white/10 max-lg:[&:nth-child(2n)]:border-r-0 max-lg:[&:last-child]:border-r-0 max-lg:[&:nth-last-child(-n+2)]:border-b-0";
+
 export default function DashboardMetricStrip({
   metrics,
   columns,
@@ -75,12 +79,16 @@ export default function DashboardMetricStrip({
 
   const colClass =
     actualCols === 4
-      ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
+      ? "grid-cols-2 lg:grid-cols-4"
       : "grid-cols-1 sm:grid-cols-3";
 
   return (
     <div
-      className={`grid ${colClass} divide-y sm:divide-y-0 sm:divide-x divide-[#00296E]/15 dark:divide-white/10 border border-[#00296E]/15 dark:border-white/10 bg-white dark:bg-[#001438]`}
+      className={`grid ${colClass} ${
+        actualCols === 4
+          ? "lg:divide-x divide-[#00296E]/15 dark:divide-white/10"
+          : "divide-y sm:divide-y-0 sm:divide-x divide-[#00296E]/15 dark:divide-white/10"
+      } border border-[#00296E]/15 dark:border-white/10 bg-white dark:bg-[#001438]`}
     >
       {metrics.map((item, index) => {
         const variant = item.variant || "default";
@@ -90,7 +98,9 @@ export default function DashboardMetricStrip({
           <div
             key={index}
             onClick={item.onClick}
-            className={`p-3 xl:p-4 flex items-center justify-between gap-2.5 sm:gap-3 min-w-0 ${
+            className={`p-2.5 sm:p-3 xl:p-4 flex items-center justify-between gap-2.5 sm:gap-3 min-w-0 ${
+              actualCols === 4 ? CELL_2COL : ""
+            } ${
               item.onClick
                 ? "cursor-pointer hover:bg-slate-50/50 dark:hover:bg-white/[0.02] transition-colors"
                 : ""

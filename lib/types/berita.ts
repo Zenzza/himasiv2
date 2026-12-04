@@ -14,6 +14,9 @@ export interface BeritaItem {
   is_published: boolean;
   status?: ContentStatus;
   catatan_revisi?: string;
+  created_by?: string | null;
+  updated_by?: string | null;
+  updated_at?: string | null;
   created_at?: string;
   published_at: string;
   corner_shape?: string;

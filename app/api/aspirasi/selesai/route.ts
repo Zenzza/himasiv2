@@ -23,7 +23,7 @@ export async function POST(request: Request) {
             authCheck.error ||
             "Akses ditolak: Anda harus login sebagai pengurus untuk menyelesaikan aspirasi.",
         },
-        { status: 401 }
+        { status: authCheck.status || 401 }
       );
     }
 
@@ -70,7 +70,7 @@ export async function POST(request: Request) {
         : "Pengurus HIMASI";
 
     // 1. Validasi keberadaan aspirasi
-    const existing = await getAspirasiById(id);
+    const existing = await getAspirasiById(id, authCheck.client);
     if (!existing) {
       return NextResponse.json(
         { success: false, error: "Aspirasi tidak ditemukan" },
@@ -98,7 +98,7 @@ export async function POST(request: Request) {
       jawaban_admin: trimmedJawaban,
       dijawab_oleh: dijawabOleh,
       status_email: hasLiveWebhook ? "pending" : "simulasi_terkirim",
-    });
+    }, authCheck.client);
 
     const maskedTo = maskEmail(updated.email || "");
 
@@ -115,7 +115,7 @@ export async function POST(request: Request) {
       });
 
       if (emailResult.success) {
-        updated = await updateAspirasiEmailStatus(id, "terkirim");
+        updated = await updateAspirasiEmailStatus(id, "terkirim", authCheck.client);
         console.log(
           `[EMAIL LIVE SENT] Tiket: ${updated.nomor_tiket} | To: ${maskedTo} | Respon: ${emailResult.message}`
         );
@@ -125,7 +125,7 @@ export async function POST(request: Request) {
           message: `Aspirasi berhasil diselesaikan dan email resmi telah dikirim ke ${maskedTo}`,
         });
       } else {
-        updated = await updateAspirasiEmailStatus(id, "gagal");
+        updated = await updateAspirasiEmailStatus(id, "gagal", authCheck.client);
         console.warn(
           `[EMAIL LIVE FAILED] Tiket: ${updated.nomor_tiket} | To: ${maskedTo} | Error: ${emailResult.error}`
         );

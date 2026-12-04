@@ -181,6 +181,9 @@ export async function getAllBeritaAdmin(): Promise<BeritaItem[]> {
         is_published: item.is_published ?? true,
         status: (item.status as ContentStatus) || (item.is_published ? "published" : "draft"),
         catatan_revisi: item.catatan_revisi || undefined,
+        created_by: item.created_by ?? null,
+        updated_by: item.updated_by ?? null,
+        updated_at: item.updated_at ?? null,
         created_at: item.created_at,
         published_at: item.published_at || item.created_at || new Date().toISOString(),
       }));
@@ -251,6 +254,7 @@ export async function createBerita(
         is_published: data.is_published,
         status: (data.status as ContentStatus) || defaultStatus,
         catatan_revisi: data.catatan_revisi || undefined,
+        created_by: data.created_by ?? null,
         created_at: data.created_at,
         published_at: data.published_at,
       };
@@ -281,6 +285,11 @@ export async function updateBerita(
     ...payload,
     ...(cleanSlug ? { slug: cleanSlug } : {}),
   };
+
+  // Pemilik dan pengubah terakhir diisi database (default dan trigger); klien tidak boleh mengirimnya
+  delete dbUpdatePayload.created_by;
+  delete dbUpdatePayload.updated_by;
+  delete dbUpdatePayload.updated_at;
 
   if (payload.status) {
     dbUpdatePayload.is_published = payload.status === "published";

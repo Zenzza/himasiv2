@@ -39,6 +39,8 @@ import {
 } from "@/lib/supabase/audit-log";
 import DashboardPageHeader from "@/components/dashboard/ui/dashboard-page-header";
 import DashboardMetricStrip from "@/components/dashboard/ui/dashboard-metric-strip";
+import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
+import { DataCard, DataCardList } from "@/components/dashboard/ui/data-card";
 
 export interface AuditLogManagerProps {
   currentUserRole?: string;
@@ -48,7 +50,9 @@ const ROLE_LABELS: Record<string, string> = {
   super_admin: "Super Admin",
   bph: "BPH (Pimpinan)",
   medkominfo: "Medkominfo",
-  humas_biskraf: "HUMAS & BISKRAF",
+  humas: "HUMAS",
+  biskraf: "BISKRAF",
+  misterius: "Misterius",
 };
 
 const ROLE_BADGE_STYLES: Record<string, string> = {
@@ -58,8 +62,12 @@ const ROLE_BADGE_STYLES: Record<string, string> = {
     "bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/50",
   medkominfo:
     "bg-sky-100 dark:bg-sky-950/50 text-[#00296E] dark:text-sky-300 border-sky-200 dark:border-sky-800/50",
-  humas_biskraf:
+  humas:
     "bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/50",
+  biskraf:
+    "bg-orange-100 dark:bg-orange-950/50 text-orange-800 dark:text-orange-300 border-orange-200 dark:border-orange-800/50",
+  misterius:
+    "bg-slate-100 dark:bg-slate-900/50 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700/50",
 };
 
 function formatWaktuIndo(isoString: string): string {
@@ -136,17 +144,6 @@ export default function AuditLogManager({ currentUserRole }: AuditLogManagerProp
       unsubscribe();
     };
   }, [loadLogs]);
-
-  // Listener ESC key untuk menutup modal detail log
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && selectedDetailLog) {
-        setSelectedDetailLog(null);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedDetailLog]);
 
   // 3. Reset ke halaman pertama saat filter berubah
   useEffect(() => {
@@ -427,7 +424,7 @@ export default function AuditLogManager({ currentUserRole }: AuditLogManagerProp
             <select
               value={selectedModul}
               onChange={(e) => setSelectedModul(e.target.value as AuditLogModul | "semua")}
-              className="bg-transparent text-xs font-mono font-medium text-slate-800 dark:text-slate-100 outline-none cursor-pointer"
+              className="max-lg:min-h-10 bg-transparent text-xs font-mono font-medium text-slate-800 dark:text-slate-100 outline-none cursor-pointer"
             >
               <option value="semua">Semua Modul</option>
               {AUDIT_LOG_MODULS.map((m) => (
@@ -444,7 +441,7 @@ export default function AuditLogManager({ currentUserRole }: AuditLogManagerProp
             <select
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value as AuditLogStatus | "semua")}
-              className="bg-transparent text-xs font-mono font-medium text-slate-800 dark:text-slate-100 outline-none cursor-pointer"
+              className="max-lg:min-h-10 bg-transparent text-xs font-mono font-medium text-slate-800 dark:text-slate-100 outline-none cursor-pointer"
             >
               <option value="semua">Semua Status</option>
               {AUDIT_LOG_STATUSES.map((s) => (
@@ -464,7 +461,7 @@ export default function AuditLogManager({ currentUserRole }: AuditLogManagerProp
                 setSelectedStatus("semua");
                 setSearchQuery("");
               }}
-              className="px-2.5 py-1.5 text-xs font-mono text-rose-600 hover:text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50 bg-rose-50/50 dark:bg-rose-950/20 cursor-pointer"
+              className="px-2.5 py-1.5 max-lg:min-h-10 text-xs font-mono text-rose-600 hover:text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50 bg-rose-50/50 dark:bg-rose-950/20 cursor-pointer"
             >
               Reset Filter
             </button>
@@ -476,7 +473,7 @@ export default function AuditLogManager({ currentUserRole }: AuditLogManagerProp
       {/* 4. TABEL DATA SWISS HAIRLINE GRID */}
       {/* =================================================================== */}
       <div className="bg-white dark:bg-[#001438] border border-[#00296E]/20 dark:border-white/10 rounded-none shadow-none overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="hidden lg:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-[#FAFBFC] dark:bg-[#001233] border-b border-[#00296E]/20 dark:border-white/10 font-mono text-[10px] uppercase tracking-wider text-[#00296E] dark:text-slate-200 font-bold">
@@ -586,6 +583,72 @@ export default function AuditLogManager({ currentUserRole }: AuditLogManagerProp
           </table>
         </div>
 
+        <DataCardList
+          isEmpty={isLoading || paginatedLogs.length === 0}
+          empty={
+            isLoading ? (
+              <div className="py-14 text-center text-slate-400 font-mono text-xs">
+                <ArrowsClockwise className="w-6 h-6 animate-spin mx-auto mb-2.5 text-[#0094E0]" weight="regular" />
+                Memuat catatan riwayat audit log aktivitas...
+              </div>
+            ) : (
+              <div className="py-14 text-center text-slate-400 font-mono text-xs">
+                <ListDashes className="w-6 h-6 mx-auto mb-2 text-slate-300 dark:text-slate-600" weight="regular" />
+                Tidak ada entri log yang sesuai dengan filter pencarian.
+              </div>
+            )
+          }
+        >
+          {paginatedLogs.map((item, idx) => (
+            <DataCard
+              key={item.id}
+              title={<span className="font-medium">{item.aksi}</span>}
+              badges={
+                <>
+                  {renderStatusBadge(item.status)}
+                  <span className="inline-flex items-center px-2 py-0.5 text-[11px] font-mono font-medium bg-slate-100 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] border border-[#00296E]/15 dark:border-white/15 rounded-none">
+                    {AUDIT_MODUL_LABELS[item.modul] || item.modul}
+                  </span>
+                </>
+              }
+              meta={[
+                { label: "No", value: startIndex + idx + 1 },
+                { label: "Waktu", value: formatWaktuIndo(item.created_at) },
+                {
+                  label: "Pengurus",
+                  value: (
+                    <span className="inline-flex items-center gap-1.5 flex-wrap">
+                      <span className="font-bold text-slate-900 dark:text-white">{item.pengurus_nama}</span>
+                      <span
+                        className={`inline-block px-1.5 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wider border rounded-none ${
+                          ROLE_BADGE_STYLES[item.pengurus_role] ||
+                          "bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10"
+                        }`}
+                      >
+                        {ROLE_LABELS[item.pengurus_role] || item.pengurus_role}
+                      </span>
+                    </span>
+                  ),
+                },
+                ...(item.detail
+                  ? [{ label: "Detail", value: <span className="break-all line-clamp-2">{item.detail}</span> }]
+                  : []),
+              ]}
+              actions={
+                <button
+                  type="button"
+                  onClick={() => setSelectedDetailLog(item)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-none text-xs font-semibold bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 text-[#00296E] dark:text-[#38BDF8] border border-[#00296E]/15 dark:border-white/10 transition-colors cursor-pointer font-mono"
+                  title="Lihat Detail Entri"
+                >
+                  <Eye className="w-3.5 h-3.5" weight="regular" />
+                  <span>Detail</span>
+                </button>
+              }
+            />
+          ))}
+        </DataCardList>
+
         {/* =================================================================== */}
         {/* 5. PAGINASI (15 BARIS PER HALAMAN) */}
         {/* =================================================================== */}
@@ -615,7 +678,7 @@ export default function AuditLogManager({ currentUserRole }: AuditLogManagerProp
                 type="button"
                 onClick={() => setCurrentPage(Math.max(1, safeCurrentPage - 1))}
                 disabled={safeCurrentPage <= 1}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-none border border-[#00296E]/20 dark:border-white/10 bg-white dark:bg-[#001438] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer uppercase tracking-wider font-semibold text-[11px]"
+                className="inline-flex items-center gap-1 px-3 py-1.5 max-lg:min-h-10 rounded-none border border-[#00296E]/20 dark:border-white/10 bg-white dark:bg-[#001438] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer uppercase tracking-wider font-semibold text-[11px]"
               >
                 <CaretLeft className="w-3.5 h-3.5" weight="regular" />
                 <span>Sebelumnya</span>
@@ -625,7 +688,7 @@ export default function AuditLogManager({ currentUserRole }: AuditLogManagerProp
                 type="button"
                 onClick={() => setCurrentPage(Math.min(totalPages, safeCurrentPage + 1))}
                 disabled={safeCurrentPage >= totalPages}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-none border border-[#00296E]/20 dark:border-white/10 bg-white dark:bg-[#001438] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer uppercase tracking-wider font-semibold text-[11px]"
+                className="inline-flex items-center gap-1 px-3 py-1.5 max-lg:min-h-10 rounded-none border border-[#00296E]/20 dark:border-white/10 bg-white dark:bg-[#001438] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer uppercase tracking-wider font-semibold text-[11px]"
               >
                 <span>Selanjutnya</span>
                 <CaretRight className="w-3.5 h-3.5" weight="regular" />
@@ -639,121 +702,99 @@ export default function AuditLogManager({ currentUserRole }: AuditLogManagerProp
       {/* 6. MODAL POP-UP RINCIAN DETAIL AKTIVITAS */}
       {/* =================================================================== */}
       {selectedDetailLog && (
-        <div
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setSelectedDetailLog(null);
-          }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs transition-opacity duration-150"
+        <DashboardModal
+          open
+          onClose={() => setSelectedDetailLog(null)}
+          size="xl"
+          title="Rincian Log Aktivitas"
+          icon={<ShieldCheck className="w-5 h-5 text-[#0094E0] dark:text-[#38BDF8] shrink-0" weight="regular" />}
+          footer={
+            <button
+              type="button"
+              onClick={() => setSelectedDetailLog(null)}
+              className="px-4 py-2 rounded-none text-xs font-bold bg-[#00296E] text-white hover:bg-[#001f54] transition-colors cursor-pointer uppercase tracking-wider font-mono shadow-none"
+            >
+              Tutup
+            </button>
+          }
         >
-          <div className="bg-white dark:bg-[#001438] border border-[#00296E]/20 dark:border-white/10 w-full max-w-xl rounded-none shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between p-4 sm:p-5 border-b border-[#00296E]/20 dark:border-white/10 bg-slate-50 dark:bg-[#001740]">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-[#0094E0] dark:text-[#38BDF8]" weight="regular" />
-                <h3 className="text-sm sm:text-base font-bold text-[#00296E] dark:text-white uppercase tracking-tight">
-                  Rincian Log Aktivitas
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedDetailLog(null)}
-                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
-                title="Tutup Modal"
-              >
-                <X className="w-4 h-4" weight="regular" />
-              </button>
-            </div>
-
-            {/* Modal Content */}
-            <div className="p-4 sm:p-6 space-y-4 overflow-y-auto font-sans text-xs sm:text-sm">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 p-3 bg-slate-50 dark:bg-[#001740] border border-[#00296E]/10 dark:border-white/5 font-mono text-xs">
-                <div>
-                  <span className="text-[10px] uppercase text-slate-400 block tracking-wider font-semibold">
-                    ID Log
-                  </span>
-                  <span className="text-slate-900 dark:text-white break-all">
-                    {selectedDetailLog.id}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase text-slate-400 block tracking-wider font-semibold">
-                    Waktu Pencatatan
-                  </span>
-                  <span className="text-slate-900 dark:text-white">
-                    {formatWaktuIndo(selectedDetailLog.created_at)}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase text-slate-400 block tracking-wider font-semibold">
-                    Pengurus Pelaksana
-                  </span>
-                  <span className="font-bold text-slate-900 dark:text-white">
-                    {selectedDetailLog.pengurus_nama}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase text-slate-400 block tracking-wider font-semibold">
-                    Peran / Wewenang
-                  </span>
-                  <span className="text-slate-900 dark:text-white">
-                    {ROLE_LABELS[selectedDetailLog.pengurus_role] || selectedDetailLog.pengurus_role}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase text-slate-400 block tracking-wider font-semibold">
-                    Modul Sistem
-                  </span>
-                  <span className="font-bold text-[#00296E] dark:text-[#38BDF8]">
-                    {AUDIT_MODUL_LABELS[selectedDetailLog.modul] || selectedDetailLog.modul}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase text-slate-400 block tracking-wider font-semibold">
-                    Status Eksekusi
-                  </span>
-                  <div className="mt-1">
-                    {renderStatusBadge(selectedDetailLog.status)}
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold block mb-1">
-                  Ringkasan Tindakan
-                </span>
-                <p className="p-3 bg-slate-50 dark:bg-[#001740] border border-[#00296E]/15 dark:border-white/10 text-slate-900 dark:text-slate-100 font-medium leading-relaxed">
-                  {selectedDetailLog.aksi}
-                </p>
-              </div>
-
-              <div>
-                <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold block mb-1">
-                  Detail Teknis &amp; Catatan Mutasi
-                </span>
-                {selectedDetailLog.detail ? (
-                  <pre className="p-3 bg-slate-900 text-emerald-400 border border-slate-800 rounded-none font-mono text-[11px] whitespace-pre-wrap break-words leading-relaxed overflow-x-auto">
-                    {selectedDetailLog.detail}
-                  </pre>
-                ) : (
-                  <p className="p-3 bg-slate-50 dark:bg-[#001740] border border-dashed border-slate-300 dark:border-white/15 text-slate-400 italic">
-                    Tidak ada rincian payload tambahan untuk aktivitas ini.
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {/* Modal Footer */}
-            <div className="p-4 border-t border-[#00296E]/20 dark:border-white/10 bg-slate-50 dark:bg-[#001740] flex justify-end">
-              <button
-                type="button"
-                onClick={() => setSelectedDetailLog(null)}
-                className="px-4 py-2 rounded-none text-xs font-bold bg-[#00296E] text-white hover:bg-[#001f54] transition-colors cursor-pointer uppercase tracking-wider font-mono shadow-none"
-              >
-                Tutup
-              </button>
+          <div className="space-y-4 font-sans text-xs sm:text-sm">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 p-3 bg-slate-50 dark:bg-[#001740] border border-[#00296E]/10 dark:border-white/5 font-mono text-xs">
+          <div>
+            <span className="text-[10px] uppercase text-slate-400 block tracking-wider font-semibold">
+              ID Log
+            </span>
+            <span className="text-slate-900 dark:text-white break-all">
+              {selectedDetailLog.id}
+            </span>
+          </div>
+          <div>
+            <span className="text-[10px] uppercase text-slate-400 block tracking-wider font-semibold">
+              Waktu Pencatatan
+            </span>
+            <span className="text-slate-900 dark:text-white">
+              {formatWaktuIndo(selectedDetailLog.created_at)}
+            </span>
+          </div>
+          <div>
+            <span className="text-[10px] uppercase text-slate-400 block tracking-wider font-semibold">
+              Pengurus Pelaksana
+            </span>
+            <span className="font-bold text-slate-900 dark:text-white">
+              {selectedDetailLog.pengurus_nama}
+            </span>
+          </div>
+          <div>
+            <span className="text-[10px] uppercase text-slate-400 block tracking-wider font-semibold">
+              Peran / Wewenang
+            </span>
+            <span className="text-slate-900 dark:text-white">
+              {ROLE_LABELS[selectedDetailLog.pengurus_role] || selectedDetailLog.pengurus_role}
+            </span>
+          </div>
+          <div>
+            <span className="text-[10px] uppercase text-slate-400 block tracking-wider font-semibold">
+              Modul Sistem
+            </span>
+            <span className="font-bold text-[#00296E] dark:text-[#38BDF8]">
+              {AUDIT_MODUL_LABELS[selectedDetailLog.modul] || selectedDetailLog.modul}
+            </span>
+          </div>
+          <div>
+            <span className="text-[10px] uppercase text-slate-400 block tracking-wider font-semibold">
+              Status Eksekusi
+            </span>
+            <div className="mt-1">
+              {renderStatusBadge(selectedDetailLog.status)}
             </div>
           </div>
         </div>
+
+        <div>
+          <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold block mb-1">
+            Ringkasan Tindakan
+          </span>
+          <p className="p-3 bg-slate-50 dark:bg-[#001740] border border-[#00296E]/15 dark:border-white/10 text-slate-900 dark:text-slate-100 font-medium leading-relaxed">
+            {selectedDetailLog.aksi}
+          </p>
+        </div>
+
+        <div>
+          <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold block mb-1">
+            Detail Teknis &amp; Catatan Mutasi
+          </span>
+          {selectedDetailLog.detail ? (
+            <pre className="p-3 bg-slate-900 text-emerald-400 border border-slate-800 rounded-none font-mono text-[11px] whitespace-pre-wrap break-words max-lg:break-all leading-relaxed overflow-x-auto">
+              {selectedDetailLog.detail}
+            </pre>
+          ) : (
+            <p className="p-3 bg-slate-50 dark:bg-[#001740] border border-dashed border-slate-300 dark:border-white/15 text-slate-400 italic">
+              Tidak ada rincian payload tambahan untuk aktivitas ini.
+            </p>
+          )}
+        </div>
+          </div>
+        </DashboardModal>
       )}
     </div>
   );

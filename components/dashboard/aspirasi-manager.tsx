@@ -37,6 +37,8 @@ import { type UserRole } from "@/lib/types/auth";
 import { supabase } from "@/lib/supabase/client";
 import DashboardPageHeader from "@/components/dashboard/ui/dashboard-page-header";
 import DashboardMetricStrip from "@/components/dashboard/ui/dashboard-metric-strip";
+import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
+import FilterChipsRow from "@/components/dashboard/ui/filter-chips-row";
 
 export interface AspirasiManagerProps {
   currentUserRole?: UserRole | string;
@@ -426,7 +428,7 @@ export default function AspirasiManager({
           )}
         </div>
 
-        <div className="flex items-center gap-1 overflow-x-auto pb-1 md:pb-0">
+        <FilterChipsRow ariaLabel="Filter status aspirasi" activeKey={statusFilter} className="items-center gap-1">
           {(["semua", "baru", "diproses", "selesai"] as const).map((status) => {
             const count =
               status === "semua"
@@ -443,6 +445,7 @@ export default function AspirasiManager({
                 key={status}
                 type="button"
                 onClick={() => setStatusFilter(status)}
+                aria-pressed={isSelected}
                 className={`px-3 py-1.5 rounded-none text-xs font-mono uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
                   isSelected
                     ? "bg-[#00296E] dark:bg-[#38BDF8] text-white dark:text-[#001740] font-bold"
@@ -462,7 +465,7 @@ export default function AspirasiManager({
               </button>
             );
           })}
-        </div>
+        </FilterChipsRow>
       </div>
 
       {/* 4. Grid Kartu Aspirasi (Swiss Minimalist Grid) */}
@@ -545,7 +548,7 @@ export default function AspirasiManager({
                       <button
                         type="button"
                         onClick={() => handleTogglePeek(item.id)}
-                        className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-white/10 rounded-none transition-colors cursor-pointer"
+                        className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-white/10 rounded-none transition-colors cursor-pointer max-lg:min-h-10 max-lg:min-w-10 max-lg:flex max-lg:items-center max-lg:justify-center"
                         title={isRevealed ? "Sensor Alamat Email" : "Tampilkan Alamat Email Lengkap"}
                       >
                         {isRevealed ? <EyeSlash className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -555,7 +558,7 @@ export default function AspirasiManager({
                       <button
                         type="button"
                         onClick={() => handleCopyEmail(item.id, item.email)}
-                        className="p-1 text-slate-400 hover:text-[#00296E] dark:hover:text-[#38BDF8] hover:bg-slate-200/50 dark:hover:bg-white/10 rounded-none transition-colors cursor-pointer"
+                        className="p-1 text-slate-400 hover:text-[#00296E] dark:hover:text-[#38BDF8] hover:bg-slate-200/50 dark:hover:bg-white/10 rounded-none transition-colors cursor-pointer max-lg:min-h-10 max-lg:min-w-10 max-lg:flex max-lg:items-center max-lg:justify-center"
                         title="Salin Email Asli"
                       >
                         {copiedId === item.id ? (
@@ -619,7 +622,7 @@ export default function AspirasiManager({
                               type="button"
                               onClick={() => handleRetryEmail(item.id)}
                               disabled={retryingEmailId === item.id}
-                              className="px-2 py-0.5 rounded-none border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 text-[9px] font-mono uppercase tracking-wider font-bold transition-colors cursor-pointer flex items-center gap-1"
+                              className="px-2 py-0.5 rounded-none border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 text-[9px] font-mono uppercase tracking-wider font-bold transition-colors cursor-pointer flex items-center gap-1 max-lg:min-h-10"
                               title="Kirim ulang email notifikasi resmi ke pengirim"
                             >
                               {retryingEmailId === item.id ? (
@@ -671,7 +674,7 @@ export default function AspirasiManager({
                       <button
                         type="button"
                         onClick={() => handleProses(item.id)}
-                        className="px-2.5 py-1 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-[#00296E]/5 dark:bg-white/5 text-[#00296E] dark:text-[#38BDF8] hover:bg-[#00296E]/10 dark:hover:bg-white/10 text-[10px] font-mono uppercase tracking-wider font-bold transition-colors cursor-pointer"
+                        className="px-2.5 py-1 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-[#00296E]/5 dark:bg-white/5 text-[#00296E] dark:text-[#38BDF8] hover:bg-[#00296E]/10 dark:hover:bg-white/10 text-[10px] font-mono uppercase tracking-wider font-bold transition-colors cursor-pointer max-lg:min-h-10"
                       >
                         Proses
                       </button>
@@ -682,7 +685,7 @@ export default function AspirasiManager({
                       <button
                         type="button"
                         onClick={() => handleOpenResolveModal(item)}
-                        className="px-2.5 py-1 rounded-none border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 text-[10px] font-mono uppercase tracking-wider font-bold transition-colors cursor-pointer flex items-center gap-1"
+                        className="px-2.5 py-1 rounded-none border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 text-[10px] font-mono uppercase tracking-wider font-bold transition-colors cursor-pointer flex items-center gap-1 max-lg:min-h-10"
                       >
                         <span>Tanggapi &amp; Selesaikan</span>
                       </button>
@@ -701,7 +704,7 @@ export default function AspirasiManager({
                       <button
                         type="button"
                         onClick={() => setDeleteCandidate(item)}
-                        className="p-1 rounded-none text-slate-400 hover:text-rose-600 hover:bg-rose-500/10 transition-colors cursor-pointer ml-1"
+                        className="p-1 rounded-none text-slate-400 hover:text-rose-600 hover:bg-rose-500/10 transition-colors cursor-pointer ml-1 max-lg:min-h-10 max-lg:min-w-10 max-lg:flex max-lg:items-center max-lg:justify-center"
                         title="Hapus Tiket Aspirasi"
                       >
                         <Trash className="w-3.5 h-3.5" />
@@ -716,32 +719,46 @@ export default function AspirasiManager({
       )}
 
       {/* 5. MODAL RESOLUSI: Tanggapi & Selesaikan Aspirasi */}
-      {resolvingItem && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-150"
-        >
-          <div className="bg-white dark:bg-[#001438] border border-[#00296E]/20 dark:border-white/15 w-full max-w-lg p-5 sm:p-6 rounded-none shadow-2xl relative space-y-4">
-            {/* Header Modal */}
-            <div className="flex items-start justify-between gap-3 border-b border-[#00296E]/10 dark:border-white/10 pb-3">
-              <div>
-                <span className="font-mono text-[10px] uppercase tracking-widest text-emerald-600 dark:text-emerald-400 font-bold">
-                  PENYELESAIAN TIKET RESMI
-                </span>
-                <h3 className="text-base sm:text-lg font-bold text-[#00296E] dark:text-white uppercase font-mono tracking-wider mt-0.5">
-                  Tanggapi &amp; Selesaikan Aspirasi
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => !isSubmittingResolution && setResolvingItem(null)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
+      <DashboardModal
+        open={!!resolvingItem}
+        onClose={() => setResolvingItem(null)}
+        title="Tanggapi & Selesaikan Aspirasi"
+        subtitle="PENYELESAIAN TIKET RESMI"
+        size="lg"
+        busy={isSubmittingResolution}
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={isSubmittingResolution}
+              onClick={() => setResolvingItem(null)}
+              className="px-4 py-2 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-white dark:bg-[#001740] text-slate-700 dark:text-slate-300 text-xs font-mono uppercase tracking-wider hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50 max-lg:min-h-10"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="aspirasi-resolve-form"
+              disabled={isSubmittingResolution || !jawabanAdmin.trim()}
+              className="px-4 py-2 rounded-none bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-mono uppercase tracking-wider font-bold cursor-pointer disabled:opacity-50 flex items-center gap-1.5 max-lg:min-h-10"
+            >
+              {isSubmittingResolution ? (
+                <>
+                  <ArrowsClockwise className="w-3.5 h-3.5 animate-spin" />
+                  <span>Menyimpan...</span>
+                </>
+              ) : (
+                <>
+                  <PaperPlaneTilt className="w-3.5 h-3.5" />
+                  <span>Kirim Jawaban &amp; Tandai Selesai</span>
+                </>
+              )}
+            </button>
+          </>
+        }
+      >
+        {resolvingItem && (
+          <div className="space-y-4">
             {/* Ringkasan Tiket */}
             <div className="p-3 bg-slate-50 dark:bg-[#001740] border border-[#00296E]/10 dark:border-white/10 rounded-none space-y-1.5 text-xs font-mono">
               <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
@@ -765,7 +782,7 @@ export default function AspirasiManager({
             </div>
 
             {/* Form Input Jawaban Admin */}
-            <form onSubmit={handleSubmitResolution} className="space-y-4">
+            <form id="aspirasi-resolve-form" onSubmit={handleSubmitResolution} className="space-y-4">
               <div>
                 <label className="block text-xs font-mono uppercase tracking-wider text-slate-700 dark:text-slate-300 font-bold mb-1">
                   Nama / Perwakilan Penjawab
@@ -798,105 +815,70 @@ export default function AspirasiManager({
                   {resolutionError}
                 </div>
               )}
-
-              {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#00296E]/10 dark:border-white/10">
-                <button
-                  type="button"
-                  disabled={isSubmittingResolution}
-                  onClick={() => setResolvingItem(null)}
-                  className="px-4 py-2 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-white dark:bg-[#001740] text-slate-700 dark:text-slate-300 text-xs font-mono uppercase tracking-wider hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmittingResolution || !jawabanAdmin.trim()}
-                  className="px-4 py-2 rounded-none bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-mono uppercase tracking-wider font-bold cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
-                >
-                  {isSubmittingResolution ? (
-                    <>
-                      <ArrowsClockwise className="w-3.5 h-3.5 animate-spin" />
-                      <span>Menyimpan...</span>
-                    </>
-                  ) : (
-                    <>
-                      <PaperPlaneTilt className="w-3.5 h-3.5" />
-                      <span>Kirim Jawaban &amp; Tandai Selesai</span>
-                    </>
-                  )}
-                </button>
-              </div>
             </form>
           </div>
-        </div>
-      )}
+        )}
+      </DashboardModal>
 
       {/* 6. MODAL KONFIRMASI HAPUS ASPIRASI */}
-      {deleteCandidate && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-150"
-        >
-          <div className="bg-white dark:bg-[#001438] border border-rose-500/30 dark:border-rose-500/20 w-full max-w-md p-5 sm:p-6 rounded-none shadow-2xl space-y-4">
-            <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
-              <div className="p-2 bg-rose-500/10 border border-rose-500/20 rounded-none">
-                <Trash className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white font-mono uppercase">
-                  Hapus Tiket Aspirasi?
-                </h3>
-                <p className="text-[11px] font-mono text-slate-400">
-                  Tindakan ini permanen dan tidak dapat dibatalkan.
-                </p>
-              </div>
-            </div>
-
-            <div className="p-3 bg-slate-50 dark:bg-[#001740] border border-[#00296E]/10 dark:border-white/10 rounded-none text-xs font-mono space-y-1">
-              <div>Tiket: <strong className="text-[#00296E] dark:text-[#38BDF8]">{deleteCandidate.nomor_tiket}</strong></div>
-              <div>Pengirim: <span>{maskEmail(deleteCandidate.email)}</span> (Angkatan {deleteCandidate.angkatan})</div>
-              <div className="pt-1.5 text-slate-600 dark:text-slate-300 italic line-clamp-2">
-                &ldquo;{deleteCandidate.pesan}&rdquo;
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#00296E]/10 dark:border-white/10">
-              <button
-                type="button"
-                disabled={isDeleting}
-                onClick={() => setDeleteCandidate(null)}
-                className="px-4 py-2 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-white dark:bg-[#001740] text-slate-700 dark:text-slate-300 text-xs font-mono uppercase tracking-wider hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={isDeleting}
-                onClick={handleConfirmDelete}
-                className="px-4 py-2 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-mono uppercase tracking-wider font-bold cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
-              >
-                {isDeleting ? (
-                  <>
-                    <ArrowsClockwise className="w-3.5 h-3.5 animate-spin" />
-                    <span>Menghapus...</span>
-                  </>
-                ) : (
-                  <>
-                    <Trash className="w-3.5 h-3.5" />
-                    <span>Ya, Hapus Permanen</span>
-                  </>
-                )}
-              </button>
+      <DashboardModal
+        open={!!deleteCandidate}
+        onClose={() => setDeleteCandidate(null)}
+        variant="konfirmasi"
+        size="md"
+        title="Hapus Tiket Aspirasi?"
+        subtitle="Tindakan ini permanen dan tidak dapat dibatalkan."
+        icon={
+          <div className="p-2 bg-rose-500/10 border border-rose-500/20 rounded-none text-rose-600 dark:text-rose-400">
+            <Trash className="w-5 h-5" />
+          </div>
+        }
+        busy={isDeleting}
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={isDeleting}
+              onClick={() => setDeleteCandidate(null)}
+              className="px-4 py-2 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-white dark:bg-[#001740] text-slate-700 dark:text-slate-300 text-xs font-mono uppercase tracking-wider hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={isDeleting}
+              onClick={handleConfirmDelete}
+              className="px-4 py-2 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-mono uppercase tracking-wider font-bold cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+            >
+              {isDeleting ? (
+                <>
+                  <ArrowsClockwise className="w-3.5 h-3.5 animate-spin" />
+                  <span>Menghapus...</span>
+                </>
+              ) : (
+                <>
+                  <Trash className="w-3.5 h-3.5" />
+                  <span>Ya, Hapus Permanen</span>
+                </>
+              )}
+            </button>
+          </>
+        }
+      >
+        {deleteCandidate && (
+          <div className="p-3 bg-slate-50 dark:bg-[#001740] border border-[#00296E]/10 dark:border-white/10 rounded-none text-xs font-mono space-y-1">
+            <div>Tiket: <strong className="text-[#00296E] dark:text-[#38BDF8]">{deleteCandidate.nomor_tiket}</strong></div>
+            <div>Pengirim: <span>{maskEmail(deleteCandidate.email)}</span> (Angkatan {deleteCandidate.angkatan})</div>
+            <div className="pt-1.5 text-slate-600 dark:text-slate-300 italic line-clamp-2">
+              &ldquo;{deleteCandidate.pesan}&rdquo;
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </DashboardModal>
 
       {/* 7. Floating Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-[100] max-w-md bg-[#001438] text-white border border-[#38BDF8]/40 px-4 py-3 rounded-none shadow-2xl animate-in slide-in-from-bottom-2 duration-200 flex items-center justify-between gap-3">
+        <div className="fixed bottom-6 right-6 z-[110] max-w-md bg-[#001438] text-white border border-[#38BDF8]/40 px-4 py-3 rounded-none shadow-2xl animate-in slide-in-from-bottom-2 duration-200 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Sparkle className="w-4 h-4 text-[#38BDF8] flex-shrink-0" />
             <p className="text-xs font-mono tracking-wide">{toastMessage}</p>

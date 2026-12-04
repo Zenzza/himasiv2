@@ -14,7 +14,6 @@ import {
   Funnel,
   TrendUp,
   Globe,
-  X,
   FileCode,
   CheckCircle,
   XCircle,
@@ -38,6 +37,8 @@ import {
 import { recordAuditLog } from "@/lib/supabase/audit-log";
 import DashboardPageHeader from "@/components/dashboard/ui/dashboard-page-header";
 import DashboardMetricStrip from "@/components/dashboard/ui/dashboard-metric-strip";
+import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
+import { DataCard, DataCardList } from "@/components/dashboard/ui/data-card";
 
 interface ShortlinkManagerProps {
   currentUserName?: string;
@@ -408,7 +409,7 @@ export default function ShortlinkManager({
     <div className="space-y-6 antialiased">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-5 right-5 z-50 bg-[#00296E] text-white px-4 py-3 shadow-lg border border-white/10 flex items-center gap-2.5 text-xs animate-in slide-in-from-bottom-2 duration-150">
+        <div className="fixed bottom-5 right-5 z-[110] bg-[#00296E] text-white px-4 py-3 shadow-lg border border-white/10 flex items-center gap-2.5 text-xs animate-in slide-in-from-bottom-2 duration-150">
           <CheckCircle className="w-4 h-4 text-emerald-400" weight="regular" />
           <span>{toastMessage}</span>
         </div>
@@ -488,7 +489,7 @@ export default function ShortlinkManager({
           <select
             value={selectedDivisi}
             onChange={(e) => setSelectedDivisi(e.target.value)}
-            className="px-3 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer w-full md:w-auto"
+            className="max-lg:min-h-10 px-3 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer w-full md:w-auto"
           >
             <option value="all">Semua Divisi</option>
             {DIVISI_OPTIONS.map((div) => (
@@ -502,7 +503,7 @@ export default function ShortlinkManager({
           <select
             value={selectedStatus}
             onChange={(e) => setSelectedStatus(e.target.value as "all" | "active" | "inactive")}
-            className="px-3 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer w-full md:w-auto"
+            className="max-lg:min-h-10 px-3 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer w-full md:w-auto"
           >
             <option value="all">Semua Status</option>
             <option value="active">🟢 Aktif (Buka)</option>
@@ -529,7 +530,8 @@ export default function ShortlinkManager({
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-white/10 text-slate-500 font-mono uppercase text-[10px] tracking-wider">
@@ -665,226 +667,296 @@ export default function ShortlinkManager({
               </tbody>
             </table>
           </div>
+          <DataCardList>
+            {filteredLinks.map((item) => (
+              <DataCard
+                key={item.id}
+                title={item.title}
+                badges={
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleStatus(item)}
+                      className="inline-flex items-center gap-1 cursor-pointer focus:outline-none max-lg:min-h-10"
+                      title={item.is_active ? "Klik untuk menutup pendaftaran" : "Klik untuk membuka pendaftaran"}
+                    >
+                      {item.is_active ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/40">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                          Aktif
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700">
+                          Ditutup
+                        </span>
+                      )}
+                    </button>
+                    <span className="inline-block px-2 py-0.5 text-[10px] font-mono font-semibold bg-blue-50 dark:bg-blue-950/40 text-[#00296E] dark:text-blue-300 border border-blue-200 dark:border-blue-800/40">
+                      {item.divisi}
+                    </span>
+                  </>
+                }
+                meta={[
+                  { label: "Shortlink", value: <span className="font-bold text-[#00296E] dark:text-blue-400">/s/{item.slug}</span> },
+                  {
+                    label: "Target",
+                    value: (
+                      <a
+                        href={item.original_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="break-all hover:text-[#00296E] dark:hover:text-blue-400 underline"
+                      >
+                        {item.original_url}
+                      </a>
+                    ),
+                  },
+                  { label: "Total Klik", value: `${(item.clicks_count || 0).toLocaleString("id-ID")} kunjungan` },
+                  { label: "Penanggung Jawab", value: item.created_by },
+                ]}
+                actions={
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyLink(item.slug)}
+                      className="px-3 text-xs font-medium border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 gap-1.5 cursor-pointer"
+                    >
+                      {copiedSlug === item.slug ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" weight="regular" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" weight="regular" />
+                      )}
+                      <span>Salin</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveQrModalItem(item)}
+                      className="px-3 text-xs font-medium border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 gap-1.5 cursor-pointer"
+                    >
+                      <QrIcon className="w-3.5 h-3.5" weight="regular" />
+                      <span>Lihat QR</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenEditModal(item)}
+                      className="px-3 text-slate-500 hover:text-[#00296E] dark:hover:text-blue-400 border border-slate-200 dark:border-slate-700 cursor-pointer"
+                      aria-label="Edit Tautan"
+                      title="Edit Tautan"
+                    >
+                      <NotePencil className="w-4 h-4" weight="regular" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setItemToDelete(item)}
+                      className="px-3 text-slate-500 hover:text-rose-600 border border-slate-200 dark:border-slate-700 cursor-pointer"
+                      aria-label="Hapus Tautan"
+                      title="Hapus Tautan"
+                    >
+                      <Trash className="w-4 h-4" weight="regular" />
+                    </button>
+                  </>
+                }
+              />
+            ))}
+          </DataCardList>
+          </>
         )}
       </div>
 
       {/* MODAL 1: BUAT / EDIT SHORTLINK (DENGAN LIVE QR PREVIEW) */}
-      {isFormModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 w-full max-w-2xl shadow-xl animate-in zoom-in-95 duration-150">
-            {/* Modal Header */}
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-white/10 flex items-center justify-between">
+      <DashboardModal
+        open={isFormModalOpen}
+        onClose={() => setIsFormModalOpen(false)}
+        title={editingItem ? "EDIT TAUTAN & QR" : "BUAT TAUTAN RESMI BARU"}
+        subtitle={editingItem ? `Perbarui "/s/${editingItem.slug}"` : "Formulir Tautan Singkat & QR Hub"}
+        size="2xl"
+        busy={saving}
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setIsFormModalOpen(false)}
+              disabled={saving}
+              className="px-4 py-2 border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/5 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="shortlink-tautan-form"
+              disabled={saving}
+              className="px-5 py-2 bg-[#00296E] hover:bg-[#002156] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-2"
+            >
+              {saving && <ArrowsClockwise className="w-3.5 h-3.5 animate-spin" weight="regular" />}
+              <span>{editingItem ? "Simpan Perubahan" : "Terbitkan Tautan & QR"}</span>
+            </button>
+          </>
+        }
+      >
+        <form id="shortlink-tautan-form" onSubmit={handleSaveForm} className="space-y-4">
+          {formError && (
+            <div className="p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/40 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
+              <WarningCircle className="w-4 h-4 shrink-0" weight="regular" />
+              <span>{formError}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {/* Form Inputs (2/3) */}
+            <div className="md:col-span-2 space-y-3.5">
+              {/* Judul Kegiatan */}
               <div>
-                <span className="text-[10px] font-mono uppercase tracking-widest text-[#00296E] dark:text-blue-400 font-bold block mb-0.5">
-                  {editingItem ? "EDIT TAUTAN & QR" : "BUAT TAUTAN RESMI BARU"}
-                </span>
-                <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                  {editingItem ? `Perbarui "/s/${editingItem.slug}"` : "Formulir Tautan Singkat & QR Hub"}
-                </h2>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Judul Kegiatan / Tautan <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Contoh: Pendaftaran Makrab TI & SI 2026"
+                  value={formTitle}
+                  onChange={(e) => setFormTitle(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#00296E]"
+                />
               </div>
-              <button
-                type="button"
-                onClick={() => setIsFormModalOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
-              >
-                <X className="w-5 h-5" weight="regular" />
-              </button>
+
+              {/* Slug Kustom */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Kustom Slug Tautan <span className="text-rose-500">*</span>
+                </label>
+                <div className="flex items-center">
+                  <span className="px-2.5 py-2 bg-slate-100 dark:bg-slate-800 border border-r-0 border-slate-200 dark:border-white/10 text-xs font-mono text-slate-500 select-none">
+                    /s/
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    placeholder="makrab2026"
+                    value={formSlug}
+                    onChange={(e) => setFormSlug(sanitizeSlug(e.target.value))}
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 text-xs font-mono font-bold text-[#00296E] dark:text-blue-400 focus:outline-none focus:border-[#00296E]"
+                  />
+                </div>
+                <p className="text-[10px] text-slate-400 mt-1">
+                  Hanya huruf kecil, angka, dan strip (-). Contoh: <code className="font-mono">makrab2026</code>
+                </p>
+              </div>
+
+              {/* URL Tujuan Asli */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  URL Tujuan Asli (Google Form / Drive / dll.) <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="https://forms.gle/xyz atau https://docs.google.com/..."
+                  value={formOriginalUrl}
+                  onChange={(e) => setFormOriginalUrl(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-[#00296E]"
+                />
+              </div>
+
+              {/* Divisi & Status */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Divisi Penanggung Jawab
+                  </label>
+                  <select
+                    value={formDivisi}
+                    onChange={(e) => setFormDivisi(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white focus:outline-none"
+                  >
+                    {DIVISI_OPTIONS.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Status Tautan
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setFormIsActive(!formIsActive)}
+                    className={`w-full py-2 px-3 border text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                      formIsActive
+                        ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 text-emerald-700 dark:text-emerald-400"
+                        : "bg-slate-100 dark:bg-slate-800 border-slate-300 text-slate-500"
+                    }`}
+                  >
+                    {formIsActive ? (
+                      <>
+                        <CheckCircle className="w-3.5 h-3.5 text-emerald-500" weight="regular" />
+                        <span>🟢 Buka (Aktif)</span>
+                      </>
+                    ) : (
+                      <>
+                        <XCircle className="w-3.5 h-3.5 text-slate-400" weight="regular" />
+                        <span>🔴 Ditutup</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Deskripsi / Catatan Tambahan */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Catatan Tambahan (Opsional)
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="Informasi internal atau pengumuman jika pendaftaran ditutup..."
+                  value={formDescription}
+                  onChange={(e) => setFormDescription(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white focus:outline-none"
+                ></textarea>
+              </div>
             </div>
 
-            {/* Modal Body */}
-            <form onSubmit={handleSaveForm} className="p-5 space-y-4">
-              {formError && (
-                <div className="p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/40 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
-                  <WarningCircle className="w-4 h-4 shrink-0" weight="regular" />
-                  <span>{formError}</span>
-                </div>
-              )}
+            {/* Live QR Code Preview (1/3) */}
+            <div className="flex flex-col items-center justify-center p-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-white/10 text-center">
+              <span className="text-[10px] font-mono uppercase text-slate-400 mb-2 font-bold tracking-wider">
+                PRATINJAU QR REAL-TIME
+              </span>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                {/* Form Inputs (2/3) */}
-                <div className="md:col-span-2 space-y-3.5">
-                  {/* Judul Kegiatan */}
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Judul Kegiatan / Tautan <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Contoh: Pendaftaran Makrab TI & SI 2026"
-                      value={formTitle}
-                      onChange={(e) => setFormTitle(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#00296E]"
-                    />
+              <div className="p-2 bg-white border border-slate-200 shadow-xs mb-2.5">
+                {formQrPreview ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img src={formQrPreview} alt="Live QR Preview" className="w-32 h-32 object-contain" />
+                ) : (
+                  <div className="w-32 h-32 bg-slate-100 flex items-center justify-center text-slate-400 text-xs">
+                    Loading...
                   </div>
-
-                  {/* Slug Kustom */}
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Kustom Slug Tautan <span className="text-rose-500">*</span>
-                    </label>
-                    <div className="flex items-center">
-                      <span className="px-2.5 py-2 bg-slate-100 dark:bg-slate-800 border border-r-0 border-slate-200 dark:border-white/10 text-xs font-mono text-slate-500 select-none">
-                        /s/
-                      </span>
-                      <input
-                        type="text"
-                        required
-                        placeholder="makrab2026"
-                        value={formSlug}
-                        onChange={(e) => setFormSlug(sanitizeSlug(e.target.value))}
-                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 text-xs font-mono font-bold text-[#00296E] dark:text-blue-400 focus:outline-none focus:border-[#00296E]"
-                      />
-                    </div>
-                    <p className="text-[10px] text-slate-400 mt-1">
-                      Hanya huruf kecil, angka, dan strip (-). Contoh: <code className="font-mono">makrab2026</code>
-                    </p>
-                  </div>
-
-                  {/* URL Tujuan Asli */}
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      URL Tujuan Asli (Google Form / Drive / dll.) <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="https://forms.gle/xyz atau https://docs.google.com/..."
-                      value={formOriginalUrl}
-                      onChange={(e) => setFormOriginalUrl(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-[#00296E]"
-                    />
-                  </div>
-
-                  {/* Divisi & Status */}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        Divisi Penanggung Jawab
-                      </label>
-                      <select
-                        value={formDivisi}
-                        onChange={(e) => setFormDivisi(e.target.value)}
-                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white focus:outline-none"
-                      >
-                        {DIVISI_OPTIONS.map((d) => (
-                          <option key={d} value={d}>
-                            {d}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        Status Tautan
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => setFormIsActive(!formIsActive)}
-                        className={`w-full py-2 px-3 border text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
-                          formIsActive
-                            ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 text-emerald-700 dark:text-emerald-400"
-                            : "bg-slate-100 dark:bg-slate-800 border-slate-300 text-slate-500"
-                        }`}
-                      >
-                        {formIsActive ? (
-                          <>
-                            <CheckCircle className="w-3.5 h-3.5 text-emerald-500" weight="regular" />
-                            <span>🟢 Buka (Aktif)</span>
-                          </>
-                        ) : (
-                          <>
-                            <XCircle className="w-3.5 h-3.5 text-slate-400" weight="regular" />
-                            <span>🔴 Ditutup</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Deskripsi / Catatan Tambahan */}
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Catatan Tambahan (Opsional)
-                    </label>
-                    <textarea
-                      rows={2}
-                      placeholder="Informasi internal atau pengumuman jika pendaftaran ditutup..."
-                      value={formDescription}
-                      onChange={(e) => setFormDescription(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white focus:outline-none"
-                    ></textarea>
-                  </div>
-                </div>
-
-                {/* Live QR Code Preview (1/3) */}
-                <div className="flex flex-col items-center justify-center p-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-white/10 text-center">
-                  <span className="text-[10px] font-mono uppercase text-slate-400 mb-2 font-bold tracking-wider">
-                    PRATINJAU QR REAL-TIME
-                  </span>
-
-                  <div className="p-2 bg-white border border-slate-200 shadow-xs mb-2.5">
-                    {formQrPreview ? (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img src={formQrPreview} alt="Live QR Preview" className="w-32 h-32 object-contain" />
-                    ) : (
-                      <div className="w-32 h-32 bg-slate-100 flex items-center justify-center text-slate-400 text-xs">
-                        Loading...
-                      </div>
-                    )}
-                  </div>
-
-                  <p className="text-[11px] font-mono font-bold text-[#00296E] dark:text-blue-400 truncate max-w-full">
-                    /s/{sanitizeSlug(formSlug) || "..."}
-                  </p>
-                  <p className="text-[10px] text-slate-400 mt-1">
-                    QR Code otomatis terhubung ke URL tujuan asli saat disimpan.
-                  </p>
-                </div>
+                )}
               </div>
 
-              {/* Modal Actions */}
-              <div className="pt-4 border-t border-slate-200 dark:border-white/10 flex items-center justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setIsFormModalOpen(false)}
-                  disabled={saving}
-                  className="px-4 py-2 border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/5 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer disabled:opacity-50"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-5 py-2 bg-[#00296E] hover:bg-[#002156] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-2"
-                >
-                  {saving && <ArrowsClockwise className="w-3.5 h-3.5 animate-spin" weight="regular" />}
-                  <span>{editingItem ? "Simpan Perubahan" : "Terbitkan Tautan & QR"}</span>
-                </button>
-              </div>
-            </form>
+              <p className="text-[11px] font-mono font-bold text-[#00296E] dark:text-blue-400 truncate max-w-full">
+                /s/{sanitizeSlug(formSlug) || "..."}
+              </p>
+              <p className="text-[10px] text-slate-400 mt-1">
+                QR Code otomatis terhubung ke URL tujuan asli saat disimpan.
+              </p>
+            </div>
           </div>
-        </div>
-      )}
+
+        </form>
+      </DashboardModal>
 
       {/* MODAL 2: INSPEKSI & DOWNLOAD QR CODE BESAR */}
       {activeQrModalItem && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 w-full max-w-md shadow-2xl p-6 text-center animate-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100 dark:border-white/10">
-              <span className="text-[10px] font-mono tracking-widest uppercase text-[#00296E] dark:text-blue-400 font-bold">
-                QR CODE ENGINE
-              </span>
-              <button
-                type="button"
-                onClick={() => setActiveQrModalItem(null)}
-                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
-              >
-                <X className="w-5 h-5" weight="regular" />
-              </button>
-            </div>
-
+        <DashboardModal
+          open
+          onClose={() => setActiveQrModalItem(null)}
+          title="QR CODE ENGINE"
+          size="md"
+        >
+          <div className="text-center">
             <h3 className="text-base font-bold text-slate-900 dark:text-white mb-1">
               {activeQrModalItem.title}
             </h3>
@@ -893,7 +965,7 @@ export default function ShortlinkManager({
               <button
                 type="button"
                 onClick={() => handleCopyLink(activeQrModalItem.slug)}
-                className="text-slate-400 hover:text-[#00296E] p-0.5 cursor-pointer"
+                className="text-slate-400 hover:text-[#00296E] p-0.5 max-lg:min-w-10 max-lg:min-h-10 inline-flex items-center justify-center cursor-pointer"
                 title="Salin Link"
               >
                 {copiedSlug === activeQrModalItem.slug ? (
@@ -922,7 +994,7 @@ export default function ShortlinkManager({
               <button
                 type="button"
                 onClick={() => setModalQrColor(HIMASI_BRAND_NAVY)}
-                className={`px-2 py-0.5 border text-xs cursor-pointer font-semibold ${
+                className={`px-2 py-0.5 max-lg:min-h-10 border text-xs cursor-pointer font-semibold ${
                   modalQrColor === HIMASI_BRAND_NAVY
                     ? "bg-[#00296E] text-white border-[#00296E]"
                     : "bg-slate-100 text-slate-700 border-slate-300"
@@ -933,7 +1005,7 @@ export default function ShortlinkManager({
               <button
                 type="button"
                 onClick={() => setModalQrColor("#000000")}
-                className={`px-2 py-0.5 border text-xs cursor-pointer font-semibold ${
+                className={`px-2 py-0.5 max-lg:min-h-10 border text-xs cursor-pointer font-semibold ${
                   modalQrColor === "#000000"
                     ? "bg-black text-white border-black"
                     : "bg-slate-100 text-slate-700 border-slate-300"
@@ -948,7 +1020,7 @@ export default function ShortlinkManager({
               <button
                 type="button"
                 onClick={() => handleDownloadPng(activeQrModalItem)}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-[#00296E] hover:bg-[#002156] text-white text-xs font-bold transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 max-lg:min-h-10 bg-[#00296E] hover:bg-[#002156] text-white text-xs font-bold transition-colors cursor-pointer"
               >
                 <DownloadSimple className="w-4 h-4" weight="regular" />
                 <span>Unduh PNG (1000px)</span>
@@ -957,32 +1029,32 @@ export default function ShortlinkManager({
               <button
                 type="button"
                 onClick={() => handleDownloadSvg(activeQrModalItem)}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 border border-slate-300 dark:border-white/20 hover:bg-slate-100 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 max-lg:min-h-10 border border-slate-300 dark:border-white/20 hover:bg-slate-100 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors cursor-pointer"
               >
                 <FileCode className="w-4 h-4" weight="regular" />
                 <span>Unduh SVG (Vektor)</span>
               </button>
             </div>
           </div>
-        </div>
+        </DashboardModal>
       )}
 
       {/* MODAL 3: KONFIRMASI HAPUS TAUTAN */}
       {itemToDelete && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 w-full max-w-sm shadow-xl p-5 text-center animate-in zoom-in-95 duration-150">
-            <div className="w-12 h-12 rounded-full bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 mx-auto flex items-center justify-center text-rose-600 mb-3">
-              <Trash className="w-6 h-6" weight="regular" />
+        <DashboardModal
+          open
+          variant="konfirmasi"
+          size="sm"
+          onClose={() => setItemToDelete(null)}
+          busy={deleting}
+          title="Hapus Tautan Singkat?"
+          icon={
+            <div className="w-10 h-10 shrink-0 rounded-full bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 flex items-center justify-center text-rose-600">
+              <Trash className="w-5 h-5" weight="regular" />
             </div>
-
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-1">
-              Hapus Tautan Singkat?
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
-              Tautan <strong className="text-slate-800 dark:text-slate-200 font-mono">/s/{itemToDelete.slug}</strong> (&ldquo;{itemToDelete.title}&rdquo;) akan dihapus permanen. Mahasiswa yang memindai QR code ini tidak lagi dapat dialihkan.
-            </p>
-
-            <div className="flex items-center justify-center gap-2">
+          }
+          footer={
+            <>
               <button
                 type="button"
                 disabled={deleting}
@@ -1000,9 +1072,13 @@ export default function ShortlinkManager({
                 {deleting && <ArrowsClockwise className="w-3.5 h-3.5 animate-spin" weight="regular" />}
                 <span>Ya, Hapus Tautan</span>
               </button>
-            </div>
-          </div>
-        </div>
+            </>
+          }
+        >
+          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            Tautan <strong className="text-slate-800 dark:text-slate-200 font-mono">/s/{itemToDelete.slug}</strong> (&ldquo;{itemToDelete.title}&rdquo;) akan dihapus permanen. Mahasiswa yang memindai QR code ini tidak lagi dapat dialihkan.
+          </p>
+        </DashboardModal>
       )}
     </div>
   );

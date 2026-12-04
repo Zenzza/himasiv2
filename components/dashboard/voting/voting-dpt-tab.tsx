@@ -13,6 +13,10 @@ import {
   Lock,
   Users,
 } from "@phosphor-icons/react";
+import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
+import FilterChipsRow from "@/components/dashboard/ui/filter-chips-row";
+import { DataCard, DataCardList } from "@/components/dashboard/ui/data-card";
+import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import type { VotingSesi, VotingDPT } from "@/lib/types/voting";
 import DPTAddModal from "./dpt-add-modal";
 import DPTImportModal from "./dpt-import-modal";
@@ -32,6 +36,11 @@ interface VotingDPTTabProps {
   ) => Promise<{ inserted: number; skipped: number }>;
 }
 
+const waktuCoblos = (iso: string | null | undefined) =>
+  iso
+    ? new Date(iso).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
+    : "-";
+
 export default function VotingDPTTab({
   sesi,
   dptList,
@@ -45,6 +54,8 @@ export default function VotingDPTTab({
   const [showAddModal, setShowAddModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
   const [voterToDelete, setVoterToDelete] = useState<VotingDPT | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const isDesktop = useMediaQuery("(min-width: 64rem)");
 
   // Filtered DPT list
   const filteredDPT = useMemo(() => {
@@ -80,11 +91,14 @@ export default function VotingDPTTab({
 
   const handleConfirmDelete = async () => {
     if (!voterToDelete) return;
+    setIsDeleting(true);
     try {
       await onDeleteVoter(voterToDelete.id);
       setVoterToDelete(null);
     } catch {
       // handle error
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -126,9 +140,10 @@ export default function VotingDPTTab({
 
         {/* Filter bar and search */}
         <div className="mt-5 pt-4 border-t border-[#00296E]/15 dark:border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+          <FilterChipsRow ariaLabel="Filter status pemilih" activeKey={statusFilter} className="gap-2 lg:flex-wrap lg:overflow-x-visible">
             <button
               onClick={() => setStatusFilter("all")}
+              aria-pressed={statusFilter === "all"}
               className={`px-3 py-1.5 text-xs font-mono font-bold uppercase tracking-wider transition rounded-none cursor-pointer ${
                 statusFilter === "all"
                   ? "bg-[#00296E] text-white border border-[#00296E]"
@@ -139,6 +154,7 @@ export default function VotingDPTTab({
             </button>
             <button
               onClick={() => setStatusFilter("voted")}
+              aria-pressed={statusFilter === "voted"}
               className={`px-3 py-1.5 text-xs font-mono font-bold uppercase tracking-wider transition rounded-none cursor-pointer flex items-center gap-1.5 ${
                 statusFilter === "voted"
                   ? "bg-emerald-600 text-white border border-emerald-600"
@@ -150,6 +166,7 @@ export default function VotingDPTTab({
             </button>
             <button
               onClick={() => setStatusFilter("not_voted")}
+              aria-pressed={statusFilter === "not_voted"}
               className={`px-3 py-1.5 text-xs font-mono font-bold uppercase tracking-wider transition rounded-none cursor-pointer flex items-center gap-1.5 ${
                 statusFilter === "not_voted"
                   ? "bg-slate-700 dark:bg-slate-600 text-white border border-slate-700 dark:border-slate-600"
@@ -159,7 +176,7 @@ export default function VotingDPTTab({
               <Clock className="w-3.5 h-3.5" />
               Belum Memilih ({notVotedCount})
             </button>
-          </div>
+          </FilterChipsRow>
 
           <div className="flex items-center gap-2">
             {/* Toggle masked birth date */}
@@ -189,94 +206,143 @@ export default function VotingDPTTab({
 
       {/* 2. Tabel DPT Swiss Minimalist Grid */}
       <div className="bg-white dark:bg-[#001438] border border-[#00296E]/15 dark:border-white/10 rounded-none overflow-hidden shadow-none">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead className="bg-slate-50 dark:bg-[#001740] border-b border-[#00296E]/15 dark:border-white/10 text-[10px] font-mono uppercase tracking-wider text-slate-600 dark:text-slate-300">
-              <tr>
-                <th className="py-3 px-4 font-bold text-center w-12 border-r border-[#00296E]/15 dark:border-white/10">No</th>
-                <th className="py-3 px-4 font-bold border-r border-[#00296E]/15 dark:border-white/10">NIM</th>
-                <th className="py-3 px-4 font-bold border-r border-[#00296E]/15 dark:border-white/10">Nama Mahasiswa</th>
-                <th className="py-3 px-4 font-bold border-r border-[#00296E]/15 dark:border-white/10">Tgl Lahir (2FA)</th>
-                <th className="py-3 px-4 font-bold border-r border-[#00296E]/15 dark:border-white/10">Status Hak Suara</th>
-                <th className="py-3 px-4 font-bold border-r border-[#00296E]/15 dark:border-white/10">Waktu Mencoblos</th>
-                <th className="py-3 px-4 font-bold text-center w-16">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#00296E]/10 dark:divide-white/10">
-              {filteredDPT.length === 0 ? (
+        {isDesktop ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead className="bg-slate-50 dark:bg-[#001740] border-b border-[#00296E]/15 dark:border-white/10 text-[10px] font-mono uppercase tracking-wider text-slate-600 dark:text-slate-300">
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400 font-mono text-xs">
-                    Tidak ada data pemilih yang sesuai dengan kriteria filter.
-                  </td>
+                  <th className="py-3 px-4 font-bold text-center w-12 border-r border-[#00296E]/15 dark:border-white/10">No</th>
+                  <th className="py-3 px-4 font-bold border-r border-[#00296E]/15 dark:border-white/10">NIM</th>
+                  <th className="py-3 px-4 font-bold border-r border-[#00296E]/15 dark:border-white/10">Nama Mahasiswa</th>
+                  <th className="py-3 px-4 font-bold border-r border-[#00296E]/15 dark:border-white/10">Tgl Lahir (2FA)</th>
+                  <th className="py-3 px-4 font-bold border-r border-[#00296E]/15 dark:border-white/10">Status Hak Suara</th>
+                  <th className="py-3 px-4 font-bold border-r border-[#00296E]/15 dark:border-white/10">Waktu Mencoblos</th>
+                  <th className="py-3 px-4 font-bold text-center w-16">Aksi</th>
                 </tr>
-              ) : (
-                filteredDPT.map((voter, index) => (
-                  <tr
-                    key={voter.id}
-                    className="hover:bg-slate-50/70 dark:hover:bg-white/[0.03] transition-colors"
-                  >
-                    <td className="py-3 px-4 text-center font-mono text-slate-400 font-semibold border-r border-[#00296E]/10 dark:border-white/5">
-                      {index + 1}
-                    </td>
-                    <td className="py-3 px-4 font-mono font-bold text-[#00296E] dark:text-[#38BDF8] border-r border-[#00296E]/10 dark:border-white/5">
-                      {voter.nim}
-                    </td>
-                    <td className="py-3 px-4 font-medium text-slate-900 dark:text-white border-r border-[#00296E]/10 dark:border-white/5">
-                      {voter.nama_lengkap}
-                    </td>
-                    <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-300 border-r border-[#00296E]/10 dark:border-white/5">
-                      <span className="px-2 py-0.5 rounded-none bg-slate-100 dark:bg-white/5 border border-[#00296E]/15 dark:border-white/10 text-[11px]">
-                        {formatBirthDate(voter.tanggal_lahir)}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 border-r border-[#00296E]/10 dark:border-white/5">
-                      {voter.sudah_memilih ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 uppercase tracking-wider">
-                          <CheckCircle weight="fill" className="w-3 h-3" />
-                          SUDAH MEMILIH
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[10px] font-mono font-medium bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-400 border border-[#00296E]/20 dark:border-white/20 uppercase tracking-wider">
-                          <Clock className="w-3 h-3" />
-                          BELUM MEMILIH
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 font-mono text-slate-500 dark:text-slate-400 text-[11px] border-r border-[#00296E]/10 dark:border-white/5">
-                      {voter.voted_at
-                        ? new Date(voter.voted_at).toLocaleDateString("id-ID", {
-                            day: "2-digit",
-                            month: "short",
-                            year: "numeric",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })
-                        : "-"}
-                    </td>
-                    <td className="py-3 px-4 text-center">
-                      {voter.sudah_memilih ? (
-                        <div
-                          className="inline-flex p-1 text-slate-300 dark:text-slate-600 cursor-not-allowed"
-                          title="Terkunci: Surat suara sudah masuk kotak suara (asas audit ketat)"
-                        >
-                          <Lock className="w-4 h-4" />
-                        </div>
-                      ) : (
-                        <button
-                          onClick={() => setVoterToDelete(voter)}
-                          className="p-1 text-slate-400 hover:text-rose-600 rounded-none hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer"
-                          title="Hapus Pemilih"
-                        >
-                          <Trash className="w-4 h-4" />
-                        </button>
-                      )}
+              </thead>
+              <tbody className="divide-y divide-[#00296E]/10 dark:divide-white/10">
+                {filteredDPT.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-12 text-center text-slate-400 font-mono text-xs">
+                      Tidak ada data pemilih yang sesuai dengan kriteria filter.
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ) : (
+                  filteredDPT.map((voter, index) => (
+                    <tr
+                      key={voter.id}
+                      className="hover:bg-slate-50/70 dark:hover:bg-white/[0.03] transition-colors"
+                    >
+                      <td className="py-3 px-4 text-center font-mono text-slate-400 font-semibold border-r border-[#00296E]/10 dark:border-white/5">
+                        {index + 1}
+                      </td>
+                      <td className="py-3 px-4 font-mono font-bold text-[#00296E] dark:text-[#38BDF8] border-r border-[#00296E]/10 dark:border-white/5">
+                        {voter.nim}
+                      </td>
+                      <td className="py-3 px-4 font-medium text-slate-900 dark:text-white border-r border-[#00296E]/10 dark:border-white/5">
+                        {voter.nama_lengkap}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-300 border-r border-[#00296E]/10 dark:border-white/5">
+                        <span className="px-2 py-0.5 rounded-none bg-slate-100 dark:bg-white/5 border border-[#00296E]/15 dark:border-white/10 text-[11px]">
+                          {formatBirthDate(voter.tanggal_lahir)}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 border-r border-[#00296E]/10 dark:border-white/5">
+                        {voter.sudah_memilih ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 uppercase tracking-wider">
+                            <CheckCircle weight="fill" className="w-3 h-3" />
+                            SUDAH MEMILIH
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[10px] font-mono font-medium bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-400 border border-[#00296E]/20 dark:border-white/20 uppercase tracking-wider">
+                            <Clock className="w-3 h-3" />
+                            BELUM MEMILIH
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-slate-500 dark:text-slate-400 text-[11px] border-r border-[#00296E]/10 dark:border-white/5">
+                        {waktuCoblos(voter.voted_at)}
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        {voter.sudah_memilih ? (
+                          <div
+                            className="inline-flex p-1 text-slate-300 dark:text-slate-600 cursor-not-allowed"
+                            title="Terkunci: Surat suara sudah masuk kotak suara (asas audit ketat)"
+                          >
+                            <Lock className="w-4 h-4" />
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => setVoterToDelete(voter)}
+                            className="p-1 text-slate-400 hover:text-rose-600 rounded-none hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer"
+                            title="Hapus Pemilih"
+                          >
+                            <Trash className="w-4 h-4" />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+        <DataCardList
+          isEmpty={filteredDPT.length === 0}
+          empty={
+            <p className="py-12 px-4 text-center text-slate-400 font-mono text-xs">
+              Tidak ada data pemilih yang sesuai dengan kriteria filter.
+            </p>
+          }
+        >
+          {filteredDPT.map((voter, index) => (
+            <DataCard
+              key={voter.id}
+              title={voter.nama_lengkap}
+              badges={
+                voter.sudah_memilih ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 uppercase tracking-wider">
+                    <CheckCircle weight="fill" className="w-3 h-3" />
+                    SUDAH MEMILIH
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[10px] font-mono font-medium bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-400 border border-[#00296E]/20 dark:border-white/20 uppercase tracking-wider">
+                    <Clock className="w-3 h-3" />
+                    BELUM MEMILIH
+                  </span>
+                )
+              }
+              meta={[
+                { label: "No", value: index + 1 },
+                { label: "NIM", value: <span className="font-bold text-[#00296E] dark:text-[#38BDF8]">{voter.nim}</span> },
+                { label: "Tgl Lahir (2FA)", value: formatBirthDate(voter.tanggal_lahir) },
+                { label: "Waktu Mencoblos", value: waktuCoblos(voter.voted_at) },
+              ]}
+              actions={
+                voter.sudah_memilih ? (
+                  <div
+                    className="inline-flex items-center gap-1.5 p-1 text-[11px] font-mono text-slate-400 dark:text-slate-500 cursor-not-allowed"
+                    title="Terkunci: Surat suara sudah masuk kotak suara (asas audit ketat)"
+                  >
+                    <Lock className="w-4 h-4" />
+                    Terkunci
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => setVoterToDelete(voter)}
+                    className="min-w-10 justify-center p-1 text-slate-400 hover:text-rose-600 rounded-none hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer"
+                    title="Hapus Pemilih"
+                    aria-label="Hapus Pemilih"
+                  >
+                    <Trash className="w-4 h-4" />
+                  </button>
+                )
+              }
+            />
+          ))}
+        </DataCardList>
+        )}
 
         {/* Footer info */}
         <div className="p-3 bg-slate-50 dark:bg-[#001740] border-t border-[#00296E]/15 dark:border-white/10 text-[11px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 flex flex-col sm:flex-row items-center justify-between gap-2 px-4">
@@ -300,40 +366,46 @@ export default function VotingDPTTab({
       />
 
       {/* Konfirmasi Hapus Pemilih (Swiss Minimalist Grid) */}
-      {voterToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-white dark:bg-[#001438] border border-[#00296E]/20 dark:border-white/15 rounded-none p-6 max-w-sm w-full shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center gap-3 text-rose-600">
-              <div className="p-2.5 rounded-none bg-rose-50 dark:bg-rose-950/40 text-rose-600 border border-rose-500/30">
-                <Trash className="w-5 h-5" />
-              </div>
-              <h3 className="font-bold text-sm text-slate-900 dark:text-white font-mono uppercase tracking-wider">
-                Hapus Pemilih dari DPT?
-              </h3>
-            </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              Mahasiswa <strong>{voterToDelete.nama_lengkap}</strong> ({voterToDelete.nim}) akan
-              dihapus dari daftar pemilih tetap dan tidak akan memiliki hak akses bilik suara.
-            </p>
-            <div className="pt-3 flex items-center justify-end gap-2 border-t border-[#00296E]/15 dark:border-white/10">
-              <button
-                type="button"
-                onClick={() => setVoterToDelete(null)}
-                className="px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 border border-[#00296E]/20 dark:border-white/20 rounded-none transition cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmDelete}
-                className="px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-white bg-rose-600 hover:bg-rose-700 rounded-none shadow-none transition cursor-pointer"
-              >
-                Hapus
-              </button>
-            </div>
+      <DashboardModal
+        open={!!voterToDelete}
+        onClose={() => setVoterToDelete(null)}
+        variant="konfirmasi"
+        size="sm"
+        busy={isDeleting}
+        icon={
+          <div className="p-2.5 rounded-none bg-rose-50 dark:bg-rose-950/40 text-rose-600 border border-rose-500/30">
+            <Trash className="w-5 h-5" />
           </div>
-        </div>
-      )}
+        }
+        title="Hapus Pemilih dari DPT?"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setVoterToDelete(null)}
+              disabled={isDeleting}
+              className="px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 border border-[#00296E]/20 dark:border-white/20 rounded-none transition cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmDelete}
+              disabled={isDeleting}
+              className="px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-white bg-rose-600 hover:bg-rose-700 rounded-none shadow-none transition cursor-pointer disabled:opacity-50"
+            >
+              Hapus
+            </button>
+          </>
+        }
+      >
+        {voterToDelete && (
+          <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            Mahasiswa <strong>{voterToDelete.nama_lengkap}</strong> ({voterToDelete.nim}) akan
+            dihapus dari daftar pemilih tetap dan tidak akan memiliki hak akses bilik suara.
+          </p>
+        )}
+      </DashboardModal>
     </div>
   );
 }

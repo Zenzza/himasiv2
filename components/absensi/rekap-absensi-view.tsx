@@ -16,6 +16,7 @@ import {
 } from "@phosphor-icons/react";
 import DashboardPageHeader from "@/components/dashboard/ui/dashboard-page-header";
 import DashboardMetricStrip, { type MetricItem } from "@/components/dashboard/ui/dashboard-metric-strip";
+import { DataCard, DataCardList } from "@/components/dashboard/ui/data-card";
 import type { AbsensiRecord } from "@/components/absensi/admin-qr-scanner";
 import { DAFTAR_PENGURUS_HIMASI, type PengurusMember } from "@/lib/data/pengurus";
 
@@ -212,7 +213,7 @@ export default function RekapAbsensiView({
             <button
               type="button"
               onClick={() => setPreviewMode("table")}
-              className={`px-3 py-1.5 rounded-none font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+              className={`max-lg:min-h-10 px-3 py-1.5 rounded-none font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 previewMode === "table"
                   ? "bg-[#00296E] text-white dark:bg-[#38BDF8] dark:text-[#001740] shadow-none"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
@@ -226,7 +227,7 @@ export default function RekapAbsensiView({
             <button
               type="button"
               onClick={() => setPreviewMode("pdf")}
-              className={`px-3 py-1.5 rounded-none font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+              className={`max-lg:min-h-10 px-3 py-1.5 rounded-none font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 previewMode === "pdf"
                   ? "bg-[#00296E] text-white dark:bg-[#38BDF8] dark:text-[#001740] shadow-none"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
@@ -258,7 +259,7 @@ export default function RekapAbsensiView({
                 <button
                   type="button"
                   onClick={onOpenTambahModal}
-                  className="text-[11px] font-bold text-[#0094E0] dark:text-[#38BDF8] hover:text-[#00296E] dark:hover:text-white flex items-center gap-1 transition-colors cursor-pointer"
+                  className="max-lg:min-h-10 max-lg:inline-flex max-lg:items-center text-[11px] font-bold text-[#0094E0] dark:text-[#38BDF8] hover:text-[#00296E] dark:hover:text-white flex items-center gap-1 transition-colors cursor-pointer"
                 >
                   <Plus className="w-3 h-3" />
                   <span>Tambah</span>
@@ -267,7 +268,7 @@ export default function RekapAbsensiView({
                   <button
                     type="button"
                     onClick={() => onDeleteKegiatan(activeKegiatan.id)}
-                    className="text-[11px] font-bold text-rose-500 hover:text-rose-700 dark:text-rose-400 dark:hover:text-rose-300 flex items-center gap-1 transition-colors cursor-pointer"
+                    className="max-lg:min-h-10 max-lg:inline-flex max-lg:items-center text-[11px] font-bold text-rose-500 hover:text-rose-700 dark:text-rose-400 dark:hover:text-rose-300 flex items-center gap-1 transition-colors cursor-pointer"
                     title={`Hapus kegiatan "${activeKegiatan.nama}"`}
                   >
                     <Trash className="w-3 h-3" />
@@ -278,7 +279,7 @@ export default function RekapAbsensiView({
                   <button
                     type="button"
                     onClick={() => onResetAllAbsensiLogs(activeKegiatan.nama)}
-                    className="text-[11px] font-bold text-amber-600 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300 flex items-center gap-1 transition-colors cursor-pointer"
+                    className="max-lg:min-h-10 max-lg:inline-flex max-lg:items-center text-[11px] font-bold text-amber-600 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300 flex items-center gap-1 transition-colors cursor-pointer"
                     title={`Kosongkan presensi untuk "${activeKegiatan.nama}"`}
                   >
                     <ArrowCounterClockwise className="w-3 h-3" />
@@ -294,7 +295,7 @@ export default function RekapAbsensiView({
                   const found = kegiatanList.find((k) => k.id === e.target.value);
                   if (found) onSelectKegiatan(found);
                 }}
-                className="w-full px-3 py-2 text-xs font-bold text-[#00296E] dark:text-white bg-slate-50 dark:bg-[#001740] hover:bg-white dark:hover:bg-[#001f54] rounded-none border border-[#00296E]/20 dark:border-white/20 focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8] cursor-pointer"
+                className="max-lg:min-h-10 w-full px-3 py-2 text-xs font-bold text-[#00296E] dark:text-white bg-slate-50 dark:bg-[#001740] hover:bg-white dark:hover:bg-[#001f54] rounded-none border border-[#00296E]/20 dark:border-white/20 focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8] cursor-pointer"
               >
                 {kegiatanList.length === 0 ? (
                   <option value="">Belum ada kegiatan</option>
@@ -334,7 +335,7 @@ export default function RekapAbsensiView({
             <select
               value={selectedDivisi}
               onChange={(e) => setSelectedDivisi(e.target.value)}
-              className="w-full px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-[#001740] hover:bg-white dark:hover:bg-[#001f54] rounded-none border border-[#00296E]/20 dark:border-white/20 focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8] cursor-pointer"
+              className="max-lg:min-h-10 w-full px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-[#001740] hover:bg-white dark:hover:bg-[#001f54] rounded-none border border-[#00296E]/20 dark:border-white/20 focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8] cursor-pointer"
             >
               <option value="SEMUA" className="bg-white dark:bg-[#001740] text-slate-900 dark:text-white">Semua Divisi</option>
               <option value="BPH" className="bg-white dark:bg-[#001740] text-slate-900 dark:text-white">BPH</option>
@@ -374,7 +375,7 @@ export default function RekapAbsensiView({
       {/* VIEW 1: TABEL INTERAKTIF DI DASHBOARD (MODE TABEL BIASA) */}
       {previewMode === "table" && (
         <div className="no-print bg-white dark:bg-[#001438] rounded-none border border-[#00296E]/20 dark:border-white/10 overflow-hidden shadow-none">
-          <div className="p-4 sm:p-5 border-b border-[#00296E]/15 dark:border-white/10 bg-[#FAFBFC] dark:bg-[#001233] flex items-center justify-between">
+          <div className="p-4 sm:p-5 border-b border-[#00296E]/15 dark:border-white/10 bg-[#FAFBFC] dark:bg-[#001233] flex max-lg:flex-wrap max-lg:gap-2 items-center justify-between">
             <h3 className="font-extrabold text-sm text-[#00296E] dark:text-white uppercase tracking-wider">
               Daftar Kehadiran: {activeKegiatan.nama}
             </h3>
@@ -383,7 +384,7 @@ export default function RekapAbsensiView({
             </span>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-[#FAFBFC] dark:bg-[#001233] border-b border-[#00296E]/20 dark:border-white/10 text-[10px] font-bold uppercase tracking-wider text-[#00296E] dark:text-slate-200">
@@ -451,6 +452,55 @@ export default function RekapAbsensiView({
               </tbody>
             </table>
           </div>
+          <DataCardList
+            isEmpty={filteredList.length === 0}
+            empty={<p className="p-6 text-center text-xs text-slate-400">Tidak ada pengurus yang cocok.</p>}
+          >
+            {filteredList.map((item, index) => (
+              <DataCard
+                key={item.id}
+                title={item.nama}
+                media={
+                  <div className="w-10 h-10 rounded-none overflow-hidden bg-slate-100 dark:bg-slate-800 border border-[#00296E]/15 dark:border-white/10">
+                    <img src={item.image} alt={item.nama} className="w-full h-full object-cover object-top" />
+                  </div>
+                }
+                badges={
+                  <span
+                    className={`inline-block px-2.5 py-0.5 rounded-none font-bold text-[10px] uppercase font-mono ${
+                      item.status === "Hadir"
+                        ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-600/40"
+                        : item.status === "Terlambat"
+                        ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-600/40"
+                        : "bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-white/10"
+                    }`}
+                  >
+                    {item.status}
+                  </span>
+                }
+                meta={[
+                  { label: "No", value: index + 1 },
+                  { label: "NIM", value: item.nim },
+                  { label: "Jabatan", value: item.jabatan },
+                  { label: "Divisi", value: item.divisi },
+                  { label: "Waktu Presensi", value: item.waktu !== "-" ? `${item.waktu} WIB` : "-" },
+                ]}
+                actions={
+                  onDeleteAbsensiLog && item.status !== "Belum Hadir" ? (
+                    <button
+                      type="button"
+                      onClick={() => onDeleteAbsensiLog(item.nim, activeKegiatan.nama)}
+                      className="px-3 rounded-none text-xs font-semibold text-rose-600 dark:text-rose-400 border border-rose-300 dark:border-rose-600/40 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer gap-1.5"
+                      title={`Reset / Hapus kehadiran ${item.nama}`}
+                    >
+                      <Trash className="w-3.5 h-3.5" />
+                      <span>Hapus Kehadiran</span>
+                    </button>
+                  ) : undefined
+                }
+              />
+            ))}
+          </DataCardList>
         </div>
       )}
 
@@ -511,11 +561,12 @@ export default function RekapAbsensiView({
         </div>
 
         {/* 4. TABEL PRESENSI FORMAT RESMI */}
-        <div className="mb-8">
+        <p className="lg:hidden print:hidden text-[11px] text-slate-500 mb-1.5">Geser ke samping untuk melihat semua kolom.</p>
+        <div className="mb-8 max-lg:overflow-x-auto print:overflow-visible">
           <table className="w-full text-xs border border-black border-collapse">
             <thead>
               <tr className="bg-slate-200/80 print:bg-slate-100 font-bold border-b border-black text-center text-[11px]">
-                <th className="border border-black py-2.5 px-2 w-12 text-center">NO</th>
+                <th className="border border-black py-2.5 px-2 w-12 text-center max-lg:sticky max-lg:left-0 max-lg:bg-slate-200 print:static print:bg-transparent">NO</th>
                 <th className="border border-black py-2.5 px-3 w-32 text-center">NIM</th>
                 <th className="border border-black py-2.5 px-4 text-left">NAMA LENGKAP PENGURUS</th>
                 <th className="border border-black py-2.5 px-4 text-left w-64">DIVISI & JABATAN</th>
@@ -525,7 +576,7 @@ export default function RekapAbsensiView({
             <tbody>
               {fullAttendanceList.map((item, idx) => (
                 <tr key={item.id} className="border-b border-black">
-                  <td className="border border-black py-2 px-2 text-center font-medium">
+                  <td className="border border-black py-2 px-2 text-center font-medium max-lg:sticky max-lg:left-0 max-lg:bg-white print:static print:bg-transparent">
                     {idx + 1}
                   </td>
                   <td className="border border-black py-2 px-3 text-center font-mono">

@@ -23,6 +23,9 @@ import {
 } from "@phosphor-icons/react";
 import DashboardPageHeader from "@/components/dashboard/ui/dashboard-page-header";
 import DashboardMetricStrip from "@/components/dashboard/ui/dashboard-metric-strip";
+import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
+import FilterChipsRow from "@/components/dashboard/ui/filter-chips-row";
+import { DataCard, DataCardList } from "@/components/dashboard/ui/data-card";
 import {
   type PopupItem,
   type CreatePopupPayload,
@@ -303,7 +306,7 @@ export default function PopupManager({
     <div className="space-y-6">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-[#00296E] dark:bg-[#38BDF8] text-white dark:text-[#001740] px-4 py-2.5 rounded-none shadow-lg text-xs font-semibold uppercase tracking-wider flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
+        <div className="fixed bottom-6 right-6 z-[110] bg-[#00296E] dark:bg-[#38BDF8] text-white dark:text-[#001740] px-4 py-2.5 rounded-none shadow-lg text-xs font-semibold uppercase tracking-wider flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
           <Info size={16} weight="regular" />
           <span>{toastMessage}</span>
         </div>
@@ -478,41 +481,48 @@ export default function PopupManager({
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto">
-          <div className="flex items-center gap-1 text-xs">
-            <span className="text-slate-400 text-[11px] font-mono mr-1">Filter:</span>
-            <button
-              type="button"
-              onClick={() => setFilterActive("all")}
-              className={`px-2.5 py-1 text-xs uppercase tracking-wider font-semibold transition-colors cursor-pointer ${
-                filterActive === "all"
-                  ? "bg-[#00296E] text-white"
-                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
-              }`}
-            >
-              Semua ({popups.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterActive("active")}
-              className={`px-2.5 py-1 text-xs uppercase tracking-wider font-semibold transition-colors cursor-pointer ${
-                filterActive === "active"
-                  ? "bg-[#00296E] text-white"
-                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
-              }`}
-            >
-              Aktif ({popups.filter((p) => p.is_active).length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterActive("inactive")}
-              className={`px-2.5 py-1 text-xs uppercase tracking-wider font-semibold transition-colors cursor-pointer ${
-                filterActive === "inactive"
-                  ? "bg-[#00296E] text-white"
-                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
-              }`}
-            >
-              Nonaktif ({popups.filter((p) => !p.is_active).length})
-            </button>
+          <div className="flex items-center gap-1 text-xs min-w-0">
+            <span className="text-slate-400 text-[11px] font-mono mr-1 shrink-0">Filter:</span>
+            <div className="min-w-0 flex-1">
+            <FilterChipsRow ariaLabel="Filter status popup" activeKey={filterActive} className="gap-1">
+              <button
+                type="button"
+                onClick={() => setFilterActive("all")}
+                aria-pressed={filterActive === "all"}
+                className={`px-2.5 py-1 text-xs uppercase tracking-wider font-semibold transition-colors cursor-pointer ${
+                  filterActive === "all"
+                    ? "bg-[#00296E] text-white"
+                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+                }`}
+              >
+                Semua ({popups.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterActive("active")}
+                aria-pressed={filterActive === "active"}
+                className={`px-2.5 py-1 text-xs uppercase tracking-wider font-semibold transition-colors cursor-pointer ${
+                  filterActive === "active"
+                    ? "bg-[#00296E] text-white"
+                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+                }`}
+              >
+                Aktif ({popups.filter((p) => p.is_active).length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterActive("inactive")}
+                aria-pressed={filterActive === "inactive"}
+                className={`px-2.5 py-1 text-xs uppercase tracking-wider font-semibold transition-colors cursor-pointer ${
+                  filterActive === "inactive"
+                    ? "bg-[#00296E] text-white"
+                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+                }`}
+              >
+                Nonaktif ({popups.filter((p) => !p.is_active).length})
+              </button>
+            </FilterChipsRow>
+            </div>
           </div>
         </div>
       </div>
@@ -540,7 +550,8 @@ export default function PopupManager({
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-[#00296E]/15 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-500 dark:text-slate-400 font-mono text-[11px] uppercase tracking-wider">
@@ -672,42 +683,137 @@ export default function PopupManager({
               </tbody>
             </table>
           </div>
+          <DataCardList>
+            {filteredPopups.map((item) => (
+              <DataCard
+                key={item.id}
+                title={item.title}
+                media={
+                  item.image_url ? (
+                    <div className="w-20 h-14 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-white/10 overflow-hidden">
+                      <img src={item.image_url} alt={item.title} className="w-full h-full object-cover" />
+                    </div>
+                  ) : (
+                    <div className="w-20 h-14 bg-slate-100 dark:bg-white/5 text-slate-400 flex items-center justify-center border border-slate-200 dark:border-white/10">
+                      <ImageIcon size={20} weight="regular" />
+                    </div>
+                  )
+                }
+                badges={
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleActive(item)}
+                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 max-lg:min-h-10 text-[10px] font-mono font-bold uppercase tracking-wider border cursor-pointer transition-colors ${
+                        item.is_active
+                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30"
+                          : "bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-white/10 hover:border-[#00296E]"
+                      }`}
+                      title="Klik untuk mengubah status aktif"
+                    >
+                      {item.is_active ? (
+                        <>
+                          <ToggleRight size={14} weight="regular" className="text-emerald-600" />
+                          <span>AKTIF</span>
+                        </>
+                      ) : (
+                        <>
+                          <ToggleLeft size={14} weight="regular" />
+                          <span>NONAKTIF</span>
+                        </>
+                      )}
+                    </button>
+                    <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-[#00296E]/10 dark:bg-[#38BDF8]/10 text-[#00296E] dark:text-[#38BDF8]">
+                      {item.tag}
+                    </span>
+                  </>
+                }
+                meta={[
+                  {
+                    label: "CTA",
+                    value:
+                      item.cta_text && item.cta_url ? (
+                        <a
+                          href={item.cta_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[#00296E] dark:text-[#38BDF8] hover:underline"
+                        >
+                          <span className="font-semibold">{item.cta_text}</span>
+                          <ArrowSquareOut size={12} weight="regular" className="shrink-0" />
+                        </a>
+                      ) : (
+                        <span className="italic text-slate-400">Tanpa Tombol</span>
+                      ),
+                  },
+                  { label: "Dibuat oleh", value: item.created_by },
+                  { label: "Diperbarui", value: item.updated_at ? new Date(item.updated_at).toLocaleDateString("id-ID") : "-" },
+                ]}
+                actions={
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenEditModal(item)}
+                      className="px-3 border border-[#00296E]/20 dark:border-white/20 text-[#00296E] dark:text-[#38BDF8] gap-1.5 text-xs font-semibold cursor-pointer"
+                      title="Edit Pengumuman"
+                    >
+                      <PencilSimple size={14} weight="regular" />
+                      <span>Edit</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRequestDelete(item)}
+                      className="px-3 border border-rose-500/20 text-rose-600 dark:text-rose-400 gap-1.5 text-xs font-semibold cursor-pointer"
+                      title="Hapus Pengumuman"
+                    >
+                      <Trash size={14} weight="regular" />
+                      <span>Hapus</span>
+                    </button>
+                  </>
+                }
+              >
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">{item.content}</p>
+              </DataCard>
+            ))}
+          </DataCardList>
+          </>
         )}
       </div>
 
       {/* MODAL FORM: BUAT / EDIT POPUP (DENGAN LIVE PREVIEW MOCKUP) */}
-      {isModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto animate-in fade-in duration-200"
-          onClick={() => !saving && setIsModalOpen(false)}
-        >
-          <div
-            className="relative w-full max-w-4xl bg-white dark:bg-[#001438] border border-[#00296E]/20 dark:border-white/10 shadow-2xl overflow-hidden my-6 max-h-[90vh] flex flex-col"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="p-4 sm:p-5 border-b border-[#00296E]/15 dark:border-white/10 flex items-center justify-between bg-slate-50 dark:bg-white/5">
-              <div className="flex items-center gap-2.5">
-                <MegaphoneSimple size={20} weight="regular" className="text-amber-500" />
-                <h3 className="text-sm font-bold uppercase tracking-wider text-[#00296E] dark:text-white">
-                  {editingItem ? "Edit Pengumuman Popup Beranda" : "Buat Pengumuman Popup Baru"}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                disabled={saving}
-                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white transition cursor-pointer"
-                aria-label="Tutup Modal"
-              >
-                <X size={18} weight="regular" />
-              </button>
-            </div>
-
-            {/* Modal Body: 2 Kolom (Kiri: Form Input, Kanan: Live Preview Mockup) */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 overflow-y-auto flex-1 divide-y lg:divide-y-0 lg:divide-x divide-[#00296E]/15 dark:divide-white/10">
-              {/* Kolom Kiri: Form Input */}
-              <form onSubmit={handleSavePopup} className="lg:col-span-7 p-5 space-y-4">
+      <DashboardModal
+        open={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        icon={<MegaphoneSimple size={20} weight="regular" className="text-amber-500" />}
+        title={editingItem ? "Edit Pengumuman Popup Beranda" : "Buat Pengumuman Popup Baru"}
+        size="4xl"
+        busy={saving}
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              disabled={saving}
+              className="px-4 py-2 border border-slate-300 dark:border-white/20 text-slate-600 dark:text-slate-300 hover:text-slate-900 text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="popup-pengumuman-form"
+              disabled={saving}
+              className="px-5 py-2 bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <Check size={16} weight="regular" />
+              <span>{saving ? "Menyimpan..." : "Simpan Pengumuman"}</span>
+            </button>
+          </>
+        }
+      >
+        {/* 2 Kolom (Kiri: Form Input, Kanan: Live Preview Mockup); margin negatif membatalkan padding badan modal */}
+        <div className="-m-4 sm:-m-6 grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#00296E]/15 dark:divide-white/10">
+          {/* Kolom Kiri: Form Input */}
+          <form id="popup-pengumuman-form" onSubmit={handleSavePopup} className="lg:col-span-7 p-5 space-y-4">
                 {/* Judul Pengumuman */}
                 <div>
                   <label className="block text-[11px] font-mono uppercase text-slate-600 dark:text-slate-400 mb-1">
@@ -816,27 +922,7 @@ export default function PopupManager({
                     />
                   </div>
                 </div>
-
-                {/* Submit Buttons */}
-                <div className="pt-4 border-t border-[#00296E]/15 dark:border-white/10 flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsModalOpen(false)}
-                    disabled={saving}
-                    className="px-4 py-2 border border-slate-300 dark:border-white/20 text-slate-600 dark:text-slate-300 hover:text-slate-900 text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer"
-                  >
-                    Batal
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="px-5 py-2 bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
-                  >
-                    <Check size={16} weight="regular" />
-                    <span>{saving ? "Menyimpan..." : "Simpan Pengumuman"}</span>
-                  </button>
-                </div>
-              </form>
+          </form>
 
               {/* Kolom Kanan: Pratinjau / Live Preview Mockup Modal Homepage */}
               <div className="lg:col-span-5 p-5 bg-slate-100/70 dark:bg-black/30 flex flex-col justify-start">
@@ -914,51 +1000,31 @@ export default function PopupManager({
                   * Pratinjau di atas menyesuaikan tema dan dimensi modal popup sesungguhnya di halaman beranda.
                 </p>
               </div>
-            </div>
-          </div>
         </div>
-      )}
+      </DashboardModal>
 
       {/* MODAL KONFIRMASI HAPUS */}
       {deleteModalOpen && itemToDelete && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-          onClick={() => !deleting && setDeleteModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-md bg-white dark:bg-[#001438] border border-rose-500/30 p-5 shadow-2xl space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
-              <div className="w-10 h-10 bg-rose-500/10 flex items-center justify-center shrink-0 border border-rose-500/20">
-                <Trash size={20} weight="regular" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white">
-                  Hapus Pengumuman Popup?
-                </h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Tindakan ini permanen dan tidak dapat dibatalkan.
-                </p>
-              </div>
+        <DashboardModal
+          open
+          variant="konfirmasi"
+          size="md"
+          onClose={() => setDeleteModalOpen(false)}
+          busy={deleting}
+          title="Hapus Pengumuman Popup?"
+          subtitle="Tindakan ini permanen dan tidak dapat dibatalkan."
+          icon={
+            <div className="w-10 h-10 bg-rose-500/10 flex items-center justify-center shrink-0 border border-rose-500/20 text-rose-600 dark:text-rose-400">
+              <Trash size={20} weight="regular" />
             </div>
-
-            <div className="p-3 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs space-y-1">
-              <div className="font-semibold text-slate-900 dark:text-white">{itemToDelete.title}</div>
-              <div className="text-slate-400 text-[11px] font-mono">Tag: {itemToDelete.tag}</div>
-              {itemToDelete.is_active && (
-                <div className="text-rose-600 dark:text-rose-400 font-semibold text-[11px]">
-                  ⚠️ Perhatian: Popup ini sedang aktif di beranda!
-                </div>
-              )}
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2">
+          }
+          footer={
+            <>
               <button
                 type="button"
                 onClick={() => setDeleteModalOpen(false)}
                 disabled={deleting}
-                className="px-4 py-2 border border-slate-300 dark:border-white/20 text-slate-600 dark:text-slate-300 text-xs font-semibold uppercase tracking-wider cursor-pointer"
+                className="px-4 py-2 border border-slate-300 dark:border-white/20 text-slate-600 dark:text-slate-300 text-xs font-semibold uppercase tracking-wider cursor-pointer disabled:opacity-50"
               >
                 Batal
               </button>
@@ -970,9 +1036,19 @@ export default function PopupManager({
               >
                 {deleting ? "Menghapus..." : "Ya, Hapus Permanen"}
               </button>
+            </>
+          }
+        >
+        <div className="p-3 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs space-y-1">
+          <div className="font-semibold text-slate-900 dark:text-white">{itemToDelete.title}</div>
+          <div className="text-slate-400 text-[11px] font-mono">Tag: {itemToDelete.tag}</div>
+          {itemToDelete.is_active && (
+            <div className="text-rose-600 dark:text-rose-400 font-semibold text-[11px]">
+              ⚠️ Perhatian: Popup ini sedang aktif di beranda!
             </div>
-          </div>
+          )}
         </div>
+        </DashboardModal>
       )}
     </div>
   );

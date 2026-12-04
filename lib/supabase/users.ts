@@ -23,7 +23,7 @@ export async function getCurrentUserProfile(
     if (!error && data) {
       const assignedRole: UserRole = isBootstrapSuperAdmin
         ? "super_admin"
-        : (data.role as UserRole) || "humas_biskraf";
+        : (data.role as UserRole) || "misterius";
 
       return {
         id: data.id,
@@ -36,18 +36,25 @@ export async function getCurrentUserProfile(
         created_at: data.created_at || new Date().toISOString(),
       };
     }
+
+    // Error selain "baris tidak ada" (jaringan, 5xx): jangan menebak role, biarkan pemanggil menangani
+    if (error && error.code !== "PGRST116") {
+      console.warn("[getCurrentUserProfile] Gagal memuat profil dari Supabase:", error);
+      return null;
+    }
   } catch (err) {
-    console.warn("[getCurrentUserProfile] Gagal memuat dari Supabase, memakai fallback role:", err);
+    console.warn("[getCurrentUserProfile] Gagal memuat profil dari Supabase:", err);
+    return null;
   }
 
-  // Fallback aman jika baris profil belum dibuat di Supabase
+  // Baris profil memang belum ada: akun baru tanpa role
   return {
     id: sessionUser.id,
     email: sessionUser.email || "",
     nama_lengkap: sessionUser.full_name || "Pengurus HIMASI",
     jabatan: "Pengurus HIMASI",
     divisi: "Kabinet REKSABUDAYA",
-    role: isBootstrapSuperAdmin ? "super_admin" : "humas_biskraf",
+    role: isBootstrapSuperAdmin ? "super_admin" : "misterius",
     created_at: new Date().toISOString(),
   };
 }
@@ -72,7 +79,7 @@ export async function getAllUserProfiles(): Promise<UserProfile[]> {
         role:
           row.email === "himasi@atmaluhur.ac.id"
             ? "super_admin"
-            : ((row.role as UserRole) || "humas_biskraf"),
+            : ((row.role as UserRole) || "misterius"),
         avatar_url: row.avatar_url || undefined,
         created_at: row.created_at || new Date().toISOString(),
       }));

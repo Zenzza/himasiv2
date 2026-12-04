@@ -10,7 +10,6 @@ import {
   ArrowsClockwise,
   MagnifyingGlass,
   CheckCircle,
-  X,
   Check,
 } from "@phosphor-icons/react";
 import {
@@ -27,6 +26,8 @@ import {
 import { recordAuditLog } from "@/lib/supabase/audit-log";
 import DashboardPageHeader from "@/components/dashboard/ui/dashboard-page-header";
 import DashboardMetricStrip from "@/components/dashboard/ui/dashboard-metric-strip";
+import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
+import { DataCard, DataCardList } from "@/components/dashboard/ui/data-card";
 
 interface DokumenManagerProps {
   currentUserName?: string;
@@ -302,7 +303,7 @@ export default function DokumenManager({
     <div className="space-y-5 animate-in fade-in duration-200">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-5 right-5 z-50 bg-[#00296E] dark:bg-[#38BDF8] text-white dark:text-[#001740] px-4 py-2.5 rounded-none shadow-lg text-xs font-semibold uppercase tracking-wider flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-150">
+        <div className="fixed bottom-5 right-5 z-[110] bg-[#00296E] dark:bg-[#38BDF8] text-white dark:text-[#001740] px-4 py-2.5 rounded-none shadow-lg text-xs font-semibold uppercase tracking-wider flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-150">
           <CheckCircle size={16} weight="regular" />
           <span>{toastMessage}</span>
         </div>
@@ -392,7 +393,8 @@ export default function DokumenManager({
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-[#FAFBFC] dark:bg-[#00102B] border-b border-[#00296E]/15 dark:border-white/10 text-[10px] font-bold uppercase tracking-widest text-[#00296E] dark:text-slate-300">
@@ -483,221 +485,290 @@ export default function DokumenManager({
               </tbody>
             </table>
           </div>
+
+          {/* Tampilan Kartu Mobile */}
+          <DataCardList>
+            {filteredList.map((doc, idx) => (
+              <DataCard
+                key={doc.id}
+                media={
+                  <div className="w-7 h-7 rounded-none bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 flex items-center justify-center font-bold text-[10px] shrink-0 font-mono">
+                    PDF
+                  </div>
+                }
+                badges={
+                  <span className="px-2 py-0.5 text-[10px] font-mono font-bold border border-[#00296E]/20 dark:border-[#38BDF8]/30 bg-[#00296E]/5 dark:bg-sky-500/10 text-[#00296E] dark:text-[#38BDF8] uppercase tracking-wider">
+                    Urutan #{doc.urutan || 0}
+                  </span>
+                }
+                title={doc.judul}
+                meta={[
+                  { label: "No", value: idx + 1 },
+                  { label: "Deskripsi", value: doc.deskripsi },
+                  { label: "Berkas", value: <span className="break-all">{doc.file_name}</span> },
+                  ...(doc.file_size ? [{ label: "Ukuran", value: doc.file_size }] : []),
+                ]}
+                actions={
+                  <>
+                    <a
+                      href={doc.file_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      download={doc.file_name}
+                      className="p-1.5 min-w-10 justify-center rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 transition-colors"
+                      title="Unduh Berkas PDF"
+                      aria-label="Unduh Berkas PDF"
+                    >
+                      <DownloadSimple className="w-3.5 h-3.5" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenEdit(doc)}
+                      className="p-1.5 min-w-10 justify-center rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+                      title="Edit Dokumen"
+                      aria-label="Edit Dokumen"
+                    >
+                      <NotePencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDokumenToDelete(doc)}
+                      className="p-1.5 min-w-10 justify-center rounded-none border border-rose-500/20 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 transition-colors cursor-pointer"
+                      title="Hapus Dokumen"
+                      aria-label="Hapus Dokumen"
+                    >
+                      <Trash className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                }
+              />
+            ))}
+          </DataCardList>
+          </>
         )}
       </div>
 
       {/* POPUP MODAL: TAMBAH / EDIT DOKUMEN */}
-      {isModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto animate-in fade-in duration-200"
-          onClick={() => !saving && setIsModalOpen(false)}
-        >
-          <div
-            className="relative w-full max-w-lg rounded-none bg-white dark:bg-[#001438] p-6 shadow-none border border-[#00296E]/20 dark:border-white/10 text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-4 border-b border-[#00296E]/15 dark:border-white/10">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-none bg-sky-50 dark:bg-sky-950/40 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center border border-sky-100 dark:border-sky-800/40">
-                  <FileText className="w-5 h-5 text-[#0094E0] dark:text-[#38BDF8]" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-[#00296E] dark:text-white">
-                    {editingDokumen ? "Edit Dokumen Organisasi" : "Tambah Dokumen Organisasi"}
-                  </h3>
-                  <p className="text-xs text-slate-400">
-                    Berkas resmi yang dapat diunduh publik di halaman Profil HIMASI
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => setIsModalOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer disabled:opacity-50"
-              >
-                <X className="w-5 h-5" />
-              </button>
+      <DashboardModal
+        open={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        busy={saving || uploadingPdf}
+        size="lg"
+        icon={
+          <div className="w-10 h-10 rounded-none bg-sky-50 dark:bg-sky-950/40 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center border border-sky-100 dark:border-sky-800/40">
+            <FileText className="w-5 h-5 text-[#0094E0] dark:text-[#38BDF8]" />
+          </div>
+        }
+        title={editingDokumen ? "Edit Dokumen Organisasi" : "Tambah Dokumen Organisasi"}
+        subtitle="Berkas resmi yang dapat diunduh publik di halaman Profil HIMASI"
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={saving || uploadingPdf}
+              onClick={() => setIsModalOpen(false)}
+              className="px-4 py-2 rounded-none border border-slate-300 dark:border-white/20 text-slate-700 dark:text-slate-200 text-xs font-semibold uppercase tracking-wider hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="dokumen-form"
+              disabled={saving || uploadingPdf}
+              className="px-5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              {saving ? (
+                <>
+                  <ArrowsClockwise className="w-3.5 h-3.5 animate-spin" />
+                  <span>Menyimpan...</span>
+                </>
+              ) : (
+                <>
+                  <Check className="w-3.5 h-3.5 text-sky-300" />
+                  <span>{editingDokumen ? "Simpan Perubahan" : "Terbitkan Dokumen"}</span>
+                </>
+              )}
+            </button>
+          </>
+        }
+      >
+        <form id="dokumen-form" onSubmit={handleSave} className="space-y-4">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
+              Judul Dokumen <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={formJudul}
+              onChange={(e) => setFormJudul(e.target.value)}
+              placeholder="Contoh: AD HIMASI, ART HIMASI, SK Kepengurusan"
+              className="w-full px-3.5 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
+              Deskripsi Singkat <span className="text-rose-500">*</span>
+            </label>
+            <textarea
+              required
+              rows={2}
+              value={formDeskripsi}
+              onChange={(e) => setFormDeskripsi(e.target.value)}
+              placeholder="Contoh: Anggaran Dasar HIMASI ISB Atma Luhur Periode 2026/2027"
+              className="w-full px-3.5 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white text-xs focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] resize-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
+              Nomor Urut Tampilan
+            </label>
+            <div className="flex items-center gap-3">
+              <input
+                type="number"
+                min={1}
+                value={formUrutan}
+                onChange={(e) => setFormUrutan(parseInt(e.target.value) || 1)}
+                className="w-24 px-3.5 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white text-xs font-bold font-mono focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8]"
+              />
+              <span className="text-[11px] text-slate-400">
+                Dokumen dengan urutan lebih kecil muncul lebih awal (1 = posisi paling atas).
+              </span>
             </div>
+          </div>
 
-            <form onSubmit={handleSave} className="mt-5 space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
-                  Judul Dokumen <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formJudul}
-                  onChange={(e) => setFormJudul(e.target.value)}
-                  placeholder="Contoh: AD HIMASI, ART HIMASI, SK Kepengurusan"
-                  className="w-full px-3.5 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8]"
-                />
-              </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
+              Berkas Fisik PDF <span className="text-rose-500">*</span>
+            </label>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/pdf"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) handleProcessPdf(file);
+              }}
+            />
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
-                  Deskripsi Singkat <span className="text-rose-500">*</span>
-                </label>
-                <textarea
-                  required
-                  rows={2}
-                  value={formDeskripsi}
-                  onChange={(e) => setFormDeskripsi(e.target.value)}
-                  placeholder="Contoh: Anggaran Dasar HIMASI ISB Atma Luhur Periode 2026/2027"
-                  className="w-full px-3.5 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white text-xs focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] resize-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
-                  Nomor Urut Tampilan
-                </label>
-                <div className="flex items-center gap-3">
-                  <input
-                    type="number"
-                    min={1}
-                    value={formUrutan}
-                    onChange={(e) => setFormUrutan(parseInt(e.target.value) || 1)}
-                    className="w-24 px-3.5 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white text-xs font-bold font-mono focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8]"
-                  />
-                  <span className="text-[11px] text-slate-400">
-                    Dokumen dengan urutan lebih kecil muncul lebih awal (1 = posisi paling atas).
-                  </span>
+            {formFileUrl ? (
+              <div className="p-3.5 rounded-none bg-sky-50/60 dark:bg-white/5 border border-sky-100 dark:border-white/10 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-none bg-red-100 dark:bg-red-950/40 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/40 flex items-center justify-center shrink-0 font-bold text-xs font-mono">
+                    PDF
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
+                      {formFileName || "Dokumen.pdf"}
+                    </p>
+                    <p className="text-[10px] text-slate-400 font-mono">
+                      {formFileSize || "PDF Siap Diunduh"}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <a
+                    href={formFileUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-2.5 py-1.5 rounded-none bg-white dark:bg-white/10 border border-slate-200 dark:border-white/10 hover:border-slate-300 text-[11px] font-bold text-slate-700 dark:text-slate-200 transition-colors flex items-center gap-1"
+                  >
+                    <ArrowSquareOut className="w-3 h-3 text-[#0094E0] dark:text-[#38BDF8]" />
+                    <span>Pratinjau</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploadingPdf}
+                    className="px-2.5 py-1.5 rounded-none bg-[#00296E] hover:bg-[#001f54] text-[11px] font-bold text-white transition-colors cursor-pointer"
+                  >
+                    Ganti PDF
+                  </button>
                 </div>
               </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
-                  Berkas Fisik PDF <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="application/pdf"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) handleProcessPdf(file);
-                  }}
-                />
-
-                {formFileUrl ? (
-                  <div className="p-3.5 rounded-none bg-sky-50/60 dark:bg-white/5 border border-sky-100 dark:border-white/10 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-none bg-red-100 dark:bg-red-950/40 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/40 flex items-center justify-center shrink-0 font-bold text-xs font-mono">
-                        PDF
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
-                          {formFileName || "Dokumen.pdf"}
-                        </p>
-                        <p className="text-[10px] text-slate-400 font-mono">
-                          {formFileSize || "PDF Siap Diunduh"}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <a
-                        href={formFileUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="px-2.5 py-1.5 rounded-none bg-white dark:bg-white/10 border border-slate-200 dark:border-white/10 hover:border-slate-300 text-[11px] font-bold text-slate-700 dark:text-slate-200 transition-colors flex items-center gap-1"
-                      >
-                        <ArrowSquareOut className="w-3 h-3 text-[#0094E0] dark:text-[#38BDF8]" />
-                        <span>Pratinjau</span>
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        disabled={uploadingPdf}
-                        className="px-2.5 py-1.5 rounded-none bg-[#00296E] hover:bg-[#001f54] text-[11px] font-bold text-white transition-colors cursor-pointer"
-                      >
-                        Ganti PDF
-                      </button>
-                    </div>
+            ) : (
+              <div
+                onClick={() => !uploadingPdf && fileInputRef.current?.click()}
+                className={`border border-dashed rounded-none p-6 text-center transition-all cursor-pointer ${
+                  uploadingPdf
+                    ? "bg-slate-50 dark:bg-white/5 border-slate-300"
+                    : "border-[#00296E]/30 dark:border-white/20 hover:border-[#00296E] dark:hover:border-[#38BDF8] hover:bg-slate-50 dark:hover:bg-white/5"
+                }`}
+              >
+                {uploadingPdf ? (
+                  <div className="flex flex-col items-center justify-center gap-2">
+                    <ArrowsClockwise className="w-6 h-6 text-[#00296E] dark:text-[#38BDF8] animate-spin" />
+                    <span className="text-xs font-semibold text-slate-600 dark:text-slate-400 font-mono">
+                      Mengunggah berkas PDF ke penyimpanan...
+                    </span>
                   </div>
                 ) : (
-                  <div
-                    onClick={() => !uploadingPdf && fileInputRef.current?.click()}
-                    className={`border border-dashed rounded-none p-6 text-center transition-all cursor-pointer ${
-                      uploadingPdf
-                        ? "bg-slate-50 dark:bg-white/5 border-slate-300"
-                        : "border-[#00296E]/30 dark:border-white/20 hover:border-[#00296E] dark:hover:border-[#38BDF8] hover:bg-slate-50 dark:hover:bg-white/5"
-                    }`}
-                  >
-                    {uploadingPdf ? (
-                      <div className="flex flex-col items-center justify-center gap-2">
-                        <ArrowsClockwise className="w-6 h-6 text-[#00296E] dark:text-[#38BDF8] animate-spin" />
-                        <span className="text-xs font-semibold text-slate-600 dark:text-slate-400 font-mono">
-                          Mengunggah berkas PDF ke penyimpanan...
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="flex flex-col items-center justify-center gap-1.5">
-                        <FileText className="w-8 h-8 text-[#00296E] dark:text-[#38BDF8]" />
-                        <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                          Klik untuk memilih berkas PDF (.pdf)
-                        </p>
-                        <span className="text-[10px] text-slate-400 font-mono">
-                          Maksimal ukuran berkas 25 MB
-                        </span>
-                      </div>
-                    )}
+                  <div className="flex flex-col items-center justify-center gap-1.5">
+                    <FileText className="w-8 h-8 text-[#00296E] dark:text-[#38BDF8]" />
+                    <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                      Klik untuk memilih berkas PDF (.pdf)
+                    </p>
+                    <span className="text-[10px] text-slate-400 font-mono">
+                      Maksimal ukuran berkas 25 MB
+                    </span>
                   </div>
                 )}
               </div>
-
-              <div className="flex items-center justify-end gap-2 pt-4 border-t border-[#00296E]/15 dark:border-white/10">
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 rounded-none border border-slate-300 dark:border-white/20 text-slate-700 dark:text-slate-200 text-xs font-semibold uppercase tracking-wider hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving || uploadingPdf}
-                  className="px-5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  {saving ? (
-                    <>
-                      <ArrowsClockwise className="w-3.5 h-3.5 animate-spin" />
-                      <span>Menyimpan...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-sky-300" />
-                      <span>{editingDokumen ? "Simpan Perubahan" : "Terbitkan Dokumen"}</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
+            )}
           </div>
-        </div>
-      )}
+        </form>
+      </DashboardModal>
 
       {/* POPUP MODAL: KONFIRMASI HAPUS */}
-      {dokumenToDelete && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-          onClick={() => !deleting && setDokumenToDelete(null)}
-        >
-          <div
-            className="relative w-full max-w-sm rounded-none bg-white dark:bg-[#001438] p-6 shadow-none border border-[#00296E]/20 dark:border-white/10 text-center text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="w-12 h-12 rounded-none bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50 flex items-center justify-center mx-auto mb-4">
-              <Trash className="w-6 h-6" />
-            </div>
-
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              Hapus Dokumen Organisasi?
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
+      <DashboardModal
+        open={!!dokumenToDelete}
+        onClose={() => setDokumenToDelete(null)}
+        variant="konfirmasi"
+        size="sm"
+        busy={deleting}
+        title="Hapus Dokumen Organisasi?"
+        icon={
+          <div className="w-10 h-10 rounded-none bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50 flex items-center justify-center">
+            <Trash className="w-5 h-5" />
+          </div>
+        }
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={() => setDokumenToDelete(null)}
+              className="flex-1 py-2 rounded-none border border-slate-300 dark:border-white/20 text-slate-700 dark:text-slate-200 text-xs font-semibold uppercase tracking-wider hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={handleConfirmDelete}
+              className="flex-1 py-2 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              {deleting ? (
+                <>
+                  <ArrowsClockwise className="w-3.5 h-3.5 animate-spin" />
+                  <span>Menghapus...</span>
+                </>
+              ) : (
+                <>
+                  <Trash className="w-3.5 h-3.5" />
+                  <span>Hapus</span>
+                </>
+              )}
+            </button>
+          </>
+        }
+      >
+        {dokumenToDelete && (
+          <>
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
               Anda akan menghapus dokumen berikut dari daftar publik:
             </p>
 
@@ -717,38 +788,9 @@ export default function DokumenManager({
                 </p>
               </div>
             </div>
-
-            <div className="flex items-center justify-center gap-2 mt-6">
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={() => setDokumenToDelete(null)}
-                className="flex-1 py-2 rounded-none border border-slate-300 dark:border-white/20 text-slate-700 dark:text-slate-200 text-xs font-semibold uppercase tracking-wider hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={handleConfirmDelete}
-                className="flex-1 py-2 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                {deleting ? (
-                  <>
-                    <ArrowsClockwise className="w-3.5 h-3.5 animate-spin" />
-                    <span>Menghapus...</span>
-                  </>
-                ) : (
-                  <>
-                    <Trash className="w-3.5 h-3.5" />
-                    <span>Hapus</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </DashboardModal>
     </div>
   );
 }

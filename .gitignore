@@ -19,6 +19,10 @@
 
 # production
 /build
+/supabase
+/graphify-out
+.claude
+.agents
 
 # misc & OS files
 .DS_Store

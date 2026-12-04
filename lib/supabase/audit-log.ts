@@ -7,6 +7,7 @@
  */
 
 import { supabase } from "@/lib/supabase/client";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   AuditLogItem,
   AuditLogFilter,
@@ -247,7 +248,8 @@ function filterLocalAuditLogs(
  * @returns AuditLogItem yang berhasil dibentuk dan disimpan
  */
 export async function recordAuditLog(
-  entry: Omit<AuditLogItem, "id" | "created_at">
+  entry: Omit<AuditLogItem, "id" | "created_at">,
+  client: SupabaseClient = supabase
 ): Promise<AuditLogItem> {
   const newItem: AuditLogItem = {
     id: generateUUID(),
@@ -274,9 +276,10 @@ export async function recordAuditLog(
   }
 
   // 2. Simpan ke Supabase jika terkonfigurasi (online path)
-  if (isSupabaseConfigured() && supabase) {
+  // Route server meneruskan client pengguna; RLS menolak audit log dari pengunjung tanpa login
+  if (isSupabaseConfigured() && client) {
     try {
-      const { error } = await supabase.from("audit_logs").insert([
+      const { error } = await client.from("audit_logs").insert([
         {
           id: newItem.id,
           created_at: newItem.created_at,

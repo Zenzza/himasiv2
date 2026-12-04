@@ -41,7 +41,8 @@ import {
   formatDateToYYYYMMDD,
   getCalendarWeekNumber,
 } from "@/lib/utils/calendar-week";
-import { type UserRole } from "@/lib/types/auth";
+import { type UserRole, canAccessTab } from "@/lib/types/auth";
+import { DataCard, DataCardList } from "@/components/dashboard/ui/data-card";
 
 export interface CwTableViewProps {
   plans: ContentPlanItem[];
@@ -70,12 +71,7 @@ export function CwTableView({
   onQuickUpdate,
   onAddForDate,
 }: CwTableViewProps) {
-  const canManage =
-    currentUserRole === "super_admin" ||
-    currentUserRole === "bph" ||
-    currentUserRole === "medkominfo" ||
-    currentUserRole === "humas_biskraf" ||
-    true;
+  const canManage = canAccessTab(currentUserRole, "content-planner");
 
   // State Inline Edit Topik
   const [editingTopicId, setEditingTopicId] = useState<string | null>(null);
@@ -448,7 +444,7 @@ export function CwTableView({
                   type="button"
                   disabled={currentWeekIndex <= 0}
                   onClick={() => onSelectCw?.(monthWeekDetails[currentWeekIndex - 1].cw)}
-                  className="px-2 py-1 text-[11px] font-mono border border-slate-300 dark:border-[#00296E]/40 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#001740] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors flex items-center gap-1"
+                  className="max-lg:min-h-10 px-2 py-1 text-[11px] font-mono border border-slate-300 dark:border-[#00296E]/40 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#001740] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors flex items-center gap-1"
                   title="Minggu Sebelumnya"
                 >
                   <CaretLeft className="w-3 h-3" />
@@ -458,7 +454,7 @@ export function CwTableView({
                   type="button"
                   disabled={currentWeekIndex >= monthWeekDetails.length - 1}
                   onClick={() => onSelectCw?.(monthWeekDetails[currentWeekIndex + 1].cw)}
-                  className="px-2 py-1 text-[11px] font-mono border border-slate-300 dark:border-[#00296E]/40 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#001740] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors flex items-center gap-1"
+                  className="max-lg:min-h-10 px-2 py-1 text-[11px] font-mono border border-slate-300 dark:border-[#00296E]/40 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#001740] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors flex items-center gap-1"
                   title="Minggu Berikutnya"
                 >
                   <span>Next CW</span>
@@ -473,7 +469,7 @@ export function CwTableView({
           </div>
 
           {/* Matriks Tabel Responsif */}
-          <div className="overflow-x-auto relative">
+          <div className="hidden lg:block overflow-x-auto relative">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-[#00296E]/15 dark:border-[#00296E]/40 bg-slate-100/70 dark:bg-[#001740]/50 text-[10px] font-mono uppercase tracking-wider text-slate-600 dark:text-slate-400">
@@ -785,15 +781,234 @@ export function CwTableView({
               </tbody>
             </table>
           </div>
+
+          {/* Kartu per hari (HP / tablet): semua kolom tabel tersedia di sini */}
+          <DataCardList>
+            {daysInCw.map((dayDate) => {
+              const dayStr = formatDateToYYYYMMDD(dayDate);
+              const dayInfo = formatDayOfWeek(dayDate);
+              const dayPlans = plans.filter((p) => p.tanggal === dayStr);
+              const hariLabel = `${dayInfo.dayName}, ${dayInfo.dayNumber} ${NAMA_BULAN[dayDate.getMonth()].slice(0, 3)}`;
+              return (
+                <div key={`card-${dayStr}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-slate-50 dark:bg-[#001740]/60 border-b border-dashed border-slate-200 dark:border-[#00296E]/30 font-mono text-[11px]">
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      CW {cw} • {hariLabel}
+                      {dayPlans.length > 1 && (
+                        <span className="ml-2 px-1.5 py-0.5 text-[9px] bg-[#00296E]/10 dark:bg-[#38BDF8]/15 text-[#00296E] dark:text-[#38BDF8] border border-[#00296E]/20 dark:border-[#38BDF8]/40">
+                          {dayPlans.length} Konten
+                        </span>
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onAddForDate(dayStr)}
+                      className="inline-flex items-center gap-1 min-h-10 px-2.5 text-[10px] text-slate-500 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-[#38BDF8] border border-dashed border-slate-300 dark:border-[#00296E]/40 hover:bg-white dark:hover:bg-[#001740] transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3 text-[#0094E0] dark:text-[#38BDF8]" />
+                      <span>{dayPlans.length > 0 ? "+ Konten" : "+ Tambah Ide Konten"}</span>
+                    </button>
+                  </div>
+                  {dayPlans.map((item, itemIdx) => {
+                    const jenisStyle = JENIS_KONTEN_STYLES[item.tipe_konten] || JENIS_KONTEN_STYLES.Edukasi;
+                    const formatStyle = FORMAT_KONTEN_STYLES[item.konsep] || FORMAT_KONTEN_STYLES.Feeds;
+                    const statusStyle = STATUS_STYLES[item.status] || STATUS_STYLES.Planning;
+                    const progVisual = getProgressVisual(item.progress);
+                    const validUrl =
+                      !!item.referensi_url &&
+                      (item.referensi_url.startsWith("http://") || item.referensi_url.startsWith("https://"));
+                    return (
+                      <div
+                        key={item.id}
+                        className={`border-b border-dashed border-slate-200 dark:border-[#00296E]/20 ${
+                          item.is_done ? "bg-slate-50/50 dark:bg-[#001740]/30 opacity-90" : ""
+                        }`}
+                      >
+                        <DataCard
+                          badges={
+                            <>
+                              <button
+                                type="button"
+                                onClick={(e) => handleOpenPopover(e, item.id, "platform")}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 max-lg:min-h-10 text-[10px] font-mono border border-slate-300 dark:border-[#00296E]/50 text-slate-800 dark:text-slate-200 bg-white dark:bg-[#001740] rounded-none hover:border-[#00296E] dark:hover:border-[#38BDF8] transition-colors cursor-pointer shadow-none"
+                              >
+                                <span>{item.platform}</span>
+                                <CaretDown className="w-2.5 h-2.5 opacity-60" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => handleOpenPopover(e, item.id, "jenis")}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 max-lg:min-h-10 text-[10px] font-mono border ${jenisStyle.className} rounded-none transition-colors cursor-pointer shadow-none`}
+                              >
+                                <span>{item.tipe_konten}</span>
+                                <CaretDown className="w-2.5 h-2.5 opacity-60" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => handleOpenPopover(e, item.id, "tipe")}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 max-lg:min-h-10 text-[10px] font-mono border ${formatStyle.className} rounded-none transition-colors cursor-pointer shadow-none`}
+                              >
+                                <span>{item.konsep}</span>
+                                <CaretDown className="w-2.5 h-2.5 opacity-60" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => handleOpenPopover(e, item.id, "status")}
+                                className={`inline-flex items-center gap-1.5 px-2 py-0.5 max-lg:min-h-10 text-[10px] font-mono border ${statusStyle.className} rounded-none transition-colors cursor-pointer shadow-none`}
+                              >
+                                <span className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot}`} />
+                                <span>{item.status}</span>
+                                <CaretDown className="w-2.5 h-2.5 opacity-60" />
+                              </button>
+                            </>
+                          }
+                          title={
+                            editingTopicId === item.id ? (
+                              <span className="flex items-center gap-1.5">
+                                <input
+                                  type="text"
+                                  autoFocus
+                                  value={editingTopicValue}
+                                  onChange={(e) => setEditingTopicValue(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") handleSaveTopic(item.id);
+                                    if (e.key === "Escape") setEditingTopicId(null);
+                                  }}
+                                  className="flex-1 min-w-0 bg-white dark:bg-[#001740] border border-[#00296E] dark:border-[#38BDF8] text-slate-900 dark:text-white px-2 py-1 text-xs rounded-none focus:outline-none"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleSaveTopic(item.id)}
+                                  className="min-w-10 min-h-10 inline-flex items-center justify-center bg-[#00296E] text-white dark:bg-[#38BDF8] dark:text-[#001740] hover:opacity-90 cursor-pointer"
+                                  title="Simpan Topik"
+                                >
+                                  <Check className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingTopicId(null)}
+                                  className="min-w-10 min-h-10 inline-flex items-center justify-center bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-300 cursor-pointer"
+                                  title="Batal"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </span>
+                            ) : (
+                              <span
+                                onClick={() => handleStartEditTopic(item)}
+                                className={`block cursor-pointer ${
+                                  item.is_done ? "line-through text-slate-400 dark:text-slate-500" : "text-slate-800 dark:text-white"
+                                }`}
+                              >
+                                {dayPlans.length > 1 && (
+                                  <span className="mr-1.5 px-1 text-[9px] font-mono bg-slate-100 dark:bg-[#001740] border border-slate-300 dark:border-[#00296E]/50 text-slate-500 dark:text-slate-400 font-bold">
+                                    #{itemIdx + 1}
+                                  </span>
+                                )}
+                                {item.topik}
+                              </span>
+                            )
+                          }
+                          meta={[
+                            { label: "CW", value: `${cw} • ${hariLabel}` },
+                            {
+                              label: "Progress",
+                              value: (
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleOpenPopover(e, item.id, "progress")}
+                                  className="inline-flex flex-col justify-center gap-1 min-h-10 w-40 text-left cursor-pointer"
+                                >
+                                  <span className={`flex items-center justify-between text-[10px] font-bold ${progVisual.textClass}`}>
+                                    {item.progress}%
+                                    <CaretDown className="w-2.5 h-2.5 opacity-60" />
+                                  </span>
+                                  <span className="block w-full h-1.5 bg-slate-200 dark:bg-[#001740] border border-slate-300 dark:border-[#00296E] overflow-hidden">
+                                    <span
+                                      className={`block h-full transition-all duration-200 ${progVisual.barBg}`}
+                                      style={{ width: `${item.progress}%` }}
+                                    />
+                                  </span>
+                                </button>
+                              ),
+                            },
+                            {
+                              label: "Done",
+                              value: (
+                                <label className="inline-flex items-center gap-2 min-h-10 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={item.is_done}
+                                    onChange={(e) => onToggleDone(item.id, e.target.checked)}
+                                    className="w-5 h-5 rounded-none accent-emerald-600 dark:accent-[#22C55E] bg-white dark:bg-[#001740] border-slate-300 dark:border-[#00296E] cursor-pointer"
+                                  />
+                                  <span>{item.is_done ? "Sudah Tayang" : "Belum"}</span>
+                                </label>
+                              ),
+                            },
+                          ]}
+                          actions={
+                            <>
+                              {validUrl ? (
+                                <a
+                                  href={item.referensi_url!}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="min-w-10 justify-center text-[#0094E0] dark:text-[#38BDF8] hover:bg-slate-100 dark:hover:bg-[#00296E]/40 transition-colors"
+                                  title={item.referensi_url!}
+                                  aria-label="Buka tautan referensi"
+                                >
+                                  <ArrowSquareOut className="w-4 h-4" />
+                                </a>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => onEdit(item)}
+                                  className="px-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 text-[10px] font-mono cursor-pointer"
+                                  title="Tambah Tautan Referensi"
+                                >
+                                  + Referensi
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => onEdit(item)}
+                                className="min-w-10 justify-center text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#00296E]/30 rounded-none transition-colors cursor-pointer"
+                                title="Edit Detail Konten"
+                                aria-label="Edit Detail Konten"
+                              >
+                                <NotePencil className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onDelete(item.id)}
+                                className="min-w-10 justify-center text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-none transition-colors cursor-pointer"
+                                title="Hapus Rencana Konten"
+                                aria-label="Hapus Rencana Konten"
+                              >
+                                <Trash className="w-4 h-4" />
+                              </button>
+                            </>
+                          }
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </DataCardList>
         </div>
       </div>
 
       {/* ========================================================================= */}
       {/* 3. FLOATING SOLID POPOVER (DI LUAR TABEL - TIDAK MEMBUAT TABEL MEMANJANG) */}
       {/* ========================================================================= */}
+      {/* bukan-modal: popover dropdown cepat, bukan dialog (tanpa fokus-trap) */}
       {activePopover && activePopoverItem && (
         <div className="fixed inset-0 z-[9999] pointer-events-none">
           {/* Transparent Backdrop to dismiss */}
+          {/* bukan-modal: latar popover */}
           <div
             className="fixed inset-0 bg-black/15 dark:bg-black/40 pointer-events-auto"
             onClick={() => setActivePopover(null)}
@@ -840,7 +1055,7 @@ export function CwTableView({
                         onQuickUpdate(activePopoverItem.id, { platform: plat });
                         setActivePopover(null);
                       }}
-                      className={`w-full text-left px-2.5 py-1.5 text-[11px] font-mono flex items-center justify-between cursor-pointer border transition-colors ${
+                      className={`w-full text-left px-2.5 py-1.5 max-lg:min-h-10 text-[11px] font-mono flex items-center justify-between cursor-pointer border transition-colors ${
                         isSelected
                           ? "bg-[#00296E] text-white dark:bg-[#38BDF8] dark:text-[#001740] font-bold border-[#00296E] dark:border-[#38BDF8]"
                           : "bg-white dark:bg-[#001c4d] text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-[#00296E] hover:text-[#00296E] dark:hover:text-white border-slate-200 dark:border-[#00296E]/50"
@@ -868,7 +1083,7 @@ export function CwTableView({
                         onQuickUpdate(activePopoverItem.id, { tipe_konten: opt });
                         setActivePopover(null);
                       }}
-                      className={`w-full text-left px-2.5 py-1.5 text-[11px] font-mono flex items-center justify-between cursor-pointer border transition-colors ${
+                      className={`w-full text-left px-2.5 py-1.5 max-lg:min-h-10 text-[11px] font-mono flex items-center justify-between cursor-pointer border transition-colors ${
                         isSelected
                           ? "bg-[#00296E] text-white dark:bg-[#38BDF8] dark:text-[#001740] font-bold border-[#00296E] dark:border-[#38BDF8]"
                           : "bg-white dark:bg-[#001c4d] text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-[#00296E] hover:text-[#00296E] dark:hover:text-white border-slate-200 dark:border-[#00296E]/50"
@@ -899,7 +1114,7 @@ export function CwTableView({
                         onQuickUpdate(activePopoverItem.id, { konsep: opt });
                         setActivePopover(null);
                       }}
-                      className={`w-full text-left px-2.5 py-1.5 text-[11px] font-mono flex items-center justify-between cursor-pointer border transition-colors ${
+                      className={`w-full text-left px-2.5 py-1.5 max-lg:min-h-10 text-[11px] font-mono flex items-center justify-between cursor-pointer border transition-colors ${
                         isSelected
                           ? "bg-[#00296E] text-white dark:bg-[#38BDF8] dark:text-[#001740] font-bold border-[#00296E] dark:border-[#38BDF8]"
                           : "bg-white dark:bg-[#001c4d] text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-[#00296E] hover:text-[#00296E] dark:hover:text-white border-slate-200 dark:border-[#00296E]/50"
@@ -936,7 +1151,7 @@ export function CwTableView({
                         });
                         setActivePopover(null);
                       }}
-                      className={`w-full text-left px-2.5 py-1.5 text-[11px] font-mono flex items-center justify-between cursor-pointer border transition-colors ${
+                      className={`w-full text-left px-2.5 py-1.5 max-lg:min-h-10 text-[11px] font-mono flex items-center justify-between cursor-pointer border transition-colors ${
                         isSelected
                           ? "bg-[#00296E] text-white dark:bg-[#38BDF8] dark:text-[#001740] font-bold border-[#00296E] dark:border-[#38BDF8]"
                           : "bg-white dark:bg-[#001c4d] text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-[#00296E] hover:text-[#00296E] dark:hover:text-white border-slate-200 dark:border-[#00296E]/50"
@@ -983,7 +1198,7 @@ export function CwTableView({
                           });
                           setActivePopover(null);
                         }}
-                        className={`py-1.5 text-[11px] font-mono text-center border transition-all cursor-pointer font-bold ${
+                        className={`py-1.5 max-lg:min-h-10 text-[11px] font-mono text-center border transition-all cursor-pointer font-bold ${
                           isSelected
                             ? "bg-[#00296E] text-white dark:bg-[#38BDF8] dark:text-[#001740] border-[#00296E] dark:border-[#38BDF8]"
                             : "bg-white dark:bg-[#001c4d] text-slate-800 dark:text-slate-200 border-slate-300 dark:border-[#00296E]/50 hover:bg-slate-100 dark:hover:bg-[#00296E]"

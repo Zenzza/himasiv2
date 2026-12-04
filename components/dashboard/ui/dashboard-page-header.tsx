@@ -55,7 +55,7 @@ export default function DashboardPageHeader({
             type="button"
             onClick={onRefresh}
             disabled={refreshLoading}
-            className="p-2 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50 transition-colors"
+            className="p-2 max-lg:min-w-10 max-lg:min-h-10 flex items-center justify-center rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50 transition-colors"
             title="Segarkan data dari database"
           >
             <ArrowsClockwise
@@ -70,7 +70,7 @@ export default function DashboardPageHeader({
           <Link
             href={publicUrl}
             target="_blank"
-            className="px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-2 max-lg:min-h-10 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer"
           >
             <ArrowSquareOut className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
             <span>{publicLabel}</span>
@@ -81,7 +81,7 @@ export default function DashboardPageHeader({
           secondaryAction.href ? (
             <Link
               href={secondaryAction.href}
-              className="px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-2 max-lg:min-h-10 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer"
             >
               {secondaryAction.icon}
               <span>{secondaryAction.label}</span>
@@ -91,7 +91,7 @@ export default function DashboardPageHeader({
               type="button"
               onClick={secondaryAction.onClick}
               disabled={secondaryAction.disabled}
-              className="px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="px-3 py-2 max-lg:min-h-10 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               {secondaryAction.icon}
               <span>{secondaryAction.label}</span>
@@ -103,7 +103,7 @@ export default function DashboardPageHeader({
           primaryAction.href ? (
             <Link
               href={primaryAction.href}
-              className="px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-2 max-lg:min-h-10 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer"
             >
               {primaryAction.icon}
               <span>{primaryAction.label}</span>
@@ -113,7 +113,7 @@ export default function DashboardPageHeader({
               type="button"
               onClick={primaryAction.onClick}
               disabled={primaryAction.disabled}
-              className="px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="px-3.5 py-2 max-lg:min-h-10 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               {primaryAction.icon}
               <span>{primaryAction.label}</span>

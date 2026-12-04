@@ -89,8 +89,19 @@ import {
 import dynamic from "next/dynamic";
 import type { AbsensiRecord } from "@/components/absensi/admin-qr-scanner";
 import OverviewManager from "@/components/dashboard/overview-manager";
+import AkunTanpaRole from "@/components/dashboard/akun-tanpa-role";
 import DashboardPageHeader from "@/components/dashboard/ui/dashboard-page-header";
 import DashboardMetricStrip from "@/components/dashboard/ui/dashboard-metric-strip";
+import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
+import FilterChipsRow from "@/components/dashboard/ui/filter-chips-row";
+
+// Kelompok navigasi: sumber tunggal untuk tab atas dan judul kategori sidebar
+const KELOMPOK_TAB = {
+  berita: ["berita", "apresiasi", "aspirasi"],
+  organisasi: ["kartu-qr", "kalender", "dokumen", "persuratan", "voting", "content-planner", "shortlink"],
+  presensi: ["absensi", "rekap-absensi"],
+  sistem: ["banner", "database", "users", "audit-log"],
+} as const;
 
 const TabLoadingFallback = () => (
   <div className="w-full min-h-[320px] rounded-3xl bg-white/60 dark:bg-[#00173d]/50 border border-slate-200/80 dark:border-white/10 p-8 flex items-center justify-center animate-pulse">
@@ -313,7 +324,7 @@ export default function DashboardPage() {
       window.removeEventListener("touchend", handleTouchEnd);
     };
   }, [sidebarOpen]);
-  const [currentUserRole, setCurrentUserRole] = useState<UserRole>("humas_biskraf");
+  const [currentUserRole, setCurrentUserRole] = useState<UserRole>("misterius");
 
   // Swiss Minimalist Dual-Theme State (Light / Dark)
   const [theme, setTheme] = useState<"light" | "dark">("light");
@@ -519,6 +530,13 @@ export default function DashboardPage() {
     null
   );
   const [authLoading, setAuthLoading] = useState(true);
+  // true setelah profil (dan role) termuat; mencegah kilasan halaman misterius untuk akun sah
+  const [profileLoaded, setProfileLoaded] = useState(false);
+  const [profileError, setProfileError] = useState(false);
+  const bolehMuatData = profileLoaded && canAccessTab(currentUserRole, "overview");
+  // Kategori tanpa satu pun tab yang boleh dibuka role ini tidak ditampilkan
+  const tabPertama = (grup: keyof typeof KELOMPOK_TAB) =>
+    KELOMPOK_TAB[grup].find((tab) => canAccessTab(currentUserRole, tab));
   const [currentUserName, setCurrentUserName] = useState<string>("Pengurus HIMASI");
 
   // Aspirasi State
@@ -591,8 +609,9 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
+    if (!bolehMuatData) return;
     fetchBerita();
-  }, [fetchBerita]);
+  }, [fetchBerita, bolehMuatData]);
 
   const handleSaveBanner = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -752,6 +771,7 @@ export default function DashboardPage() {
   const [dokumenToDelete, setDokumenToDelete] = useState<DokumenOrganisasi | null>(null);
   const [deletingDokumen, setDeletingDokumen] = useState(false);
   const [savingDokumen, setSavingDokumen] = useState(false);
+  const [savingKegiatan, setSavingKegiatan] = useState(false);
   const [uploadingPdf, setUploadingPdf] = useState(false);
 
   // Form Dokumen
@@ -787,6 +807,8 @@ export default function DashboardPage() {
 
           const profile = await getCurrentUserProfile(basicUser);
           if (profile) {
+            setProfileLoaded(true);
+            setProfileError(false);
             setCurrentUserRole(profile.role);
             if (profile.nama_lengkap) {
               setCurrentUserName(profile.nama_lengkap);
@@ -794,11 +816,13 @@ export default function DashboardPage() {
               setCurrentUserName(basicUser.full_name);
             }
           } else {
-            setCurrentUserName(basicUser.full_name);
+            // Gagal memuat: role yang sudah termuat tetap dipakai; pemuatan pertama menampilkan pesan galat
+            setProfileError(true);
           }
         } else {
           setUser(null);
-          setCurrentUserRole("humas_biskraf");
+          setCurrentUserRole("misterius");
+          setProfileLoaded(false);
           setCurrentUserName("Pengurus HIMASI");
         }
       } catch (err) {
@@ -826,6 +850,8 @@ export default function DashboardPage() {
 
         const profile = await getCurrentUserProfile(basicUser);
         if (profile) {
+          setProfileLoaded(true);
+          setProfileError(false);
           setCurrentUserRole(profile.role);
           if (profile.nama_lengkap) {
             setCurrentUserName(profile.nama_lengkap);
@@ -833,11 +859,13 @@ export default function DashboardPage() {
             setCurrentUserName(basicUser.full_name);
           }
         } else {
-          setCurrentUserName(basicUser.full_name);
+          // Gagal memuat: role yang sudah termuat tetap dipakai; pemuatan pertama menampilkan pesan galat
+          setProfileError(true);
         }
       } else {
         setUser(null);
-        setCurrentUserRole("humas_biskraf");
+        setCurrentUserRole("misterius");
+        setProfileLoaded(false);
         setCurrentUserName("Pengurus HIMASI");
       }
     });
@@ -856,10 +884,11 @@ export default function DashboardPage() {
 
   // View Guard: Jika tab yang dipilih tidak diizinkan untuk role saat ini, arahkan ke /error/403
   useEffect(() => {
-    if (!authLoading && user && !canAccessTab(currentUserRole, activeTab)) {
+    // Role tanpa akses sama sekali (misterius) mendapat halaman sendiri, bukan 403
+    if (!authLoading && user && profileLoaded && canAccessTab(currentUserRole, "overview") && !canAccessTab(currentUserRole, activeTab)) {
       router.push("/error/403");
     }
-  }, [activeTab, currentUserRole, authLoading, user, router]);
+  }, [activeTab, currentUserRole, authLoading, user, profileLoaded, router]);
 
   // 2. Fetch Aspirasi dari Supabase Table 'public.aspirasi'
   const fetchAspirasi = useCallback(async () => {
@@ -891,8 +920,9 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
+    if (!bolehMuatData) return;
     fetchAspirasi();
-  }, [fetchAspirasi]);
+  }, [fetchAspirasi, bolehMuatData]);
 
   // Fetch Audit Log untuk Widget Overview (Limit 4 entri terkini)
   const fetchOverviewAuditLogs = useCallback(async () => {
@@ -908,14 +938,10 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    fetchOverviewAuditLogs();
-  }, [fetchOverviewAuditLogs]);
-
-  useEffect(() => {
-    if (activeTab === "overview") {
+    if (bolehMuatData && activeTab === "overview") {
       fetchOverviewAuditLogs();
     }
-  }, [activeTab, fetchOverviewAuditLogs]);
+  }, [activeTab, fetchOverviewAuditLogs, bolehMuatData]);
 
   // 3. Ambil Kegiatan Absensi dari Supabase Cloud (dengan sinkronisasi Realtime & Deduplikasi)
   const fetchKegiatan = useCallback(async () => {
@@ -1043,7 +1069,7 @@ export default function DashboardPage() {
           divisi: (row.divisi || "").trim().toUpperCase(),
           qrToken: row.qr_token || row.qrToken || generateQrToken(row.nim, row.nama),
           image: row.foto_url || row.image || "/DSC01203.jpg",
-          email: row.email || `${row.nim}@atmaluhur.ac.id`,
+          email: row.email || `${row.nim}@mahasiswa.atmaluhur.ac.id`,
           urutan: row.urutan != null ? Number(row.urutan) : undefined,
         }));
       } else if (!error && (!data || data.length === 0)) {
@@ -1074,7 +1100,7 @@ export default function DashboardPage() {
             divisi: (row.divisi || "").trim().toUpperCase(),
             qrToken: row.qr_token || generateQrToken(row.nim, row.nama),
             image: row.foto_url || "/DSC01203.jpg",
-            email: row.email || `${row.nim}@atmaluhur.ac.id`,
+            email: row.email || `${row.nim}@mahasiswa.atmaluhur.ac.id`,
             urutan: row.urutan != null ? Number(row.urutan) : undefined,
           }));
         } else {
@@ -1108,6 +1134,7 @@ export default function DashboardPage() {
 
   // Realtime Subscription Supabase (Multi-Device Auto-Sync)
   useEffect(() => {
+    if (!bolehMuatData) return;
     fetchKegiatan();
     fetchAbsensiLogs();
     fetchPengurus();
@@ -1155,7 +1182,7 @@ export default function DashboardPage() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [fetchKegiatan, fetchAbsensiLogs, fetchAspirasi, fetchPengurus, fetchDokumenList]);
+  }, [fetchKegiatan, fetchAbsensiLogs, fetchAspirasi, fetchPengurus, fetchDokumenList, bolehMuatData]);
 
   // 5. Handler saat scan absensi berhasil
   const handleAttendanceSuccess = (record: AbsensiRecord) => {
@@ -1175,6 +1202,7 @@ export default function DashboardPage() {
     let generatedId = `keg-${Date.now()}`;
     let isDbSaved = false;
 
+    setSavingKegiatan(true);
     try {
       const { data, error } = await supabase
         .from("kegiatan_absensi")
@@ -1196,6 +1224,8 @@ export default function DashboardPage() {
       }
     } catch (err) {
       console.warn("Catatan simpan kegiatan ke Supabase:", err);
+    } finally {
+      setSavingKegiatan(false);
     }
 
     const newKegiatan: KegiatanItem = {
@@ -1472,7 +1502,7 @@ export default function DashboardPage() {
     setFormPengurusNim(member.nim);
     setFormPengurusDivisi(member.divisi);
     setFormPengurusJabatan(member.jabatan);
-    setFormPengurusEmail(member.email || `${member.nim}@atmaluhur.ac.id`);
+    setFormPengurusEmail(member.email || `${member.nim}@mahasiswa.atmaluhur.ac.id`);
     setFormPengurusImage(member.image || "/DSC01203.jpg");
     setFormPengurusToken(member.qrToken || generateQrToken(member.nim, member.nama));
     setFormPengurusUrutan(member.urutan != null ? member.urutan : 0);
@@ -1595,7 +1625,7 @@ export default function DashboardPage() {
 
     const cleanNama = formPengurusNama.trim().toUpperCase();
     const cleanJabatan = formPengurusJabatan.trim() || `Pengurus ${cleanDivisi}`;
-    const cleanEmail = formPengurusEmail.trim() || `${cleanNim}@atmaluhur.ac.id`;
+    const cleanEmail = formPengurusEmail.trim() || `${cleanNim}@mahasiswa.atmaluhur.ac.id`;
     const cleanImage = formPengurusImage.trim() || "/DSC01203.jpg";
     const cleanToken = formPengurusToken.trim() || generateQrToken(cleanNim, cleanNama);
     const cleanUrutan = formPengurusUrutan > 0 ? formPengurusUrutan : undefined;
@@ -2112,31 +2142,13 @@ TO public
 USING (bucket_id IN ('foto-pengurus', 'foto-berita'));
 
 -- b. HANYA PENGURUS TERAUTENTIKASI (Login) yang dapat mengunggah berkas foto
-CREATE POLICY "Authenticated Upload Storage Objects" 
-ON storage.objects FOR INSERT 
-TO authenticated 
-WITH CHECK (
-    bucket_id IN ('foto-pengurus', 'foto-berita') AND 
-    auth.role() = 'authenticated'
-);
+-- "Authenticated Upload Storage Objects": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 -- c. HANYA PENGURUS TERAUTENTIKASI yang dapat memperbarui berkas foto
-CREATE POLICY "Authenticated Update Foto Pengurus" 
-ON storage.objects FOR UPDATE 
-TO authenticated 
-USING (
-    bucket_id = 'foto-pengurus' AND 
-    auth.role() = 'authenticated'
-);
+-- "Authenticated Update Foto Pengurus": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 -- d. HANYA PENGURUS TERAUTENTIKASI yang dapat menghapus berkas foto
-CREATE POLICY "Authenticated Delete Foto Pengurus" 
-ON storage.objects FOR DELETE 
-TO authenticated 
-USING (
-    bucket_id = 'foto-pengurus' AND 
-    auth.role() = 'authenticated'
-);
+-- "Authenticated Delete Foto Pengurus": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 -- 8. TABEL DOKUMEN ORGANISASI & STORAGE BUCKET
 CREATE TABLE IF NOT EXISTS public.dokumen_organisasi (
@@ -2175,20 +2187,11 @@ ON storage.objects FOR SELECT
 TO public
 USING (bucket_id = 'dokumen-organisasi');
 
-CREATE POLICY "Public Upload Dokumen Organisasi" 
-ON storage.objects FOR INSERT 
-TO public
-WITH CHECK (bucket_id = 'dokumen-organisasi');
+-- "Public Upload Dokumen Organisasi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
-CREATE POLICY "Public Update Dokumen Organisasi" 
-ON storage.objects FOR UPDATE 
-TO public
-USING (bucket_id = 'dokumen-organisasi');
+-- "Public Update Dokumen Organisasi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
-CREATE POLICY "Public Delete Dokumen Organisasi" 
-ON storage.objects FOR DELETE 
-TO public
-USING (bucket_id = 'dokumen-organisasi');
+-- "Public Delete Dokumen Organisasi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 -- 9. TABEL AGENDA KALENDER & SEED DATA
 CREATE TABLE IF NOT EXISTS public.agenda_kalender (
@@ -2252,7 +2255,7 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, se
 DROP POLICY IF EXISTS "Publik dapat melihat showcase apresiasi" ON public.apresiasi_showcase;
 CREATE POLICY "Publik dapat melihat showcase apresiasi" ON public.apresiasi_showcase FOR SELECT USING (true);
 DROP POLICY IF EXISTS "Pengurus dapat mengelola showcase apresiasi" ON public.apresiasi_showcase;
-CREATE POLICY "Pengurus dapat mengelola showcase apresiasi" ON public.apresiasi_showcase FOR ALL USING (true) WITH CHECK (true);
+-- "Pengurus dapat mengelola showcase apresiasi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 CREATE TABLE IF NOT EXISTS public.apresiasi_submisi (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -2276,9 +2279,9 @@ ALTER TABLE public.apresiasi_submisi ENABLE ROW LEVEL SECURITY;
 GRANT ALL ON TABLE public.apresiasi_submisi TO anon, authenticated, service_role;
 
 DROP POLICY IF EXISTS "Mahasiswa dapat mengajukan apresiasi" ON public.apresiasi_submisi;
-CREATE POLICY "Mahasiswa dapat mengajukan apresiasi" ON public.apresiasi_submisi FOR INSERT WITH CHECK (true);
+-- "Mahasiswa dapat mengajukan apresiasi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 DROP POLICY IF EXISTS "Pengurus dapat mengelola submisi apresiasi" ON public.apresiasi_submisi;
-CREATE POLICY "Pengurus dapat mengelola submisi apresiasi" ON public.apresiasi_submisi FOR ALL USING (true) WITH CHECK (true);
+-- "Pengurus dapat mengelola submisi apresiasi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 -- 11. TABEL SHORT LINKS & QR GENERATOR
 CREATE TABLE IF NOT EXISTS public.short_links (
@@ -2305,11 +2308,11 @@ GRANT ALL ON TABLE public.short_links TO anon, authenticated, service_role;
 DROP POLICY IF EXISTS "short_links_select_all" ON public.short_links;
 CREATE POLICY "short_links_select_all" ON public.short_links FOR SELECT USING (true);
 DROP POLICY IF EXISTS "short_links_insert_all" ON public.short_links;
-CREATE POLICY "short_links_insert_all" ON public.short_links FOR INSERT WITH CHECK (true);
+-- "short_links_insert_all": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 DROP POLICY IF EXISTS "short_links_update_all" ON public.short_links;
-CREATE POLICY "short_links_update_all" ON public.short_links FOR UPDATE USING (true);
+-- "short_links_update_all": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 DROP POLICY IF EXISTS "short_links_delete_all" ON public.short_links;
-CREATE POLICY "short_links_delete_all" ON public.short_links FOR DELETE USING (true);
+-- "short_links_delete_all": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 CREATE OR REPLACE FUNCTION increment_short_link_clicks(link_slug TEXT)
 RETURNS void AS $$
@@ -2345,11 +2348,11 @@ GRANT ALL ON TABLE public.homepage_popups TO anon, authenticated, service_role;
 DROP POLICY IF EXISTS "homepage_popups_select_all" ON public.homepage_popups;
 CREATE POLICY "homepage_popups_select_all" ON public.homepage_popups FOR SELECT USING (true);
 DROP POLICY IF EXISTS "homepage_popups_insert_all" ON public.homepage_popups;
-CREATE POLICY "homepage_popups_insert_all" ON public.homepage_popups FOR INSERT WITH CHECK (true);
+-- "homepage_popups_insert_all": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 DROP POLICY IF EXISTS "homepage_popups_update_all" ON public.homepage_popups;
-CREATE POLICY "homepage_popups_update_all" ON public.homepage_popups FOR UPDATE USING (true);
+-- "homepage_popups_update_all": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 DROP POLICY IF EXISTS "homepage_popups_delete_all" ON public.homepage_popups;
-CREATE POLICY "homepage_popups_delete_all" ON public.homepage_popups FOR DELETE USING (true);
+-- "homepage_popups_delete_all": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
 
 CREATE OR REPLACE FUNCTION set_active_homepage_popup(target_id UUID)
 RETURNS void AS $$
@@ -2424,8 +2427,8 @@ NOTIFY pgrst, 'reload schema';`;
   const totalHadir = currentLogs.filter((l) => l.status === "Hadir").length;
   const totalTerlambat = currentLogs.filter((l) => l.status === "Terlambat").length;
 
-  // Guard: Tampilkan layar pemuatan dan cegah tampilan dashboard jika pengguna belum login
-  if (authLoading || !user) {
+  // Guard: Tampilkan layar pemuatan dan cegah tampilan dashboard jika pengguna belum login atau profil belum termuat
+  if (authLoading || !user || !profileLoaded) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-[#00173d] via-[#00296E] to-[#00173d] flex flex-col items-center justify-center p-4 text-white">
         <div className="w-16 h-16 rounded-2xl bg-white/10 p-2.5 flex items-center justify-center mb-4 shadow-2xl border border-white/20 backdrop-blur-md animate-pulse">
@@ -2435,12 +2438,30 @@ NOTIFY pgrst, 'reload schema';`;
             className="w-full h-full object-contain"
           />
         </div>
-        <div className="flex items-center gap-2.5 text-sky-200 text-xs font-semibold">
-          <ArrowsClockwise className="w-4 h-4 animate-spin text-sky-400" />
-          <span>Memeriksa hak akses pengurus...</span>
-        </div>
+        {profileError && user && !authLoading ? (
+          <div role="alert" className="flex flex-col items-center gap-3 text-sky-100 text-xs font-semibold text-center">
+            <span>Gagal memuat profil dan role Anda. Periksa koneksi, lalu muat ulang.</span>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-3 py-1.5 border border-white/30 hover:bg-white/10 cursor-pointer"
+            >
+              Muat ulang
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2.5 text-sky-200 text-xs font-semibold">
+            <ArrowsClockwise className="w-4 h-4 animate-spin text-sky-400" />
+            <span>Memeriksa hak akses pengurus...</span>
+          </div>
+        )}
       </div>
     );
+  }
+
+
+  if (!canAccessTab(currentUserRole, "overview")) {
+    return <AkunTanpaRole email={user.email} onLogout={handleLogout} />;
   }
 
   return (
@@ -2467,7 +2488,7 @@ NOTIFY pgrst, 'reload schema';`;
           <button
             type="button"
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="lg:hidden p-1 text-[#00296E] dark:text-white hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+            className="lg:hidden flex items-center justify-center min-w-10 min-h-10 p-1 text-[#00296E] dark:text-white hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
             aria-label="Toggle Sidebar"
           >
             <List className="w-4 h-4" />
@@ -2490,56 +2511,64 @@ NOTIFY pgrst, 'reload schema';`;
           </button>
 
           {/* 02. Berita & Aspirasi -> Menuju ke Berita & Berita */}
-          <button
-            type="button"
-            onClick={() => handleTabChange("berita")}
-            className={`px-3.5 xl:px-5 2xl:px-6 h-full flex items-center text-xs tracking-tight border-r border-[#00296E]/20 dark:border-white/10 transition-colors whitespace-nowrap cursor-pointer select-none shrink-0 ${
-              ["berita", "apresiasi", "aspirasi"].includes(activeTab)
-                ? "font-extrabold text-[#00296E] dark:text-white border-b-2 border-b-[#00296E] dark:border-b-[#38BDF8] bg-white dark:bg-[#001438]"
-                : "font-semibold text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/[0.02]"
-            }`}
-          >
-            02. Berita &amp; Aspirasi
-          </button>
+          {tabPertama("berita") && (
+            <button
+              type="button"
+              onClick={() => handleTabChange(tabPertama("berita")!)}
+              className={`px-3.5 xl:px-5 2xl:px-6 h-full flex items-center text-xs tracking-tight border-r border-[#00296E]/20 dark:border-white/10 transition-colors whitespace-nowrap cursor-pointer select-none shrink-0 ${
+                (KELOMPOK_TAB.berita as readonly string[]).includes(activeTab)
+                  ? "font-extrabold text-[#00296E] dark:text-white border-b-2 border-b-[#00296E] dark:border-b-[#38BDF8] bg-white dark:bg-[#001438]"
+                  : "font-semibold text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/[0.02]"
+              }`}
+            >
+              02. Berita &amp; Aspirasi
+            </button>
+          )}
 
           {/* 03. Organisasi & Arsip -> Menuju ke Kartu QR & Profil */}
-          <button
-            type="button"
-            onClick={() => handleTabChange("kartu-qr")}
-            className={`px-3.5 xl:px-5 2xl:px-6 h-full flex items-center text-xs tracking-tight border-r border-[#00296E]/20 dark:border-white/10 transition-colors whitespace-nowrap cursor-pointer select-none shrink-0 ${
-              ["kartu-qr", "kalender", "dokumen", "persuratan", "voting", "content-planner", "shortlink"].includes(activeTab)
-                ? "font-extrabold text-[#00296E] dark:text-white border-b-2 border-b-[#00296E] dark:border-b-[#38BDF8] bg-white dark:bg-[#001438]"
-                : "font-semibold text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/[0.02]"
-            }`}
-          >
-            03. Organisasi &amp; Arsip
-          </button>
+          {tabPertama("organisasi") && (
+            <button
+              type="button"
+              onClick={() => handleTabChange(tabPertama("organisasi")!)}
+              className={`px-3.5 xl:px-5 2xl:px-6 h-full flex items-center text-xs tracking-tight border-r border-[#00296E]/20 dark:border-white/10 transition-colors whitespace-nowrap cursor-pointer select-none shrink-0 ${
+                (KELOMPOK_TAB.organisasi as readonly string[]).includes(activeTab)
+                  ? "font-extrabold text-[#00296E] dark:text-white border-b-2 border-b-[#00296E] dark:border-b-[#38BDF8] bg-white dark:bg-[#001438]"
+                  : "font-semibold text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/[0.02]"
+              }`}
+            >
+              03. Organisasi &amp; Arsip
+            </button>
+          )}
 
           {/* 04. Operasional Presensi -> Menuju ke Absensi Kegiatan QR */}
-          <button
-            type="button"
-            onClick={() => handleTabChange("absensi")}
-            className={`px-3.5 xl:px-5 2xl:px-6 h-full flex items-center text-xs tracking-tight border-r border-[#00296E]/20 dark:border-white/10 transition-colors whitespace-nowrap cursor-pointer select-none shrink-0 ${
-              ["absensi", "rekap-absensi"].includes(activeTab)
-                ? "font-extrabold text-[#00296E] dark:text-white border-b-2 border-b-[#00296E] dark:border-b-[#38BDF8] bg-white dark:bg-[#001438]"
-                : "font-semibold text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/[0.02]"
-            }`}
-          >
-            04. Operasional Presensi
-          </button>
+          {tabPertama("presensi") && (
+            <button
+              type="button"
+              onClick={() => handleTabChange(tabPertama("presensi")!)}
+              className={`px-3.5 xl:px-5 2xl:px-6 h-full flex items-center text-xs tracking-tight border-r border-[#00296E]/20 dark:border-white/10 transition-colors whitespace-nowrap cursor-pointer select-none shrink-0 ${
+                (KELOMPOK_TAB.presensi as readonly string[]).includes(activeTab)
+                  ? "font-extrabold text-[#00296E] dark:text-white border-b-2 border-b-[#00296E] dark:border-b-[#38BDF8] bg-white dark:bg-[#001438]"
+                  : "font-semibold text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/[0.02]"
+              }`}
+            >
+              04. Operasional Presensi
+            </button>
+          )}
 
           {/* 05. Sistem & Keamanan -> Menuju ke Pengaturan & Mode */}
-          <button
-            type="button"
-            onClick={() => handleTabChange("banner")}
-            className={`px-3.5 xl:px-5 2xl:px-6 h-full flex items-center text-xs tracking-tight border-r border-[#00296E]/20 dark:border-white/10 transition-colors whitespace-nowrap cursor-pointer select-none shrink-0 ${
-              ["banner", "database", "users", "audit-log"].includes(activeTab)
-                ? "font-extrabold text-[#00296E] dark:text-white border-b-2 border-b-[#00296E] dark:border-b-[#38BDF8] bg-white dark:bg-[#001438]"
-                : "font-semibold text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/[0.02]"
-            }`}
-          >
-            05. Sistem &amp; Keamanan
-          </button>
+          {tabPertama("sistem") && (
+            <button
+              type="button"
+              onClick={() => handleTabChange(tabPertama("sistem")!)}
+              className={`px-3.5 xl:px-5 2xl:px-6 h-full flex items-center text-xs tracking-tight border-r border-[#00296E]/20 dark:border-white/10 transition-colors whitespace-nowrap cursor-pointer select-none shrink-0 ${
+                (KELOMPOK_TAB.sistem as readonly string[]).includes(activeTab)
+                  ? "font-extrabold text-[#00296E] dark:text-white border-b-2 border-b-[#00296E] dark:border-b-[#38BDF8] bg-white dark:bg-[#001438]"
+                  : "font-semibold text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/[0.02]"
+              }`}
+            >
+              05. Sistem &amp; Keamanan
+            </button>
+          )}
         </div>
 
         {/* Kolom Kanan: Refresh, Theme Toggle Switch & SUPER ADMIN */}
@@ -2598,7 +2627,7 @@ NOTIFY pgrst, 'reload schema';`;
         
         {/* Sidebar Navigasi Dashboard Swiss Minimalist */}
         <aside
-          className={`no-print fixed inset-y-0 left-0 z-40 w-64 min-w-[16rem] shrink-0 bg-white dark:bg-[#001438] text-slate-800 dark:text-slate-200 border-r border-[#00296E]/20 dark:border-white/10 flex flex-col justify-between transition-transform duration-200 ease-in-out lg:translate-x-0 lg:static ${
+          className={`no-print fixed inset-y-0 left-0 z-40 w-64 max-lg:w-72 min-w-[16rem] shrink-0 bg-white dark:bg-[#001438] text-slate-800 dark:text-slate-200 border-r border-[#00296E]/20 dark:border-white/10 flex flex-col justify-between transition-transform duration-200 ease-in-out lg:translate-x-0 lg:static ${
             sidebarOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >
@@ -2607,7 +2636,7 @@ NOTIFY pgrst, 'reload schema';`;
             <span className="font-extrabold text-xs text-[#00296E] dark:text-white tracking-tight uppercase">
               HIMASI/ADMIN
             </span>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center shrink-0">
               {/* Command Palette Mobile Button */}
               <button
                 type="button"
@@ -2616,7 +2645,7 @@ NOTIFY pgrst, 'reload schema';`;
                   setIsCommandPaletteOpen(true);
                 }}
                 title="Pencarian Cepat Modul (Ctrl+K)"
-                className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white cursor-pointer"
+                className="flex items-center justify-center min-w-10 min-h-10 p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white cursor-pointer"
                 aria-label="Pencarian Cepat Modul"
               >
                 <MagnifyingGlass className="w-3.5 h-3.5" />
@@ -2627,7 +2656,7 @@ NOTIFY pgrst, 'reload schema';`;
                 onClick={fetchAspirasi}
                 disabled={loadingAspirasi}
                 title="Muat Ulang Data"
-                className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white cursor-pointer"
+                className="flex items-center justify-center min-w-10 min-h-10 p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white cursor-pointer"
                 aria-label="Muat Ulang Data"
               >
                 <ArrowsClockwise className={`w-3.5 h-3.5 ${loadingAspirasi ? "animate-spin text-[#00296E] dark:text-[#38BDF8]" : ""}`} />
@@ -2637,7 +2666,7 @@ NOTIFY pgrst, 'reload schema';`;
                 type="button"
                 onClick={toggleTheme}
                 title={theme === "light" ? "Ganti ke Mode Gelap" : "Ganti ke Mode Terang"}
-                className="p-1.5 text-slate-700 dark:text-slate-200 cursor-pointer"
+                className="flex items-center justify-center min-w-10 min-h-10 p-1.5 text-slate-700 dark:text-slate-200 cursor-pointer"
                 aria-label="Toggle Theme"
               >
                 {theme === "light" ? (
@@ -2650,7 +2679,7 @@ NOTIFY pgrst, 'reload schema';`;
               <button
                 type="button"
                 onClick={() => setSidebarOpen(false)}
-                className="p-1.5 rounded-none text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer ml-1"
+                className="flex items-center justify-center min-w-10 min-h-10 p-1.5 rounded-none text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
                 aria-label="Tutup Sidebar"
               >
                 <X className="w-5 h-5" />
@@ -2680,297 +2709,314 @@ NOTIFY pgrst, 'reload schema';`;
             </nav>
 
             {/* SUBBAGIAN 1: Berita & Berita, Apresia-SI Mahasiswa, Kotak Aspirasi */}
-            <div className="px-5 pt-5 pb-1.5 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-poppins">
-              01. BERITA &amp; ASPIRASI
-            </div>
-            <nav className="space-y-0.5 px-3">
-              {/* Berita & Berita */}
-              {canAccessTab(currentUserRole, "berita") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("berita")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "berita"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Berita</span>
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300">
-                      {beritaList.length > 0 ? beritaList.length : 24}
-                    </span>
-                    {activeTab === "berita" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                  </div>
-                </button>
-              )}
+            {tabPertama("berita") && (
+              <>
+              <div className="px-5 pt-5 pb-1.5 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-poppins">
+                01. BERITA &amp; ASPIRASI
+              </div>
+              <nav className="space-y-0.5 px-3">
+                {/* Berita & Berita */}
+                {canAccessTab(currentUserRole, "berita") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("berita")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "berita"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Berita</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300">
+                        {beritaList.length > 0 ? beritaList.length : 24}
+                      </span>
+                      {activeTab === "berita" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                    </div>
+                  </button>
+                )}
 
-              {/* Apresia-SI Mahasiswa */}
-              {canAccessTab(currentUserRole, "apresiasi") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("apresiasi")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "apresiasi"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Apresia-SI Mahasiswa</span>
-                  {activeTab === "apresiasi" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                </button>
-              )}
+                {/* Apresia-SI Mahasiswa */}
+                {canAccessTab(currentUserRole, "apresiasi") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("apresiasi")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "apresiasi"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Apresia-SI Mahasiswa</span>
+                    {activeTab === "apresiasi" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
 
-              {/* Kotak Aspirasi */}
-              {canAccessTab(currentUserRole, "aspirasi") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("aspirasi")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "aspirasi"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Kotak Aspirasi</span>
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300">
-                      {aspirasiList.length > 0 ? aspirasiList.length : 12}
-                    </span>
-                    {activeTab === "aspirasi" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                  </div>
-                </button>
-              )}
-            </nav>
+                {/* Kotak Aspirasi */}
+                {canAccessTab(currentUserRole, "aspirasi") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("aspirasi")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "aspirasi"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Kotak Aspirasi</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300">
+                        {aspirasiList.length > 0 ? aspirasiList.length : 12}
+                      </span>
+                      {activeTab === "aspirasi" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                    </div>
+                  </button>
+                )}
+              </nav>
+              </>
+            )}
 
             {/* SUBBAGIAN 2: Kartu QR & Profil, Kalender Agenda, Dokumen Organisasi */}
-            <div className="px-5 pt-5 pb-1.5 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-poppins">
-              02. ORGANISASI &amp; ARSIP
-            </div>
-            <nav className="space-y-0.5 px-3">
-              {/* Kartu Identitas & QR */}
-              {canAccessTab(currentUserRole, "kartu-qr") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("kartu-qr")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "kartu-qr"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Kartu QR &amp; Profil</span>
-                  {activeTab === "kartu-qr" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                </button>
-              )}
+            {tabPertama("organisasi") && (
+              <>
+              <div className="px-5 pt-5 pb-1.5 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-poppins">
+                02. ORGANISASI &amp; ARSIP
+              </div>
+              <nav className="space-y-0.5 px-3">
+                {/* Kartu Identitas & QR */}
+                {canAccessTab(currentUserRole, "kartu-qr") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("kartu-qr")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "kartu-qr"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Kartu QR &amp; Profil</span>
+                    {activeTab === "kartu-qr" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
 
-              {/* Kalender Agenda */}
-              {canAccessTab(currentUserRole, "kalender") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("kalender")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "kalender"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Kalender Agenda</span>
-                  {activeTab === "kalender" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                </button>
-              )}
+                {/* Kalender Agenda */}
+                {canAccessTab(currentUserRole, "kalender") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("kalender")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "kalender"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Kalender Agenda</span>
+                    {activeTab === "kalender" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
 
-              {/* Dokumen Organisasi */}
-              {canAccessTab(currentUserRole, "dokumen") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("dokumen")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "dokumen"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Dokumen Organisasi</span>
-                  {activeTab === "dokumen" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                </button>
-              )}
+                {/* Dokumen Organisasi */}
+                {canAccessTab(currentUserRole, "dokumen") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("dokumen")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "dokumen"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Dokumen Organisasi</span>
+                    {activeTab === "dokumen" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
 
-              {/* Persuratan & Penomoran Otomatis */}
-              {canAccessTab(currentUserRole, "persuratan") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("persuratan")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "persuratan"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Persuratan</span>
-                  {activeTab === "persuratan" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                </button>
-              )}
+                {/* Persuratan & Penomoran Otomatis */}
+                {canAccessTab(currentUserRole, "persuratan") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("persuratan")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "persuratan"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Persuratan</span>
+                    {activeTab === "persuratan" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
 
-              {/* E-Voting Pemilihan Ketua Himpunan */}
-              {canAccessTab(currentUserRole, "voting") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("voting")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "voting"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>E-Voting Pemilihan</span>
-                  {activeTab === "voting" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                </button>
-              )}
+                {/* E-Voting Pemilihan Ketua Himpunan */}
+                {canAccessTab(currentUserRole, "voting") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("voting")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "voting"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>E-Voting Pemilihan</span>
+                    {activeTab === "voting" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
 
-              {/* Content Planner */}
-              {canAccessTab(currentUserRole, "content-planner") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("content-planner")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "content-planner"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Content Planner</span>
-                  {activeTab === "content-planner" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                </button>
-              )}
+                {/* Content Planner */}
+                {canAccessTab(currentUserRole, "content-planner") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("content-planner")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "content-planner"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Content Planner</span>
+                    {activeTab === "content-planner" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
 
-              {/* Tautan Singkat & QR Hub */}
-              {canAccessTab(currentUserRole, "shortlink") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("shortlink")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "shortlink"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Tautan &amp; QR</span>
-                  {activeTab === "shortlink" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                </button>
-              )}
-            </nav>
+                {/* Tautan Singkat & QR Hub */}
+                {canAccessTab(currentUserRole, "shortlink") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("shortlink")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "shortlink"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Tautan &amp; QR</span>
+                    {activeTab === "shortlink" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
+              </nav>
+              </>
+            )}
 
             {/* SUBBAGIAN 3: Absensi Kegiatan QR, Rekapitulasi Presensi */}
-            <div className="px-5 pt-5 pb-1.5 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-poppins">
-              03. OPERASIONAL PRESENSI
-            </div>
-            <nav className="space-y-0.5 px-3">
-              {/* Absensi Kegiatan QR */}
-              {canAccessTab(currentUserRole, "absensi") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("absensi")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "absensi"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Absensi Kegiatan QR</span>
-                  {activeTab === "absensi" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                </button>
-              )}
+            {tabPertama("presensi") && (
+              <>
+              <div className="px-5 pt-5 pb-1.5 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-poppins">
+                03. OPERASIONAL PRESENSI
+              </div>
+              <nav className="space-y-0.5 px-3">
+                {/* Absensi Kegiatan QR */}
+                {canAccessTab(currentUserRole, "absensi") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("absensi")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "absensi"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Absensi Kegiatan QR</span>
+                    {activeTab === "absensi" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
 
-              {/* Rekapitulasi Presensi */}
-              {canAccessTab(currentUserRole, "rekap-absensi") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("rekap-absensi")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "rekap-absensi"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Rekapitulasi Presensi</span>
-                  {activeTab === "rekap-absensi" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                </button>
-              )}
-            </nav>
+                {/* Rekapitulasi Presensi */}
+                {canAccessTab(currentUserRole, "rekap-absensi") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("rekap-absensi")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "rekap-absensi"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Rekapitulasi Presensi</span>
+                    {activeTab === "rekap-absensi" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
+              </nav>
+              </>
+            )}
 
             {/* SUBBAGIAN 4: Pengaturan & Mode, Supabase Database, Manajemen Pengguna, Audit Log Aktivitas */}
-            <div className="px-5 pt-5 pb-1.5 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-poppins">
-              04. SISTEM &amp; KEAMANAN
-            </div>
-            <nav className="space-y-0.5 px-3">
-              {/* Pengaturan & Mode */}
-              {canAccessTab(currentUserRole, "banner") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("banner")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "banner"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Pengaturan &amp; Mode</span>
-                  {activeTab === "banner" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                </button>
-              )}
+            {tabPertama("sistem") && (
+              <>
+              <div className="px-5 pt-5 pb-1.5 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-poppins">
+                04. SISTEM &amp; KEAMANAN
+              </div>
+              <nav className="space-y-0.5 px-3">
+                {/* Pengaturan & Mode */}
+                {canAccessTab(currentUserRole, "banner") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("banner")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "banner"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Pengaturan &amp; Mode</span>
+                    {activeTab === "banner" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
 
-              {/* Supabase Database */}
-              {canAccessTab(currentUserRole, "database") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("database")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "database"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Supabase Database</span>
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
-                    {activeTab === "database" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                  </div>
-                </button>
-              )}
+                {/* Supabase Database */}
+                {canAccessTab(currentUserRole, "database") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("database")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "database"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Supabase Database</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
+                      {activeTab === "database" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                    </div>
+                  </button>
+                )}
 
-              {/* Manajemen Pengguna */}
-              {canAccessTab(currentUserRole, "users") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("users")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "users"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Manajemen Pengguna</span>
-                  {activeTab === "users" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                </button>
-              )}
+                {/* Manajemen Pengguna */}
+                {canAccessTab(currentUserRole, "users") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("users")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "users"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Manajemen Pengguna</span>
+                    {activeTab === "users" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
 
-              {/* Audit Log Aktivitas */}
-              {(currentUserRole === "super_admin" || currentUserRole === "bph") && canAccessTab(currentUserRole, "audit-log") && (
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("audit-log")}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
-                    activeTab === "audit-log"
-                      ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
-                      : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
-                  }`}
-                >
-                  <span>Audit Log Aktivitas</span>
-                  {activeTab === "audit-log" && <span className="font-mono text-sm leading-none">&rarr;</span>}
-                </button>
-              )}
-            </nav>
+                {/* Audit Log Aktivitas */}
+                {(currentUserRole === "super_admin" || currentUserRole === "bph") && canAccessTab(currentUserRole, "audit-log") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("audit-log")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "audit-log"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Audit Log Aktivitas</span>
+                    {activeTab === "audit-log" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
+              </nav>
+              </>
+            )}
+
           </div>
 
           {/* Footer Sidebar: User & Links (Swiss Border-T) */}
@@ -3024,6 +3070,7 @@ NOTIFY pgrst, 'reload schema';`;
         </aside>
 
         {/* Mobile Backdrop */}
+        {/* bukan-modal: latar sidebar */}
         {sidebarOpen && (
           <div
             className="no-print fixed inset-0 bg-black/60 z-30 lg:hidden"
@@ -3043,7 +3090,7 @@ NOTIFY pgrst, 'reload schema';`;
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
-                className="p-1.5 -ml-1 text-[#00296E] dark:text-white hover:bg-slate-100 dark:hover:bg-white/10 border border-[#00296E]/20 dark:border-white/15 cursor-pointer active:scale-95 transition-all"
+                className="flex items-center justify-center min-w-10 min-h-10 p-1.5 -ml-1 text-[#00296E] dark:text-white hover:bg-slate-100 dark:hover:bg-white/10 border border-[#00296E]/20 dark:border-white/15 cursor-pointer active:scale-95 transition-all"
                 aria-label="Buka Navigasi Sidebar"
                 title="Buka Menu"
               >
@@ -3063,7 +3110,7 @@ NOTIFY pgrst, 'reload schema';`;
               <button
                 type="button"
                 onClick={() => setIsCommandPaletteOpen(true)}
-                className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-[#00296E] dark:hover:text-white border border-[#00296E]/15 dark:border-white/10 bg-slate-50 dark:bg-white/5 cursor-pointer"
+                className="flex items-center justify-center min-w-10 min-h-10 p-1.5 text-slate-600 dark:text-slate-300 hover:text-[#00296E] dark:hover:text-white border border-[#00296E]/15 dark:border-white/10 bg-slate-50 dark:bg-white/5 cursor-pointer"
                 aria-label="Pencarian Cepat Modul"
                 title="Cari Modul (Ctrl+K)"
               >
@@ -3075,7 +3122,7 @@ NOTIFY pgrst, 'reload schema';`;
                 type="button"
                 onClick={fetchAspirasi}
                 disabled={loadingAspirasi}
-                className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-[#00296E] dark:hover:text-white border border-[#00296E]/15 dark:border-white/10 bg-slate-50 dark:bg-white/5 cursor-pointer"
+                className="flex items-center justify-center min-w-10 min-h-10 p-1.5 text-slate-600 dark:text-slate-300 hover:text-[#00296E] dark:hover:text-white border border-[#00296E]/15 dark:border-white/10 bg-slate-50 dark:bg-white/5 cursor-pointer"
                 aria-label="Segarkan Data"
                 title="Segarkan Data"
               >
@@ -3086,7 +3133,7 @@ NOTIFY pgrst, 'reload schema';`;
               <button
                 type="button"
                 onClick={toggleTheme}
-                className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-[#00296E] dark:hover:text-white border border-[#00296E]/15 dark:border-white/10 bg-slate-50 dark:bg-white/5 cursor-pointer"
+                className="flex items-center justify-center min-w-10 min-h-10 p-1.5 text-slate-600 dark:text-slate-300 hover:text-[#00296E] dark:hover:text-white border border-[#00296E]/15 dark:border-white/10 bg-slate-50 dark:bg-white/5 cursor-pointer"
                 aria-label="Toggle Theme"
                 title={theme === "light" ? "Mode Gelap" : "Mode Terang"}
               >
@@ -3120,8 +3167,16 @@ NOTIFY pgrst, 'reload schema';`;
                 overviewAuditLogs={overviewAuditLogs}
                 loadingOverviewAuditLogs={loadingOverviewAuditLogs}
                 currentUserRole={currentUserRole}
+                currentUserId={user?.id}
+                currentUserEmail={user?.email}
+                currentUserName={currentUserName}
                 formatTanggalIndo={formatTanggalIndo}
                 onRefresh={fetchOverviewAuditLogs}
+                onPengurusDiubah={(id, perubahan) =>
+                  setPengurusList((prev) =>
+                    prev.map((p) => (p.id === id ? { ...p, nama: perubahan.nama, image: perubahan.image ?? p.image } : p))
+                  )
+                }
               />
             )}
 
@@ -3150,7 +3205,7 @@ NOTIFY pgrst, 'reload schema';`;
                             const found = kegiatanList.find((k) => k.id === e.target.value);
                             if (found) setActiveKegiatan(found);
                           }}
-                          className="pl-3 pr-8 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-[#001740] rounded-none border border-[#00296E]/20 dark:border-white/20 cursor-pointer focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8]"
+                          className="max-lg:min-h-10 pl-3 pr-8 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-[#001740] rounded-none border border-[#00296E]/20 dark:border-white/20 cursor-pointer focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8]"
                         >
                           {kegiatanList.map((kegiatan) => (
                             <option key={kegiatan.id} value={kegiatan.id}>
@@ -3165,7 +3220,7 @@ NOTIFY pgrst, 'reload schema';`;
                     <button
                       type="button"
                       onClick={() => setIsTambahKegiatanModalOpen(true)}
-                      className="px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                      className="max-lg:min-h-10 px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <Plus className="w-3.5 h-3.5 text-sky-300" />
                       <span>Tambah Kegiatan</span>
@@ -3176,7 +3231,7 @@ NOTIFY pgrst, 'reload schema';`;
                       <button
                         type="button"
                         onClick={() => handleRequestDeleteKegiatan(activeKegiatan.id)}
-                        className="px-3 py-2 rounded-none border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                        className="max-lg:min-h-10 px-3 py-2 rounded-none border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
                         title={`Hapus kegiatan "${activeKegiatan.nama}"`}
                       >
                         <Trash className="w-3.5 h-3.5" />
@@ -3266,7 +3321,7 @@ NOTIFY pgrst, 'reload schema';`;
                   <button
                     type="button"
                     onClick={() => handleTabChange("rekap-absensi")}
-                    className="px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white font-semibold text-xs uppercase tracking-wider shrink-0 transition-colors flex items-center gap-1 cursor-pointer"
+                    className="max-lg:min-h-10 px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white font-semibold text-xs uppercase tracking-wider shrink-0 transition-colors flex items-center gap-1 cursor-pointer"
                   >
                     <span>Buka Rekap Absensi</span>
                     <CaretRight className="w-3.5 h-3.5" />
@@ -3317,7 +3372,7 @@ NOTIFY pgrst, 'reload schema';`;
                       type="button"
                       onClick={() => fetchPengurus()}
                       disabled={loadingPengurus}
-                      className="p-2 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50 transition-colors"
+                      className="max-lg:min-h-10 max-lg:min-w-10 max-lg:inline-flex max-lg:items-center max-lg:justify-center p-2 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50 transition-colors"
                       title="Segarkan Data Pengurus dari Database"
                     >
                       <ArrowsClockwise
@@ -3330,7 +3385,7 @@ NOTIFY pgrst, 'reload schema';`;
                     <button
                       type="button"
                       onClick={handleOpenTambahPengurus}
-                      className="px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer"
+                      className="max-lg:min-h-10 px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer"
                     >
                       <UserPlus className="w-3.5 h-3.5 text-sky-300" />
                       <span>+ Tambah Anggota</span>
@@ -3351,11 +3406,12 @@ NOTIFY pgrst, 'reload schema';`;
                     <MagnifyingGlass className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   </div>
 
-                  <div className="flex items-center gap-1 overflow-x-auto pb-1 md:pb-0">
+                  <FilterChipsRow ariaLabel="Filter divisi" activeKey={divisiFilterCard} className="items-center gap-1 pb-1 md:pb-0">
                     {["SEMUA", ...DAFTAR_DIVISI].map((divisi) => (
                       <button
                         key={divisi}
                         type="button"
+                        aria-pressed={divisiFilterCard === divisi}
                         onClick={() => setDivisiFilterCard(divisi)}
                         className={`px-2.5 py-1.5 rounded-none text-xs font-mono uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap ${
                           divisiFilterCard === divisi
@@ -3366,7 +3422,7 @@ NOTIFY pgrst, 'reload schema';`;
                         {divisi}
                       </button>
                     ))}
-                  </div>
+                  </FilterChipsRow>
                 </div>
 
                 {/* Grid Kartu Pengurus */}
@@ -3380,7 +3436,7 @@ NOTIFY pgrst, 'reload schema';`;
                     <button
                       type="button"
                       onClick={handleOpenTambahPengurus}
-                      className="mt-3 px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+                      className="max-lg:min-h-10 mt-3 px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <UserPlus className="w-3.5 h-3.5 text-sky-300" />
                       <span>Tambah Anggota</span>
@@ -3429,7 +3485,7 @@ NOTIFY pgrst, 'reload schema';`;
                           <button
                             type="button"
                             onClick={() => setSelectedPengurusCard(member)}
-                            className="w-full py-1.5 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                            className="max-lg:min-h-10 w-full py-1.5 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             <QrCode className="w-3.5 h-3.5 text-sky-300" />
                             <span>Lihat ID Card &amp; QR</span>
@@ -3439,7 +3495,7 @@ NOTIFY pgrst, 'reload schema';`;
                             <button
                               type="button"
                               onClick={() => handleOpenEditPengurus(member)}
-                              className="flex-1 py-1.5 px-2 rounded-none bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-[11px] font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1 cursor-pointer border border-[#00296E]/20 dark:border-white/20"
+                              className="max-lg:min-h-10 flex-1 py-1.5 px-2 rounded-none bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-[11px] font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1 cursor-pointer border border-[#00296E]/20 dark:border-white/20"
                               title="Edit Data Anggota"
                             >
                               <NotePencil className="w-3 h-3 text-slate-500 dark:text-slate-400" />
@@ -3449,7 +3505,7 @@ NOTIFY pgrst, 'reload schema';`;
                             <button
                               type="button"
                               onClick={() => handleRequestDeletePengurus(member)}
-                              className="py-1.5 px-2 rounded-none bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-[11px] font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1 cursor-pointer border border-rose-500/20"
+                              className="max-lg:min-h-10 py-1.5 px-2 rounded-none bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-[11px] font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1 cursor-pointer border border-rose-500/20"
                               title="Hapus Anggota"
                             >
                               <Trash className="w-3 h-3" />
@@ -3540,7 +3596,7 @@ NOTIFY pgrst, 'reload schema';`;
                     href={`https://supabase.com/dashboard/project/${supabaseProjectId}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors shadow-none cursor-pointer"
+                    className="max-lg:min-h-10 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors shadow-none cursor-pointer"
                   >
                     <span>Buka Supabase Dashboard</span>
                     <ArrowSquareOut className="w-3.5 h-3.5" />
@@ -3562,7 +3618,7 @@ NOTIFY pgrst, 'reload schema';`;
                     <button
                       type="button"
                       onClick={handleCopySQL}
-                      className="px-3 py-1.5 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="max-lg:min-h-10 px-3 py-1.5 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
                       {copiedSQL ? (
                         <>
@@ -3614,7 +3670,7 @@ NOTIFY pgrst, 'reload schema';`;
                   <button
                     type="button"
                     onClick={() => setHomeSubTab("banner")}
-                    className={`flex items-center gap-2 px-3.5 py-2 rounded-none text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+                    className={`max-lg:min-h-10 flex items-center gap-2 px-3.5 py-2 rounded-none text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
                       homeSubTab === "banner"
                         ? "bg-[#00296E] dark:bg-[#38BDF8] text-white dark:text-[#001740] font-bold"
                         : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
@@ -3627,7 +3683,7 @@ NOTIFY pgrst, 'reload schema';`;
                   <button
                     type="button"
                     onClick={() => setHomeSubTab("fitur")}
-                    className={`flex items-center gap-2 px-3.5 py-2 rounded-none text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+                    className={`max-lg:min-h-10 flex items-center gap-2 px-3.5 py-2 rounded-none text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
                       homeSubTab === "fitur"
                         ? "bg-[#00296E] dark:bg-[#38BDF8] text-white dark:text-[#001740] font-bold"
                         : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
@@ -3643,7 +3699,7 @@ NOTIFY pgrst, 'reload schema';`;
                   <button
                     type="button"
                     onClick={() => setHomeSubTab("popup")}
-                    className={`flex items-center gap-2 px-3.5 py-2 rounded-none text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+                    className={`max-lg:min-h-10 flex items-center gap-2 px-3.5 py-2 rounded-none text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
                       homeSubTab === "popup"
                         ? "bg-[#00296E] dark:bg-[#38BDF8] text-white dark:text-[#001740] font-bold"
                         : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
@@ -3680,7 +3736,7 @@ NOTIFY pgrst, 'reload schema';`;
                       href="/"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-none bg-white dark:bg-[#001740] border border-[#00296E]/20 dark:border-white/20 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5 text-xs font-semibold uppercase tracking-wider transition-colors shadow-none cursor-pointer"
+                      className="max-lg:min-h-10 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-none bg-white dark:bg-[#001740] border border-[#00296E]/20 dark:border-white/20 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5 text-xs font-semibold uppercase tracking-wider transition-colors shadow-none cursor-pointer"
                     >
                       <span>Lihat Beranda</span>
                       <ArrowSquareOut className="w-3.5 h-3.5" />
@@ -3689,7 +3745,7 @@ NOTIFY pgrst, 'reload schema';`;
                     <button
                       type="button"
                       onClick={() => handleResetBanner()}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer"
+                      className="max-lg:min-h-10 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer"
                     >
                       <ArrowsClockwise className="w-3.5 h-3.5" />
                       <span>Reset Default</span>
@@ -3714,7 +3770,7 @@ NOTIFY pgrst, 'reload schema';`;
                       <button
                         type="button"
                         onClick={() => setPreviewDevice("split")}
-                        className={`px-3 py-1.5 rounded-none font-mono uppercase tracking-wider transition-colors cursor-pointer ${
+                        className={`max-lg:min-h-10 px-3 py-1.5 rounded-none font-mono uppercase tracking-wider transition-colors cursor-pointer ${
                           previewDevice === "split"
                             ? "bg-[#00296E] dark:bg-[#38BDF8] text-white dark:text-[#001740] font-bold"
                             : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
@@ -3725,7 +3781,7 @@ NOTIFY pgrst, 'reload schema';`;
                       <button
                         type="button"
                         onClick={() => setPreviewDevice("desktop")}
-                        className={`px-3 py-1.5 rounded-none flex items-center gap-1.5 font-mono uppercase tracking-wider transition-colors cursor-pointer ${
+                        className={`max-lg:min-h-10 px-3 py-1.5 rounded-none flex items-center gap-1.5 font-mono uppercase tracking-wider transition-colors cursor-pointer ${
                           previewDevice === "desktop"
                             ? "bg-[#00296E] dark:bg-[#38BDF8] text-white dark:text-[#001740] font-bold"
                             : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
@@ -3737,7 +3793,7 @@ NOTIFY pgrst, 'reload schema';`;
                       <button
                         type="button"
                         onClick={() => setPreviewDevice("mobile")}
-                        className={`px-3 py-1.5 rounded-none flex items-center gap-1.5 font-mono uppercase tracking-wider transition-colors cursor-pointer ${
+                        className={`max-lg:min-h-10 px-3 py-1.5 rounded-none flex items-center gap-1.5 font-mono uppercase tracking-wider transition-colors cursor-pointer ${
                           previewDevice === "mobile"
                             ? "bg-[#00296E] dark:bg-[#38BDF8] text-white dark:text-[#001740] font-bold"
                             : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
@@ -3901,7 +3957,7 @@ NOTIFY pgrst, 'reload schema';`;
                                 setFormDesktopImage("/hero-banner.jpg");
                                 setFormDesktopPos("object-[center_65%]");
                               }}
-                              className="px-2.5 py-1 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-[11px] font-mono transition-colors cursor-pointer"
+                              className="max-lg:min-h-10 px-2.5 py-1 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-[11px] font-mono transition-colors cursor-pointer"
                             >
                               /hero-banner.jpg (Resmi 5933x3219)
                             </button>
@@ -3911,7 +3967,7 @@ NOTIFY pgrst, 'reload schema';`;
                                 setFormDesktopImage("/hero-nature.jpg");
                                 setFormDesktopPos("object-center");
                               }}
-                              className="px-2.5 py-1 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-[11px] font-mono transition-colors cursor-pointer"
+                              className="max-lg:min-h-10 px-2.5 py-1 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-[11px] font-mono transition-colors cursor-pointer"
                             >
                               /hero-nature.jpg (Alam)
                             </button>
@@ -3926,7 +3982,7 @@ NOTIFY pgrst, 'reload schema';`;
                           <select
                             value={formDesktopPos}
                             onChange={(e) => setFormDesktopPos(e.target.value)}
-                            className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/20 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8] bg-white dark:bg-[#001740] cursor-pointer"
+                            className="max-lg:min-h-10 w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/20 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8] bg-white dark:bg-[#001740] cursor-pointer"
                           >
                             <option value="object-[center_65%]">object-[center_65%] (Fokus Anggota Kabinet &amp; Gedung)</option>
                             <option value="object-center">object-center (Tengah Sempurna)</option>
@@ -3974,7 +4030,7 @@ NOTIFY pgrst, 'reload schema';`;
                                 setFormMobileImage("/hero-banner-mobile.jpg");
                                 setFormMobilePos("object-center");
                               }}
-                              className="px-2.5 py-1 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-[11px] font-mono transition-colors cursor-pointer"
+                              className="max-lg:min-h-10 px-2.5 py-1 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-[11px] font-mono transition-colors cursor-pointer"
                             >
                               /hero-banner-mobile.jpg (Portrait 1811x3219)
                             </button>
@@ -3984,7 +4040,7 @@ NOTIFY pgrst, 'reload schema';`;
                                 setFormMobileImage("/hero-banner.jpg");
                                 setFormMobilePos("object-center");
                               }}
-                              className="px-2.5 py-1 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-[11px] font-mono transition-colors cursor-pointer"
+                              className="max-lg:min-h-10 px-2.5 py-1 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-[11px] font-mono transition-colors cursor-pointer"
                             >
                               /hero-banner.jpg (Gunakan Versi Desktop)
                             </button>
@@ -3999,7 +4055,7 @@ NOTIFY pgrst, 'reload schema';`;
                           <select
                             value={formMobilePos}
                             onChange={(e) => setFormMobilePos(e.target.value)}
-                            className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/20 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8] bg-white dark:bg-[#001740] cursor-pointer"
+                            className="max-lg:min-h-10 w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/20 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8] bg-white dark:bg-[#001740] cursor-pointer"
                           >
                             <option value="object-center">object-center (Tengah Sempurna - Rekomendasi)</option>
                             <option value="object-top">object-top (Fokus Atas)</option>
@@ -4019,7 +4075,7 @@ NOTIFY pgrst, 'reload schema';`;
 
                     <button
                       type="submit"
-                      className="w-full sm:w-auto px-5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors shadow-none flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="max-lg:min-h-10 w-full sm:w-auto px-5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors shadow-none flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Check className="w-3.5 h-3.5" />
                       <span>Simpan Konfigurasi Banner</span>
@@ -4320,75 +4376,75 @@ NOTIFY pgrst, 'reload schema';`;
       </div>
 
       {/* MODAL 1: LIHAT KARTU QR PENGURUS */}
-      {selectedPengurusCard && (
-        <div
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-          onClick={() => setSelectedPengurusCard(null)}
-        >
-          <div
-            className="relative w-full max-w-sm rounded-none overflow-hidden bg-white dark:bg-[#001438] p-4 sm:p-6 shadow-none border border-[#00296E]/20 dark:border-white/10 animate-in zoom-in-95 duration-200 text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => setSelectedPengurusCard(null)}
-              className="absolute top-4 right-4 z-20 p-2 rounded-none bg-black/40 hover:bg-black/60 text-white transition-colors cursor-pointer"
-              aria-label="Tutup"
-            >
-              <X className="w-4 h-4" />
-            </button>
-
-            <PengurusQrCard
-              member={selectedPengurusCard}
-              onClose={() => setSelectedPengurusCard(null)}
-              onEdit={(m) => handleOpenEditPengurus(m)}
-              onDelete={(m) => handleRequestDeletePengurus(m)}
-            />
-          </div>
-        </div>
-      )}
+      <DashboardModal
+        open={!!selectedPengurusCard}
+        onClose={() => setSelectedPengurusCard(null)}
+        title="Kartu Pengurus"
+        size="sm"
+      >
+        {selectedPengurusCard && (
+          <PengurusQrCard
+            member={selectedPengurusCard}
+            onClose={() => setSelectedPengurusCard(null)}
+            onEdit={(m) => handleOpenEditPengurus(m)}
+            onDelete={(m) => handleRequestDeletePengurus(m)}
+          />
+        )}
+      </DashboardModal>
 
       {/* POPUP MODAL: TAMBAH / EDIT PESERTA PENGURUS */}
-      {isPengurusModalOpen && (
-        <div
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto animate-in fade-in duration-200"
-          onClick={() => !savingPengurus && setIsPengurusModalOpen(false)}
-        >
-          <div
-            className="relative w-full max-w-lg rounded-none bg-white dark:bg-[#001438] p-6 sm:p-7 shadow-none animate-in zoom-in-95 duration-200 border border-[#00296E]/20 dark:border-white/10 my-8 max-h-[90vh] overflow-y-auto text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-4 border-b border-[#00296E]/15 dark:border-white/10">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-none bg-sky-100 dark:bg-sky-950/40 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center shrink-0 border border-sky-200 dark:border-sky-800/40">
-                  {editingPengurus ? (
-                    <NotePencil className="w-5 h-5 text-[#0094E0] dark:text-[#38BDF8]" />
-                  ) : (
-                    <UserPlus className="w-5 h-5 text-[#0094E0] dark:text-[#38BDF8]" />
-                  )}
-                </div>
-                <div>
-                  <h3 className="text-base font-extrabold text-[#00296E] dark:text-white">
-                    {editingPengurus ? "Edit Data Peserta" : "Tambah Peserta Baru"}
-                  </h3>
-                  <p className="text-xs text-slate-400 dark:text-slate-400">
-                    {editingPengurus
-                      ? `Perbarui identitas & profil ${editingPengurus.nama}`
-                      : "Daftarkan anggota baru untuk menerbitkan kartu identitas dan QR Code"}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                disabled={savingPengurus}
-                onClick={() => setIsPengurusModalOpen(false)}
-                className="p-1.5 rounded-none text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSavePengurus} className="mt-5 space-y-4">
+      <DashboardModal
+        open={isPengurusModalOpen}
+        onClose={() => setIsPengurusModalOpen(false)}
+        busy={savingPengurus}
+        size="lg"
+        icon={
+          <div className="w-10 h-10 rounded-none bg-sky-100 dark:bg-sky-950/40 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center shrink-0 border border-sky-200 dark:border-sky-800/40">
+            {editingPengurus ? (
+              <NotePencil className="w-5 h-5 text-[#0094E0] dark:text-[#38BDF8]" />
+            ) : (
+              <UserPlus className="w-5 h-5 text-[#0094E0] dark:text-[#38BDF8]" />
+            )}
+          </div>
+        }
+        title={editingPengurus ? "Edit Data Peserta" : "Tambah Peserta Baru"}
+        subtitle={
+          editingPengurus
+            ? `Perbarui identitas & profil ${editingPengurus.nama}`
+            : "Daftarkan anggota baru untuk menerbitkan kartu identitas dan QR Code"
+        }
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={savingPengurus}
+              onClick={() => setIsPengurusModalOpen(false)}
+              className="px-4 py-2.5 rounded-none border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="dashboard-pengurus-form"
+              disabled={savingPengurus || uploadingImage}
+              className="px-5 py-2.5 rounded-none bg-[#00296E] dark:bg-[#38BDF8] hover:bg-[#001f54] dark:hover:bg-[#0284C7] text-white dark:text-[#001740] text-xs font-bold transition-all shadow-none flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            >
+              {savingPengurus ? (
+                <>
+                  <ArrowsClockwise className="w-3.5 h-3.5 animate-spin text-white dark:text-[#001740]" />
+                  <span>Menyimpan...</span>
+                </>
+              ) : (
+                <>
+                  <Check className="w-3.5 h-3.5 text-[#38BDF8] dark:text-[#001740]" />
+                  <span>{editingPengurus ? "Simpan Perubahan" : "Terbitkan Kartu & Simpan"}</span>
+                </>
+              )}
+            </button>
+          </>
+        }
+      >
+            <form id="dashboard-pengurus-form" onSubmit={handleSavePengurus} className="space-y-4">
               {/* Field 1: Nama Lengkap */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
@@ -4489,7 +4545,7 @@ NOTIFY pgrst, 'reload schema';`;
                 </label>
                 <input
                   type="email"
-                  placeholder="nama@atmaluhur.ac.id"
+                  placeholder="nim@mahasiswa.atmaluhur.ac.id"
                   value={formPengurusEmail}
                   onChange={(e) => setFormPengurusEmail(e.target.value)}
                   className="w-full px-3.5 py-2.5 text-xs rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8]"
@@ -4600,56 +4656,52 @@ NOTIFY pgrst, 'reload schema';`;
                 </p>
               </div>
 
-              {/* Tombol Aksi */}
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#00296E]/15 dark:border-white/10">
-                <button
-                  type="button"
-                  disabled={savingPengurus}
-                  onClick={() => setIsPengurusModalOpen(false)}
-                  className="px-4 py-2.5 rounded-none border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingPengurus || uploadingImage}
-                  className="px-5 py-2.5 rounded-none bg-[#00296E] dark:bg-[#38BDF8] hover:bg-[#001f54] dark:hover:bg-[#0284C7] text-white dark:text-[#001740] text-xs font-bold transition-all shadow-none flex items-center gap-2 cursor-pointer disabled:opacity-50"
-                >
-                  {savingPengurus ? (
-                    <>
-                      <ArrowsClockwise className="w-3.5 h-3.5 animate-spin text-white dark:text-[#001740]" />
-                      <span>Menyimpan...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-[#38BDF8] dark:text-[#001740]" />
-                      <span>{editingPengurus ? "Simpan Perubahan" : "Terbitkan Kartu & Simpan"}</span>
-                    </>
-                  )}
-                </button>
-              </div>
             </form>
-          </div>
-        </div>
-      )}
+      </DashboardModal>
 
       {/* POPUP MODAL: KONFIRMASI HAPUS PESERTA PENGURUS */}
-      {pengurusToDelete && (
-        <div
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-          onClick={() => !deletingPengurus && setPengurusToDelete(null)}
-        >
-          <div
-            className="relative w-full max-w-sm rounded-none bg-white dark:bg-[#001438] p-6 shadow-none animate-in zoom-in-95 duration-200 border border-[#00296E]/20 dark:border-white/10 text-center text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
+      <DashboardModal
+        open={!!pengurusToDelete}
+        onClose={() => setPengurusToDelete(null)}
+        variant="konfirmasi"
+        busy={deletingPengurus}
+        title="Hapus Data Peserta?"
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={deletingPengurus}
+              onClick={() => setPengurusToDelete(null)}
+              className="flex-1 py-2.5 rounded-none border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={deletingPengurus}
+              onClick={handleConfirmDeletePengurus}
+              className="flex-1 py-2.5 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              {deletingPengurus ? (
+                <>
+                  <ArrowsClockwise className="w-3.5 h-3.5 animate-spin" />
+                  <span>Menghapus...</span>
+                </>
+              ) : (
+                <>
+                  <Trash className="w-3.5 h-3.5" />
+                  <span>Ya, Hapus</span>
+                </>
+              )}
+            </button>
+          </>
+        }
+      >
+        {pengurusToDelete && (
+          <div className="text-center">
             <div className="w-12 h-12 rounded-none bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50 flex items-center justify-center mx-auto mb-4">
               <Trash className="w-6 h-6" />
             </div>
-
-            <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-              Hapus Data Peserta?
-            </h3>
 
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
               Anda akan menghapus peserta berikut dari daftar pengurus HIMASI:
@@ -4684,75 +4736,55 @@ NOTIFY pgrst, 'reload schema';`;
               Kartu identitas dan QR Code untuk peserta ini tidak akan bisa dipindai lagi pada agenda absensi mendatang.
             </div>
 
-            <div className="mt-6 flex items-center gap-2.5">
-              <button
-                type="button"
-                disabled={deletingPengurus}
-                onClick={() => setPengurusToDelete(null)}
-                className="flex-1 py-2.5 rounded-none border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={deletingPengurus}
-                onClick={handleConfirmDeletePengurus}
-                className="flex-1 py-2.5 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                {deletingPengurus ? (
-                  <>
-                    <ArrowsClockwise className="w-3.5 h-3.5 animate-spin" />
-                    <span>Menghapus...</span>
-                  </>
-                ) : (
-                  <>
-                    <Trash className="w-3.5 h-3.5" />
-                    <span>Ya, Hapus</span>
-                  </>
-                )}
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+        )}
+      </DashboardModal>
 
       {/* POPUP MODAL: TAMBAH / EDIT DOKUMEN ORGANISASI */}
-      {isDokumenModalOpen && (
-        <div
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto animate-in fade-in duration-200"
-          onClick={() => !savingDokumen && setIsDokumenModalOpen(false)}
-        >
-          <div
-            className="relative w-full max-w-lg rounded-none bg-white dark:bg-[#001438] p-6 sm:p-7 shadow-none animate-in zoom-in-95 duration-200 border border-[#00296E]/20 dark:border-white/10 my-8 text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header */}
-            <div className="flex items-center justify-between pb-4 border-b border-[#00296E]/15 dark:border-white/10">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-none bg-sky-50 dark:bg-sky-950/40 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center border border-sky-100 dark:border-sky-800/40">
-                  <FileText className="w-5 h-5 text-[#0094E0] dark:text-[#38BDF8]" />
-                </div>
-                <div>
-                  <h3 className="text-base font-extrabold text-[#00296E] dark:text-white">
-                    {editingDokumen ? "Edit Dokumen Organisasi" : "Tambah Dokumen Organisasi"}
-                  </h3>
-                  <p className="text-xs text-slate-400 dark:text-slate-400">
-                    Berkas resmi yang dapat diunduh publik di halaman Profil HIMASI
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                disabled={savingDokumen}
-                onClick={() => setIsDokumenModalOpen(false)}
-                className="p-1.5 rounded-none text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Form */}
-            <form onSubmit={handleSaveDokumen} className="mt-5 space-y-4">
+      <DashboardModal
+        open={isDokumenModalOpen}
+        onClose={() => setIsDokumenModalOpen(false)}
+        busy={savingDokumen}
+        size="lg"
+        icon={
+          <div className="w-10 h-10 rounded-none bg-sky-50 dark:bg-sky-950/40 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center border border-sky-100 dark:border-sky-800/40">
+            <FileText className="w-5 h-5 text-[#0094E0] dark:text-[#38BDF8]" />
+          </div>
+        }
+        title={editingDokumen ? "Edit Dokumen Organisasi" : "Tambah Dokumen Organisasi"}
+        subtitle="Berkas resmi yang dapat diunduh publik di halaman Profil HIMASI"
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={savingDokumen || uploadingPdf}
+              onClick={() => setIsDokumenModalOpen(false)}
+              className="px-4 py-2.5 rounded-none border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="dashboard-dokumen-form"
+              disabled={savingDokumen || uploadingPdf || !formDokumenFileUrl}
+              className="px-5 py-2.5 rounded-none bg-[#00296E] dark:bg-[#38BDF8] hover:bg-[#001f54] dark:hover:bg-[#0284C7] text-white dark:text-[#001740] text-xs font-bold transition-all shadow-none flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            >
+              {savingDokumen ? (
+                <>
+                  <ArrowsClockwise className="w-3.5 h-3.5 animate-spin text-white dark:text-[#001740]" />
+                  <span>Menyimpan...</span>
+                </>
+              ) : (
+                <>
+                  <Check className="w-3.5 h-3.5 text-[#38BDF8] dark:text-[#001740]" />
+                  <span>{editingDokumen ? "Simpan Perubahan" : "Terbitkan Dokumen"}</span>
+                </>
+              )}
+            </button>
+          </>
+        }
+      >
+            <form id="dashboard-dokumen-form" onSubmit={handleSaveDokumen} className="space-y-4">
               {/* Judul Dokumen */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
@@ -4888,56 +4920,52 @@ NOTIFY pgrst, 'reload schema';`;
                 )}
               </div>
 
-              {/* Action Buttons */}
-              <div className="pt-3 border-t border-[#00296E]/15 dark:border-white/10 flex items-center justify-end gap-2.5">
-                <button
-                  type="button"
-                  disabled={savingDokumen || uploadingPdf}
-                  onClick={() => setIsDokumenModalOpen(false)}
-                  className="px-4 py-2.5 rounded-none border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingDokumen || uploadingPdf || !formDokumenFileUrl}
-                  className="px-5 py-2.5 rounded-none bg-[#00296E] dark:bg-[#38BDF8] hover:bg-[#001f54] dark:hover:bg-[#0284C7] text-white dark:text-[#001740] text-xs font-bold transition-all shadow-none flex items-center gap-2 cursor-pointer disabled:opacity-50"
-                >
-                  {savingDokumen ? (
-                    <>
-                      <ArrowsClockwise className="w-3.5 h-3.5 animate-spin text-white dark:text-[#001740]" />
-                      <span>Menyimpan...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-[#38BDF8] dark:text-[#001740]" />
-                      <span>{editingDokumen ? "Simpan Perubahan" : "Terbitkan Dokumen"}</span>
-                    </>
-                  )}
-                </button>
-              </div>
             </form>
-          </div>
-        </div>
-      )}
+      </DashboardModal>
 
       {/* POPUP MODAL: KONFIRMASI HAPUS DOKUMEN ORGANISASI */}
-      {dokumenToDelete && (
-        <div
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-          onClick={() => !deletingDokumen && setDokumenToDelete(null)}
-        >
-          <div
-            className="relative w-full max-w-sm rounded-none bg-white dark:bg-[#001438] p-6 shadow-none animate-in zoom-in-95 duration-200 border border-[#00296E]/20 dark:border-white/10 text-center text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
+      <DashboardModal
+        open={!!dokumenToDelete}
+        onClose={() => setDokumenToDelete(null)}
+        variant="konfirmasi"
+        busy={deletingDokumen}
+        title="Hapus Dokumen Organisasi?"
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={deletingDokumen}
+              onClick={() => setDokumenToDelete(null)}
+              className="flex-1 py-2.5 rounded-none border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={deletingDokumen}
+              onClick={handleConfirmDeleteDokumen}
+              className="flex-1 py-2.5 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              {deletingDokumen ? (
+                <>
+                  <ArrowsClockwise className="w-3.5 h-3.5 animate-spin" />
+                  <span>Menghapus...</span>
+                </>
+              ) : (
+                <>
+                  <Trash className="w-3.5 h-3.5" />
+                  <span>Ya, Hapus</span>
+                </>
+              )}
+            </button>
+          </>
+        }
+      >
+        {dokumenToDelete && (
+          <div className="text-center">
             <div className="w-12 h-12 rounded-none bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50 flex items-center justify-center mx-auto mb-4">
               <Trash className="w-6 h-6" />
             </div>
-
-            <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-              Hapus Dokumen Organisasi?
-            </h3>
 
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
               Anda akan menghapus dokumen berikut dari daftar publik:
@@ -4964,73 +4992,46 @@ NOTIFY pgrst, 'reload schema';`;
             <div className="mt-4 p-2.5 rounded-none bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-[11px] font-medium text-left">
               Dokumen ini tidak akan bisa diunduh lagi oleh pengunjung di halaman Profil HIMASI.
             </div>
-
-            <div className="mt-6 flex items-center gap-2.5">
-              <button
-                type="button"
-                disabled={deletingDokumen}
-                onClick={() => setDokumenToDelete(null)}
-                className="flex-1 py-2.5 rounded-none border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={deletingDokumen}
-                onClick={handleConfirmDeleteDokumen}
-                className="flex-1 py-2.5 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                {deletingDokumen ? (
-                  <>
-                    <ArrowsClockwise className="w-3.5 h-3.5 animate-spin" />
-                    <span>Menghapus...</span>
-                  </>
-                ) : (
-                  <>
-                    <Trash className="w-3.5 h-3.5" />
-                    <span>Ya, Hapus</span>
-                  </>
-                )}
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+        )}
+      </DashboardModal>
 
       {/* POPUP MODAL: TAMBAH KEGIATAN BARU */}
-      {isTambahKegiatanModalOpen && (
-        <div
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-          onClick={() => setIsTambahKegiatanModalOpen(false)}
-        >
-          <div
-            className="relative w-full max-w-md rounded-none bg-white dark:bg-[#001438] p-6 sm:p-7 shadow-none animate-in zoom-in-95 duration-200 border border-[#00296E]/20 dark:border-white/10 text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-4 border-b border-[#00296E]/15 dark:border-white/10">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-none bg-sky-100 dark:bg-sky-950/40 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center border border-sky-200 dark:border-sky-800/40">
-                  <CalendarBlank className="w-5 h-5 text-[#0094E0] dark:text-[#38BDF8]" />
-                </div>
-                <div>
-                  <h3 className="text-base font-extrabold text-[#00296E] dark:text-white">
-                    Tambah Kegiatan Baru
-                  </h3>
-                  <p className="text-xs text-slate-400 dark:text-slate-400">
-                    Masukkan nama kegiatan, tanggal, dan jam
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsTambahKegiatanModalOpen(false)}
-                className="p-1.5 rounded-none text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSimpanKegiatan} className="mt-5 space-y-4">
+      <DashboardModal
+        open={isTambahKegiatanModalOpen}
+        onClose={() => setIsTambahKegiatanModalOpen(false)}
+        busy={savingKegiatan}
+        size="md"
+        icon={
+          <div className="w-9 h-9 rounded-none bg-sky-100 dark:bg-sky-950/40 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center border border-sky-200 dark:border-sky-800/40">
+            <CalendarBlank className="w-5 h-5 text-[#0094E0] dark:text-[#38BDF8]" />
+          </div>
+        }
+        title="Tambah Kegiatan Baru"
+        subtitle="Masukkan nama kegiatan, tanggal, dan jam"
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={savingKegiatan}
+              onClick={() => setIsTambahKegiatanModalOpen(false)}
+              className="px-4 py-2.5 rounded-none text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="dashboard-kegiatan-form"
+              disabled={savingKegiatan}
+              className="px-5 py-2.5 rounded-none bg-[#00296E] dark:bg-[#38BDF8] hover:bg-[#001f54] dark:hover:bg-[#0284C7] text-white dark:text-[#001740] text-xs font-bold transition-all shadow-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <Check className="w-4 h-4 text-[#38BDF8] dark:text-[#001740]" />
+              <span>Simpan & Pilih Kegiatan</span>
+            </button>
+          </>
+        }
+      >
+            <form id="dashboard-kegiatan-form" onSubmit={handleSimpanKegiatan} className="space-y-4">
               {/* Field 1: Nama Kegiatan */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
@@ -5077,52 +5078,55 @@ NOTIFY pgrst, 'reload schema';`;
                   Format waktu akan otomatis dicetak pada lembar rekap PDF ber-kop surat.
                 </p>
               </div>
-
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#00296E]/15 dark:border-white/10">
-                <button
-                  type="button"
-                  onClick={() => setIsTambahKegiatanModalOpen(false)}
-                  className="px-4 py-2.5 rounded-none text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2.5 rounded-none bg-[#00296E] dark:bg-[#38BDF8] hover:bg-[#001f54] dark:hover:bg-[#0284C7] text-white dark:text-[#001740] text-xs font-bold transition-all shadow-none flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Check className="w-4 h-4 text-[#38BDF8] dark:text-[#001740]" />
-                  <span>Simpan & Pilih Kegiatan</span>
-                </button>
-              </div>
             </form>
-          </div>
-        </div>
-      )}
+      </DashboardModal>
 
       {/* MODAL 3: KONFIRMASI HAPUS KEGIATAN (Z-[100] SELALU DI ATAS) */}
-      {kegiatanToDelete && (
-        <div
-          className="no-print fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-          onClick={() => !deletingKegiatan && setKegiatanToDelete(null)}
-        >
-          <div
-            className="relative w-full max-w-md rounded-none bg-white dark:bg-[#001438] p-6 sm:p-7 shadow-none animate-in zoom-in-95 duration-200 border border-[#00296E]/20 dark:border-white/10 text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center gap-3.5 pb-4 border-b border-[#00296E]/15 dark:border-white/10">
-              <div className="w-11 h-11 rounded-none bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 border border-rose-100 dark:border-rose-900/40">
-                <Trash className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                  Hapus Agenda Kegiatan?
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Tindakan ini permanen dan tidak dapat dibatalkan
-                </p>
-              </div>
-            </div>
-
+      <DashboardModal
+        open={!!kegiatanToDelete}
+        onClose={() => setKegiatanToDelete(null)}
+        variant="konfirmasi"
+        size="md"
+        busy={deletingKegiatan}
+        icon={
+          <div className="w-11 h-11 rounded-none bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 border border-rose-100 dark:border-rose-900/40">
+            <Trash className="w-6 h-6" />
+          </div>
+        }
+        title="Hapus Agenda Kegiatan?"
+        subtitle="Tindakan ini permanen dan tidak dapat dibatalkan"
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={deletingKegiatan}
+              onClick={() => setKegiatanToDelete(null)}
+              className="px-4 py-2.5 rounded-none text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={deletingKegiatan}
+              onClick={handleConfirmDeleteKegiatan}
+              className="px-5 py-2.5 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              {deletingKegiatan ? (
+                <>
+                  <ArrowsClockwise className="w-4 h-4 animate-spin text-white" />
+                  <span>Menghapus...</span>
+                </>
+              ) : (
+                <>
+                  <Trash className="w-4 h-4 text-rose-200" />
+                  <span>Ya, Hapus Kegiatan</span>
+                </>
+              )}
+            </button>
+          </>
+        }
+      >
+        {kegiatanToDelete && (
             <div className="mt-4 p-4 rounded-none bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-900/50 text-xs space-y-1.5">
               <p className="text-slate-600 dark:text-slate-300 font-medium">
                 Anda akan menghapus kegiatan:
@@ -5137,63 +5141,55 @@ NOTIFY pgrst, 'reload schema';`;
                 Seluruh catatan presensi scan QR pengurus untuk kegiatan ini juga akan dihapus dari sistem.
               </p>
             </div>
-
-            <div className="flex items-center justify-end gap-2.5 pt-4 mt-2">
-              <button
-                type="button"
-                disabled={deletingKegiatan}
-                onClick={() => setKegiatanToDelete(null)}
-                className="px-4 py-2.5 rounded-none text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={deletingKegiatan}
-                onClick={handleConfirmDeleteKegiatan}
-                className="px-5 py-2.5 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                {deletingKegiatan ? (
-                  <>
-                    <ArrowsClockwise className="w-4 h-4 animate-spin text-white" />
-                    <span>Menghapus...</span>
-                  </>
-                ) : (
-                  <>
-                    <Trash className="w-4 h-4 text-rose-200" />
-                    <span>Ya, Hapus Kegiatan</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+        )}
+      </DashboardModal>
 
       {/* MODAL 3B: KONFIRMASI HAPUS ASPIRASI (Z-[100]) */}
-      {aspirasiToDelete && (
-        <div
-          className="no-print fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-          onClick={() => !deletingAspirasi && setAspirasiToDelete(null)}
-        >
-          <div
-            className="relative w-full max-w-md rounded-none bg-white dark:bg-[#001438] p-6 sm:p-7 shadow-none animate-in zoom-in-95 duration-200 border border-[#00296E]/20 dark:border-white/10 text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center gap-3.5 pb-4 border-b border-[#00296E]/15 dark:border-white/10">
-              <div className="w-11 h-11 rounded-none bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 border border-rose-100 dark:border-rose-900/40">
-                <Trash className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                  Hapus Catatan Aspirasi?
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Data aspirasi akan dihapus permanen dari sistem
-                </p>
-              </div>
-            </div>
-
+      <DashboardModal
+        open={!!aspirasiToDelete}
+        onClose={() => setAspirasiToDelete(null)}
+        variant="konfirmasi"
+        size="md"
+        busy={deletingAspirasi}
+        icon={
+          <div className="w-11 h-11 rounded-none bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 border border-rose-100 dark:border-rose-900/40">
+            <Trash className="w-6 h-6" />
+          </div>
+        }
+        title="Hapus Catatan Aspirasi?"
+        subtitle="Data aspirasi akan dihapus permanen dari sistem"
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={deletingAspirasi}
+              onClick={() => setAspirasiToDelete(null)}
+              className="px-4 py-2.5 rounded-none text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={deletingAspirasi}
+              onClick={handleConfirmDeleteAspirasi}
+              className="px-5 py-2.5 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              {deletingAspirasi ? (
+                <>
+                  <ArrowsClockwise className="w-4 h-4 animate-spin text-white" />
+                  <span>Menghapus...</span>
+                </>
+              ) : (
+                <>
+                  <Trash className="w-4 h-4 text-rose-200" />
+                  <span>Ya, Hapus Aspirasi</span>
+                </>
+              )}
+            </button>
+          </>
+        }
+      >
+        {aspirasiToDelete && (
             <div className="mt-4 p-4 rounded-none bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-900/50 text-xs space-y-1.5">
               <p className="text-slate-600 dark:text-slate-300 font-medium">
                 Pengirim: <strong className="text-slate-900 dark:text-white">{aspirasiToDelete.email}</strong> (Angkatan {aspirasiToDelete.angkatan})
@@ -5202,38 +5198,8 @@ NOTIFY pgrst, 'reload schema';`;
                 &ldquo;{aspirasiToDelete.pesan}&rdquo;
               </p>
             </div>
-
-            <div className="flex items-center justify-end gap-2.5 pt-4 mt-2">
-              <button
-                type="button"
-                disabled={deletingAspirasi}
-                onClick={() => setAspirasiToDelete(null)}
-                className="px-4 py-2.5 rounded-none text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={deletingAspirasi}
-                onClick={handleConfirmDeleteAspirasi}
-                className="px-5 py-2.5 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                {deletingAspirasi ? (
-                  <>
-                    <ArrowsClockwise className="w-4 h-4 animate-spin text-white" />
-                    <span>Menghapus...</span>
-                  </>
-                ) : (
-                  <>
-                    <Trash className="w-4 h-4 text-rose-200" />
-                    <span>Ya, Hapus Aspirasi</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+        )}
+      </DashboardModal>
 
       {/* COMMAND PALETTE POPUP MODAL (CTRL + K / CMD + K - Tahap 3) */}
       <CommandPalette
