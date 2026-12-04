@@ -61,6 +61,7 @@ import {
   fetchFiturUtamaFromSupabase,
   FITUR_UTAMA_UPDATE_EVENT,
 } from "@/lib/constants/fitur-utama";
+import { ambilPengurusPublik } from "@/lib/supabase/pengurus-publik";
 
 // URL Video YouTube Company Profile HIMASI (Ganti link di sini sesuai kebutuhan)
 const YOUTUBE_VIDEO_URL = "https://youtu.be/ChpVoTLy36k";
@@ -261,23 +262,20 @@ export default function Home() {
 
   const fetchPengurusData = useCallback(async () => {
     try {
-      const { data, error } = await supabase
-        .from("pengurus")
-        .select("*")
-        .order("created_at", { ascending: true });
+      const { data, error } = await ambilPengurusPublik();
 
       if (error) throw error;
 
       const activeRows = (data ?? []).filter((row: any) => row.is_active !== false);
       const mapped: PengurusMember[] = activeRows.map((row: any) => ({
         id: String(row.id),
-        nim: row.nim || "",
+        nim: "",
         nama: row.nama || "",
         jabatan: row.jabatan || "",
         divisi: (row.divisi || "").trim().toUpperCase(),
-        qrToken: row.qr_token || "",
+        qrToken: "",
         image: row.foto_url || "",
-        email: row.email || "",
+        email: "",
         urutan: row.urutan != null ? Number(row.urutan) : undefined,
       }));
       setPengurusList(sortKabinetHomepage(mapped));

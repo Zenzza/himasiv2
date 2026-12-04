@@ -288,6 +288,8 @@ export async function submitApresiasiMahasiswa(
         message: "Pengajuan prestasi Anda berhasil dikirimkan ke cloud dan akan segera diverifikasi oleh pengurus HIMASI!",
       };
     }
+    // ditolak database: jangan pura-pura terkirim
+    if (error.code === "P0001") return { success: false, message: error.message };
   } catch (err) {
     console.warn("Gagal simpan ke Supabase, menyimpan ke antrean lokal browser:", err);
   }

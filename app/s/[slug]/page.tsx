@@ -14,6 +14,7 @@ import {
 } from "@phosphor-icons/react";
 import { type ShortLinkItem } from "@/lib/types/shortlink";
 import { getShortLinkBySlug, incrementShortLinkClicks } from "@/lib/supabase/shortlink";
+import { urlWebAman } from "@/lib/utils/url-aman";
 
 interface PageProps {
   params?: Promise<{ slug: string }>;
@@ -49,6 +50,14 @@ export default function ShortLinkRedirectPage({ params }: PageProps) {
           return;
         }
 
+        // data bisa ditulis lewat API, jadi skema dicek lagi di sini sebelum dialihkan
+        const tujuan = urlWebAman(item.original_url);
+        if (!tujuan) {
+          setIsNotFound(true);
+          setLoading(false);
+          return;
+        }
+
         setShortLink(item);
 
         if (!item.is_active) {
@@ -64,7 +73,7 @@ export default function ShortLinkRedirectPage({ params }: PageProps) {
 
         // Pengalihan instan
         if (typeof window !== "undefined") {
-          window.location.replace(item.original_url);
+          window.location.replace(tujuan);
         }
       } catch (err) {
         console.error("[shortlink-redirect] Terjadi kesalahan:", err);

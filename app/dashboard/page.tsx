@@ -726,6 +726,7 @@ export default function DashboardPage() {
   // Data Peserta / Pengurus State (Dynamic CRUD dengan Supabase)
   const [pengurusList, setPengurusList] = useState<PengurusMember[]>(DAFTAR_PENGURUS_HIMASI);
   const [loadingPengurus, setLoadingPengurus] = useState(false);
+  const [pengurusDariDatabase, setPengurusDariDatabase] = useState(false);
   const pengurusListRef = useRef<PengurusMember[]>(pengurusList);
 
   useEffect(() => {
@@ -1068,7 +1069,7 @@ export default function DashboardPage() {
           nama: row.nama,
           jabatan: row.jabatan,
           divisi: (row.divisi || "").trim().toUpperCase(),
-          qrToken: row.qr_token || row.qrToken || generateQrToken(row.nim, row.nama),
+          qrToken: row.qr_token || row.qrToken || "",
           image: row.foto_url || row.image || FOTO_DEFAULT,
           email: row.email || `${row.nim}@mahasiswa.atmaluhur.ac.id`,
           urutan: row.urutan != null ? Number(row.urutan) : undefined,
@@ -1081,7 +1082,7 @@ export default function DashboardPage() {
           nama: p.nama,
           jabatan: p.jabatan,
           divisi: p.divisi,
-          qr_token: p.qrToken,
+          qr_token: generateQrToken(p.nim), // token bawaan terbaca publik, jangan disimpan
           foto_url: p.image,
           email: p.email,
           urutan: p.urutan || 0,
@@ -1099,7 +1100,7 @@ export default function DashboardPage() {
             nama: row.nama,
             jabatan: row.jabatan,
             divisi: (row.divisi || "").trim().toUpperCase(),
-            qrToken: row.qr_token || generateQrToken(row.nim, row.nama),
+            qrToken: row.qr_token || "",
             image: row.foto_url || FOTO_DEFAULT,
             email: row.email || `${row.nim}@mahasiswa.atmaluhur.ac.id`,
             urutan: row.urutan != null ? Number(row.urutan) : undefined,
@@ -1115,6 +1116,7 @@ export default function DashboardPage() {
 
     if (loaded.length > 0) {
       setPengurusList(sortPengurusMembers(loaded));
+      setPengurusDariDatabase(loaded !== DAFTAR_PENGURUS_HIMASI);
     }
     setLoadingPengurus(false);
   }, []);
@@ -1505,7 +1507,7 @@ export default function DashboardPage() {
     setFormPengurusJabatan(member.jabatan);
     setFormPengurusEmail(member.email || `${member.nim}@mahasiswa.atmaluhur.ac.id`);
     setFormPengurusImage(member.image || FOTO_DEFAULT);
-    setFormPengurusToken(member.qrToken || generateQrToken(member.nim, member.nama));
+    setFormPengurusToken(member.qrToken || generateQrToken(member.nim));
     setFormPengurusUrutan(member.urutan != null ? member.urutan : 0);
     setIsPengurusModalOpen(true);
   };
@@ -1628,7 +1630,7 @@ export default function DashboardPage() {
     const cleanJabatan = formPengurusJabatan.trim() || `Pengurus ${cleanDivisi}`;
     const cleanEmail = formPengurusEmail.trim() || `${cleanNim}@mahasiswa.atmaluhur.ac.id`;
     const cleanImage = formPengurusImage.trim() || FOTO_DEFAULT;
-    const cleanToken = formPengurusToken.trim() || generateQrToken(cleanNim, cleanNama);
+    const cleanToken = formPengurusToken.trim() || generateQrToken(cleanNim);
     const cleanUrutan = formPengurusUrutan > 0 ? formPengurusUrutan : undefined;
 
     // Cek duplikasi NIM
@@ -2029,357 +2031,12 @@ export default function DashboardPage() {
     }
   };
 
-  // 13. Copy SQL Script
-  const sqlScriptContent = `-- ====================================================================
--- SKEMA LENGKAP DATABASE SUPABASE HIMASI ISB ATMA LUHUR
--- Kabinet REKSABUDAYA - Sistem Absensi QR, Rekap Kegiatan, & Portal Pengurus
--- ====================================================================
-
--- 1. EXTENSIONS
-CREATE EXTENSION IF NOT EXISTS "pgcrypto";
-
--- 2. TABEL: kegiatan_absensi (Master Data Agenda Kegiatan)
-CREATE TABLE IF NOT EXISTS public.kegiatan_absensi (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    nama_kegiatan TEXT NOT NULL,
-    tanggal DATE NOT NULL DEFAULT CURRENT_DATE,
-    jam TEXT NOT NULL DEFAULT '09:00 WIB',
-    keterangan TEXT,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE INDEX IF NOT EXISTS idx_kegiatan_absensi_tanggal ON public.kegiatan_absensi(tanggal DESC);
-CREATE INDEX IF NOT EXISTS idx_kegiatan_absensi_nama ON public.kegiatan_absensi(nama_kegiatan);
-
--- 3. TABEL: absensi_log (Riwayat Presensi Pengurus saat Scan QR)
-CREATE TABLE IF NOT EXISTS public.absensi_log (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    nama_pengurus TEXT NOT NULL,
-    nim TEXT NOT NULL,
-    divisi TEXT NOT NULL,
-    nama_kegiatan TEXT NOT NULL,
-    waktu_scan TIMESTAMPTZ NOT NULL DEFAULT now(),
-    status TEXT NOT NULL DEFAULT 'Hadir' CHECK (status IN ('Hadir', 'Terlambat')),
-    catatan TEXT,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE INDEX IF NOT EXISTS idx_absensi_log_kegiatan ON public.absensi_log(nama_kegiatan);
-CREATE INDEX IF NOT EXISTS idx_absensi_log_nim ON public.absensi_log(nim);
-CREATE INDEX IF NOT EXISTS idx_absensi_log_waktu ON public.absensi_log(waktu_scan DESC);
-
--- 4. TABEL: aspirasi (Kotak Aspirasi Mahasiswa)
-CREATE TABLE IF NOT EXISTS public.aspirasi (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    email TEXT NOT NULL,
-    angkatan TEXT NOT NULL,
-    pesan TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'baru' CHECK (status IN ('baru', 'diproses', 'selesai')),
-    catatan_pengurus TEXT,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE INDEX IF NOT EXISTS idx_aspirasi_status ON public.aspirasi(status);
-CREATE INDEX IF NOT EXISTS idx_aspirasi_created ON public.aspirasi(created_at DESC);
-
--- 5. TABEL: pengurus (Master Data Peserta / Anggota HIMASI & QR Token)
-CREATE TABLE IF NOT EXISTS public.pengurus (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    nim TEXT UNIQUE NOT NULL,
-    nama TEXT NOT NULL,
-    jabatan TEXT NOT NULL,
-    divisi TEXT NOT NULL,
-    qr_token TEXT UNIQUE NOT NULL,
-    foto_url TEXT,
-    urutan INT DEFAULT 0,
-    email TEXT,
-    is_active BOOLEAN NOT NULL DEFAULT true,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-ALTER TABLE public.pengurus ADD COLUMN IF NOT EXISTS urutan INT DEFAULT 0;
-
-CREATE INDEX IF NOT EXISTS idx_pengurus_nim ON public.pengurus(nim);
-CREATE INDEX IF NOT EXISTS idx_pengurus_divisi ON public.pengurus(divisi);
-
--- 6. HAK AKSES API & IZIN PERANGKAT (GRANT & RLS)
-GRANT ALL ON TABLE public.kegiatan_absensi TO anon, authenticated, service_role;
-GRANT ALL ON TABLE public.absensi_log TO anon, authenticated, service_role;
-GRANT ALL ON TABLE public.aspirasi TO anon, authenticated, service_role;
-GRANT ALL ON TABLE public.pengurus TO anon, authenticated, service_role;
-
-ALTER TABLE public.kegiatan_absensi DISABLE ROW LEVEL SECURITY;
-ALTER TABLE public.absensi_log DISABLE ROW LEVEL SECURITY;
-ALTER TABLE public.aspirasi DISABLE ROW LEVEL SECURITY;
-ALTER TABLE public.pengurus DISABLE ROW LEVEL SECURITY;
-
--- 7. SUPABASE STORAGE BUCKET: foto-pengurus & foto-berita (Penyimpanan Berkas)
-INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types) 
-VALUES 
-    ('foto-pengurus', 'foto-pengurus', true, 5242880, ARRAY['image/jpeg', 'image/png', 'image/webp']),
-    ('foto-berita', 'foto-berita', true, 10485760, ARRAY['image/jpeg', 'image/png', 'image/webp'])
-ON CONFLICT (id) DO UPDATE SET 
-    public = true;
-
--- Hapus kebijakan lama jika ada untuk pembaruan
-DROP POLICY IF EXISTS "Public Access Foto Pengurus" ON storage.objects;
-DROP POLICY IF EXISTS "Upload Foto Pengurus" ON storage.objects;
-DROP POLICY IF EXISTS "Update Foto Pengurus" ON storage.objects;
-DROP POLICY IF EXISTS "Delete Foto Pengurus" ON storage.objects;
-DROP POLICY IF EXISTS "Public Read Foto Pengurus" ON storage.objects;
-DROP POLICY IF EXISTS "Authenticated Upload Foto Pengurus" ON storage.objects;
-DROP POLICY IF EXISTS "Authenticated Update Foto Pengurus" ON storage.objects;
-DROP POLICY IF EXISTS "Authenticated Delete Foto Pengurus" ON storage.objects;
-DROP POLICY IF EXISTS "Public Read Storage Objects" ON storage.objects;
-DROP POLICY IF EXISTS "Authenticated Upload Storage Objects" ON storage.objects;
-
--- Kebijakan Hak Akses Aman (Hardened Security):
--- a. Semua orang (Public) HANYA BISA MELIHAT foto profil & berita (Read-Only)
-CREATE POLICY "Public Read Storage Objects" 
-ON storage.objects FOR SELECT 
-TO public
-USING (bucket_id IN ('foto-pengurus', 'foto-berita'));
-
--- b. HANYA PENGURUS TERAUTENTIKASI (Login) yang dapat mengunggah berkas foto
--- "Authenticated Upload Storage Objects": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
-
--- c. HANYA PENGURUS TERAUTENTIKASI yang dapat memperbarui berkas foto
--- "Authenticated Update Foto Pengurus": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
-
--- d. HANYA PENGURUS TERAUTENTIKASI yang dapat menghapus berkas foto
--- "Authenticated Delete Foto Pengurus": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
-
--- 8. TABEL DOKUMEN ORGANISASI & STORAGE BUCKET
-CREATE TABLE IF NOT EXISTS public.dokumen_organisasi (
-  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
-  judul TEXT NOT NULL,
-  deskripsi TEXT NOT NULL,
-  file_url TEXT NOT NULL,
-  file_name TEXT NOT NULL,
-  file_size TEXT,
-  urutan INT DEFAULT 0,
-  created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-  updated_at TIMESTAMPTZ DEFAULT now() NOT NULL
-);
-
-GRANT ALL ON TABLE public.dokumen_organisasi TO anon, authenticated, service_role;
-ALTER TABLE public.dokumen_organisasi DISABLE ROW LEVEL SECURITY;
-
-INSERT INTO public.dokumen_organisasi (id, judul, deskripsi, file_url, file_name, file_size, urutan)
-VALUES
-  ('doc-1', 'AD HIMASI', 'Anggaran Dasar HIMASI ISB Atma Luhur', '/documents/AD-ART-HIMASI-AtmaLuhur.pdf', 'AD-ART-HIMASI-AtmaLuhur.pdf', '1.2 MB', 1),
-  ('doc-2', 'ART HIMASI', 'Anggaran Rumah Tangga HIMASI ISB Atma Luhur', '/documents/BPPK-Pedoman-Pengurus-HIMASI.pdf', 'BPPK-Pedoman-Pengurus-HIMASI.pdf', '1.8 MB', 2),
-  ('doc-3', 'SK Kepengurusan', 'SK Kepengurusan HIMASI ISB Atma Luhur', '/documents/SK-Kepengurusan-HIMASI-AtmaLuhur.pdf', 'SK-Kepengurusan-HIMASI-AtmaLuhur.pdf', '850 KB', 3)
-ON CONFLICT (id) DO NOTHING;
-
-INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-VALUES ('dokumen-organisasi', 'dokumen-organisasi', true, 26214400, ARRAY['application/pdf'])
-ON CONFLICT (id) DO UPDATE SET public = true;
-
-DROP POLICY IF EXISTS "Public Read Dokumen Organisasi" ON storage.objects;
-DROP POLICY IF EXISTS "Public Upload Dokumen Organisasi" ON storage.objects;
-DROP POLICY IF EXISTS "Public Update Dokumen Organisasi" ON storage.objects;
-DROP POLICY IF EXISTS "Public Delete Dokumen Organisasi" ON storage.objects;
-
-CREATE POLICY "Public Read Dokumen Organisasi" 
-ON storage.objects FOR SELECT 
-TO public
-USING (bucket_id = 'dokumen-organisasi');
-
--- "Public Upload Dokumen Organisasi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
-
--- "Public Update Dokumen Organisasi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
-
--- "Public Delete Dokumen Organisasi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
-
--- 9. TABEL AGENDA KALENDER & SEED DATA
-CREATE TABLE IF NOT EXISTS public.agenda_kalender (
-  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
-  tanggal_mulai DATE NOT NULL,
-  tanggal_selesai DATE,
-  judul TEXT NOT NULL,
-  kategori TEXT NOT NULL DEFAULT 'HIMASI',
-  waktu TEXT NOT NULL DEFAULT 'Sepanjang Hari',
-  lokasi TEXT NOT NULL DEFAULT 'Kampus ISB Atma Luhur',
-  deskripsi TEXT,
-  created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-  updated_at TIMESTAMPTZ DEFAULT now() NOT NULL
-);
-
-GRANT ALL ON TABLE public.agenda_kalender TO anon, authenticated, service_role;
-ALTER TABLE public.agenda_kalender DISABLE ROW LEVEL SECURITY;
-
-INSERT INTO public.agenda_kalender (id, tanggal_mulai, tanggal_selesai, judul, kategori, waktu, lokasi, deskripsi)
-VALUES
-  ('evt-sep-09', '2026-09-09', '2026-09-10', 'Ujian Sidang Skripsi & Tugas Akhir Gelombang I', 'Akademik', '08.30 - 16.00 WIB', 'Ruang Sidang Utama Lt. 2 ISB Atma Luhur', 'Pelaksanaan ujian sidang skripsi dan tugas akhir tahap 1 bagi mahasiswa tingkat akhir prodi Sistem Informasi.'),
-  ('evt-sep-14', '2026-09-14', NULL, 'Awal Perkuliahan Efektif Semester Ganjil 2026/2027', 'Akademik', '07.30 - 17.00 WIB', 'Seluruh Ruang Kelas Sistem Informasi ISB Atma Luhur', 'Dimulainya perkuliahan tatap muka minggu ke-1 seluruh mata kuliah prodi Sistem Informasi.'),
-  ('evt-sep-25', '2026-09-25', NULL, 'Malam Keakraban (MAKRAB) & Inaugurasi HIMASI 2026', 'HIMASI', '16.00 - 22.00 WIB', 'Auditorium & Lapangan Utama ISB Atma Luhur', 'Temu akrab mahasiswa baru bersama BPH & seluruh divisi HIMASI untuk menjalin sinergi.'),
-  ('evt-sep-29', '2026-09-29', NULL, 'HIMASI Tech Talk: Road to Cloud Engineer & AI Frontier', 'HIMASI', '13.30 - 16.30 WIB', 'Lab Komputer Cloud & Live Streaming YouTube HIMASI', 'Seminar teknologi komputasi awan dan rekayasa AI bersama alumni praktisi industri.'),
-  ('evt-aug-17', '2026-08-17', NULL, 'Upacara Peringatan HUT Kemerdekaan RI ke-81', 'Libur', '07.30 - 10.00 WIB', 'Lapangan Upacara ISB Atma Luhur', 'Upacara bendera peringatan kemerdekaan Republik Indonesia dan festival lomba kampus.'),
-  ('evt-aug-24', '2026-08-24', NULL, 'Masa Pengisian & Revisi KRS Online Semester Ganjil', 'Akademik', '09.00 - 23.59 WIB', 'Portal SIAKAD Online Atma Luhur', 'Konsultasi dosen pembimbing akademik (PA) dan penguncian jadwal rencana studi.'),
-  ('evt-oct-05', '2026-10-05', NULL, 'HIMASI Coding Clinic: Algoritma & Basis Data Relasional', 'HIMASI', '15.30 - 17.30 WIB', 'Lab Pemrograman Web Lt. 3', 'Sesi tutorial intensif dan bimbingan praktikum koding bersama tutor sebaya berprestasi HIMASI.'),
-  ('evt-oct-15', '2026-10-15', NULL, 'Batas Akhir Verifikasi Dispensasi Kuliah & Delegasi Lomba', 'Akademik', '16.00 WIB', 'Sekretariat Prodi Sistem Informasi', 'Batas akhir penyerahan berkas verifikasi dispensasi lomba akademik dan program magang bersertifikat MBKM.'),
-  ('evt-oct-26', '2026-10-26', '2026-10-31', 'Ujian Tengah Semester (UTS) Ganjil 2026/2027', 'Akademik', '08.00 - 16.00 WIB', 'Ruang Ujian Terpadu Kampus Atma Luhur', 'Pekan evaluasi tengah semester untuk seluruh mata kuliah teori dan praktikum sistem informasi.')
-ON CONFLICT (id) DO NOTHING;
-
--- 10. TABEL APRESIA-SI (SHOWCASE & SUBMISI MAHASISWA)
-CREATE TABLE IF NOT EXISTS public.apresiasi_showcase (
-  id BIGSERIAL PRIMARY KEY,
-  title TEXT NOT NULL,
-  category TEXT NOT NULL DEFAULT 'karya',
-  category_label TEXT,
-  badge TEXT,
-  student_name TEXT NOT NULL,
-  team_members TEXT,
-  nim TEXT,
-  batch TEXT DEFAULT '2024',
-  organizer_or_company TEXT,
-  level TEXT DEFAULT 'Nasional',
-  description TEXT NOT NULL,
-  full_story TEXT,
-  mentor_or_lecturer TEXT,
-  image TEXT DEFAULT 'https://images.unsplash.com/photo-1531403009284-440f080d1e12?q=80&w=800&auto=format&fit=crop',
-  live_url TEXT,
-  github_url TEXT,
-  proof_url TEXT,
-  likes INT DEFAULT 0,
-  featured BOOLEAN DEFAULT false,
-  created_at TIMESTAMPTZ DEFAULT now() NOT NULL
-);
-
-ALTER TABLE public.apresiasi_showcase ENABLE ROW LEVEL SECURITY;
-GRANT ALL ON TABLE public.apresiasi_showcase TO anon, authenticated, service_role;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;
-
-DROP POLICY IF EXISTS "Publik dapat melihat showcase apresiasi" ON public.apresiasi_showcase;
-CREATE POLICY "Publik dapat melihat showcase apresiasi" ON public.apresiasi_showcase FOR SELECT USING (true);
-DROP POLICY IF EXISTS "Pengurus dapat mengelola showcase apresiasi" ON public.apresiasi_showcase;
--- "Pengurus dapat mengelola showcase apresiasi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
-
-CREATE TABLE IF NOT EXISTS public.apresiasi_submisi (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  category TEXT NOT NULL,
-  title TEXT NOT NULL,
-  student_name TEXT NOT NULL,
-  team_members TEXT,
-  nim TEXT NOT NULL,
-  batch TEXT NOT NULL,
-  contact TEXT NOT NULL,
-  organizer_or_company TEXT NOT NULL,
-  level TEXT DEFAULT 'Nasional',
-  description TEXT NOT NULL,
-  link_demo_or_repo TEXT,
-  proof_url TEXT,
-  status TEXT NOT NULL DEFAULT 'pending',
-  created_at TIMESTAMPTZ DEFAULT now() NOT NULL
-);
-
-ALTER TABLE public.apresiasi_submisi ENABLE ROW LEVEL SECURITY;
-GRANT ALL ON TABLE public.apresiasi_submisi TO anon, authenticated, service_role;
-
-DROP POLICY IF EXISTS "Mahasiswa dapat mengajukan apresiasi" ON public.apresiasi_submisi;
--- "Mahasiswa dapat mengajukan apresiasi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
-DROP POLICY IF EXISTS "Pengurus dapat mengelola submisi apresiasi" ON public.apresiasi_submisi;
--- "Pengurus dapat mengelola submisi apresiasi": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
-
--- 11. TABEL SHORT LINKS & QR GENERATOR
-CREATE TABLE IF NOT EXISTS public.short_links (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    title TEXT NOT NULL,
-    slug VARCHAR(100) NOT NULL UNIQUE,
-    original_url TEXT NOT NULL,
-    clicks_count INTEGER NOT NULL DEFAULT 0,
-    is_active BOOLEAN NOT NULL DEFAULT true,
-    divisi TEXT NOT NULL DEFAULT 'BPH',
-    created_by TEXT NOT NULL DEFAULT 'Pengurus HIMASI',
-    description TEXT
-);
-
-CREATE INDEX IF NOT EXISTS idx_short_links_slug ON public.short_links(slug);
-CREATE INDEX IF NOT EXISTS idx_short_links_created_at ON public.short_links(created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_short_links_is_active ON public.short_links(is_active);
-
-ALTER TABLE public.short_links ENABLE ROW LEVEL SECURITY;
-GRANT ALL ON TABLE public.short_links TO anon, authenticated, service_role;
-
-DROP POLICY IF EXISTS "short_links_select_all" ON public.short_links;
-CREATE POLICY "short_links_select_all" ON public.short_links FOR SELECT USING (true);
-DROP POLICY IF EXISTS "short_links_insert_all" ON public.short_links;
--- "short_links_insert_all": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
-DROP POLICY IF EXISTS "short_links_update_all" ON public.short_links;
--- "short_links_update_all": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
-DROP POLICY IF EXISTS "short_links_delete_all" ON public.short_links;
--- "short_links_delete_all": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
-
-CREATE OR REPLACE FUNCTION increment_short_link_clicks(link_slug TEXT)
-RETURNS void AS $$
-BEGIN
-    UPDATE public.short_links
-    SET clicks_count = clicks_count + 1,
-        updated_at = NOW()
-    WHERE slug = link_slug;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
--- 12. TABEL: homepage_popups (Popup Pengumuman Beranda HIMASI)
-CREATE TABLE IF NOT EXISTS public.homepage_popups (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    title TEXT NOT NULL,
-    tag TEXT NOT NULL DEFAULT 'PENGUMUMAN',
-    content TEXT NOT NULL,
-    image_url TEXT,
-    cta_text TEXT,
-    cta_url TEXT,
-    is_active BOOLEAN NOT NULL DEFAULT false,
-    created_by TEXT NOT NULL DEFAULT 'Pengurus HIMASI'
-);
-
-CREATE INDEX IF NOT EXISTS idx_homepage_popups_is_active ON public.homepage_popups(is_active);
-CREATE INDEX IF NOT EXISTS idx_homepage_popups_updated_at ON public.homepage_popups(updated_at DESC);
-
-ALTER TABLE public.homepage_popups ENABLE ROW LEVEL SECURITY;
-GRANT ALL ON TABLE public.homepage_popups TO anon, authenticated, service_role;
-
-DROP POLICY IF EXISTS "homepage_popups_select_all" ON public.homepage_popups;
-CREATE POLICY "homepage_popups_select_all" ON public.homepage_popups FOR SELECT USING (true);
-DROP POLICY IF EXISTS "homepage_popups_insert_all" ON public.homepage_popups;
--- "homepage_popups_insert_all": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
-DROP POLICY IF EXISTS "homepage_popups_update_all" ON public.homepage_popups;
--- "homepage_popups_update_all": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
-DROP POLICY IF EXISTS "homepage_popups_delete_all" ON public.homepage_popups;
--- "homepage_popups_delete_all": policy tulis terbuka dihapus; aturan role ada di supabase/migrations/20261203_rbac_kunci_database.sql
-
-CREATE OR REPLACE FUNCTION set_active_homepage_popup(target_id UUID)
-RETURNS void AS $$
-BEGIN
-    UPDATE public.homepage_popups
-    SET is_active = false
-    WHERE id <> target_id;
-
-    UPDATE public.homepage_popups
-    SET is_active = true,
-        updated_at = NOW()
-    WHERE id = target_id;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
--- 13. REFRESH SCHEMA CACHE & REALTIME PUBLICATION
-DO $$
-BEGIN
-  BEGIN
-    ALTER PUBLICATION supabase_realtime ADD TABLE public.kegiatan_absensi, public.absensi_log, public.aspirasi, public.pengurus, public.dokumen_organisasi, public.agenda_kalender, public.apresiasi_showcase, public.apresiasi_submisi, public.short_links, public.homepage_popups;
-  EXCEPTION WHEN OTHERS THEN
-    NULL;
-  END;
-END $$;
-
-NOTIFY pgrst, 'reload schema';`;
+  // 13. Salin panduan migrasi
+  const sqlScriptContent = `-- Jangan matikan RLS dan jangan buat policy tulis yang terbuka.
+-- Database baru: jalankan lib/supabase/schema.sql, lalu berkas di supabase/migrations/
+-- berurutan menurut tanggal.
+-- Database yang sudah berjalan: jalankan hanya berkas migrasi yang belum diterapkan.
+-- Syarat dan waktu menjalankan tiap berkas tertulis di komentar bagian atasnya.`;
 
   const handleCopySQL = () => {
     navigator.clipboard.writeText(sqlScriptContent);
@@ -3296,7 +2953,7 @@ NOTIFY pgrst, 'reload schema';`;
                       kegiatanTanggal={formatTanggalIndo(activeKegiatan.tanggal)}
                       kegiatanJam={activeKegiatan.jam}
                       onAttendanceSuccess={handleAttendanceSuccess}
-                      pengurusList={studentPengurusList}
+                      pengurusList={pengurusDariDatabase ? studentPengurusList : []}
                       currentUserName={currentUserName}
                       currentUserRole={currentUserRole}
                     />
@@ -3609,10 +3266,10 @@ NOTIFY pgrst, 'reload schema';`;
                     <div>
                       <h3 className="font-semibold text-xs text-[#00296E] dark:text-white uppercase tracking-wider flex items-center gap-2">
                         <FileCode className="w-3.5 h-3.5 text-[#00296E] dark:text-[#38BDF8]" />
-                        <span>Skrip SQL Schema Database (schema.sql)</span>
+                        <span>Panduan Migrasi Database</span>
                       </h3>
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Jalankan skrip ini di SQL Editor Supabase untuk membuat atau memperbarui tabel database.
+                        Tabel dibuat dan diperbarui lewat berkas migrasi, bukan lewat skrip di halaman ini.
                       </p>
                     </div>
 
@@ -3629,7 +3286,7 @@ NOTIFY pgrst, 'reload schema';`;
                       ) : (
                         <>
                           <Copy className="w-3.5 h-3.5 text-slate-500" />
-                          <span>Salin Skrip SQL</span>
+                          <span>Salin Panduan</span>
                         </>
                       )}
                     </button>
@@ -4457,11 +4114,7 @@ NOTIFY pgrst, 'reload schema';`;
                   placeholder="Contoh: AHMAD FAUZI"
                   value={formPengurusNama}
                   onChange={(e) => {
-                    const val = e.target.value;
-                    setFormPengurusNama(val);
-                    if (!editingPengurus) {
-                      setFormPengurusToken(generateQrToken(formPengurusNim, val));
-                    }
+                    setFormPengurusNama(e.target.value);
                   }}
                   className="w-full px-3.5 py-2.5 text-xs rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] uppercase font-semibold"
                 />
@@ -4483,7 +4136,7 @@ NOTIFY pgrst, 'reload schema';`;
                       const val = e.target.value;
                       setFormPengurusNim(val);
                       if (!editingPengurus) {
-                        setFormPengurusToken(generateQrToken(val, formPengurusNama));
+                        setFormPengurusToken(generateQrToken(val));
                       }
                     }}
                     className="w-full px-3.5 py-2.5 text-xs font-mono font-bold rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8]"
@@ -4639,7 +4292,7 @@ NOTIFY pgrst, 'reload schema';`;
                   </label>
                   <button
                     type="button"
-                    onClick={() => setFormPengurusToken(generateQrToken(formPengurusNim, formPengurusNama))}
+                    onClick={() => setFormPengurusToken(generateQrToken(formPengurusNim))}
                     className="text-[10px] font-bold text-sky-600 dark:text-[#38BDF8] hover:underline cursor-pointer"
                   >
                     Generate Ulang

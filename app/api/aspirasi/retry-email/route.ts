@@ -109,10 +109,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         success: false,
-        error:
-          err instanceof Error
-            ? err.message
-            : "Terjadi kesalahan internal pada server",
+        error: "Terjadi kesalahan internal pada server",
       },
       { status: 500 }
     );
