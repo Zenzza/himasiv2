@@ -24,7 +24,7 @@ const poppins = Poppins({
 
 export const metadata: Metadata = {
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL || "https://himasi.atmaluhur.ac.id"
+    process.env.NEXT_PUBLIC_SITE_URL || "https://himasi.web.id"
   ),
   title: {
     default: "HIMASI - Himpunan Mahasiswa Sistem Informasi ISB Atma Luhur",
@@ -45,7 +45,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "id_ID",
-    url: "https://himasi.atmaluhur.ac.id",
+    url: "https://himasi.web.id",
     title: "HIMASI - Himpunan Mahasiswa Sistem Informasi ISB Atma Luhur",
     description:
       "Portal resmi Himpunan Mahasiswa Sistem Informasi (HIMASI) ISB Atma Luhur Pangkalpinang.",

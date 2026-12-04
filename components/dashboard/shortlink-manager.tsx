@@ -96,7 +96,7 @@ export default function ShortlinkManager({
 
   // Base host for full shortlink URL
   const [originUrl] = useState(() =>
-    typeof window !== "undefined" ? window.location.origin : "https://himasi.atmaluhur.ac.id"
+    typeof window !== "undefined" ? window.location.origin : "https://himasi.web.id"
   );
 
   // 1. Muat Data Shortlink
@@ -418,7 +418,7 @@ export default function ShortlinkManager({
       {/* Header & Quick Action */}
       <DashboardPageHeader
         title="Manajemen Tautan Singkat & QR Hub"
-        subtitle="Kelola shortlink resmi himasi.org/s/[slug] dan buat QR Code resolusi tinggi (PNG/SVG) untuk media organisasi."
+        subtitle="Kelola shortlink resmi himasi.web.id/s/[slug] dan buat QR Code resolusi tinggi (PNG/SVG) untuk media organisasi."
         onRefresh={loadLinks}
         refreshLoading={loading}
         primaryAction={{

@@ -169,7 +169,7 @@ export async function POST(request: Request) {
       ).replace(/\/$/, "");
 
       const siteUrl = (
-        process.env.NEXT_PUBLIC_SITE_URL || "https://himasi-isb.org"
+        process.env.NEXT_PUBLIC_SITE_URL || "https://himasi.web.id"
       ).replace(/\/$/, "");
 
       // Prioritaskan token_hash bawaan GoTrue Supabase

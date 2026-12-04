@@ -3489,7 +3489,7 @@ export default function DashboardPage() {
                               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
                             </div>
                             <div className="flex-1 max-w-sm mx-auto bg-slate-900/80 text-slate-400 text-[10px] font-mono px-3 py-0.5 rounded-md text-center truncate border border-slate-700">
-                              https://himasi.atmaluhur.ac.id
+                              https://himasi.web.id
                             </div>
                           </div>
 

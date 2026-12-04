@@ -33,7 +33,7 @@ console.log("\n[TEST 1] Verifikasi Template Email Undangan Pengurus (invite)..."
 const invitePayload = {
   to: "calon.pengurus@atmaluhur.ac.id",
   actionType: "invite",
-  actionLink: "https://himasi-isb.org/login#access_token=test_token&type=invite",
+  actionLink: "https://himasi.web.id/login#access_token=test_token&type=invite",
   fullName: "Budi Santoso",
   role: "medkominfo",
 };
@@ -54,7 +54,7 @@ console.log("\n[TEST 2] Verifikasi Template Email Reset Password (recovery)...")
 const recoveryPayload = {
   to: "admin.himasi@atmaluhur.ac.id",
   actionType: "recovery",
-  actionLink: "https://himasi-isb.org/login#access_token=recovery_token&type=recovery",
+  actionLink: "https://himasi.web.id/login#access_token=recovery_token&type=recovery",
   fullName: "Siti Rahma",
 };
 

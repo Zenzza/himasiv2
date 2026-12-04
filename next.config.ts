@@ -8,8 +8,14 @@ const nextConfig: NextConfig = {
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: [
+      // hanya berkas publik proyek ini, tanpa query: /_next/image bisa dipanggil siapa pun
+      {
+        protocol: "https",
+        hostname: "rtbtgmtxyhljbltroyra.supabase.co",
+        pathname: "/storage/v1/object/public/**",
+        search: "",
+      },
       { protocol: "https", hostname: "images.unsplash.com" },
-      { protocol: "https", hostname: "rtbtgmtxyhljbltroyra.supabase.co" },
       { protocol: "https", hostname: "*.atmaluhur.ac.id" },
     ],
   },

@@ -111,8 +111,8 @@ const CONTACT_CHANNELS = [
   {
     id: "website",
     name: "Website",
-    handle: "himasi.atmaluhur.ac.id",
-    url: "https://himasi.atmaluhur.ac.id",
+    handle: "himasi.web.id",
+    url: "https://himasi.web.id",
     accentColor: "hover:border-[#0094E0]/40 hover:shadow-sky-500/10",
     iconBg: "bg-gradient-to-tr from-[#00296E] to-[#0094E0] text-white shadow-sky-500/25",
   },

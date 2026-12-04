@@ -131,7 +131,7 @@ export default function VotingBeritaAcaraTab({
               <p className="text-[10px] text-slate-600 font-sans mt-0.5 leading-snug">
                 Sekretariat: Kampus ISB Atma Luhur, Jl. Jend. Sudirman, Selindung Baru, Pangkalpinang, Bangka Belitung 33117
                 <br />
-                Email: himasi@atmaluhur.ac.id • Laman: himasi.atmaluhur.ac.id
+                Email: himasi@atmaluhur.ac.id • Laman: himasi.web.id
               </p>
             </div>
           </div>
