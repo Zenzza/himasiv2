@@ -59,6 +59,9 @@ import {
 import { recordAuditLog } from "@/lib/supabase/audit-log";
 import DashboardPageHeader from "@/components/dashboard/ui/dashboard-page-header";
 import DashboardMetricStrip from "@/components/dashboard/ui/dashboard-metric-strip";
+import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
+import FilterChipsRow from "@/components/dashboard/ui/filter-chips-row";
+import { DataCard, DataCardList } from "@/components/dashboard/ui/data-card";
 
 interface ApresiasiManagerProps {
   currentUserRole?: UserRole;
@@ -371,7 +374,7 @@ export default function ApresiasiManager({
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* Toast Notifikasi */}
       {toastMessage && (
-        <div className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-xl border border-slate-700 flex items-center gap-2 animate-in slide-in-from-bottom-2 duration-150">
+        <div className="fixed bottom-5 right-5 z-[110] px-4 py-3 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-xl border border-slate-700 flex items-center gap-2 animate-in slide-in-from-bottom-2 duration-150">
           <CheckCircle className="w-4 h-4 text-emerald-400" />
           <span>{toastMessage}</span>
         </div>
@@ -438,7 +441,7 @@ export default function ApresiasiManager({
         <button
           type="button"
           onClick={() => setActiveSubTab("submisi")}
-          className={`pb-3 flex items-center gap-2 transition-all cursor-pointer relative ${
+          className={`max-lg:min-h-10 max-lg:items-end pb-3 flex items-center gap-2 transition-all cursor-pointer relative ${
             activeSubTab === "submisi"
               ? "text-[#00296E] dark:text-[#38BDF8] border-b-2 border-[#00296E] dark:border-[#38BDF8]"
               : "text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300"
@@ -456,7 +459,7 @@ export default function ApresiasiManager({
         <button
           type="button"
           onClick={() => setActiveSubTab("showcase")}
-          className={`pb-3 flex items-center gap-2 transition-all cursor-pointer relative ${
+          className={`max-lg:min-h-10 max-lg:items-end pb-3 flex items-center gap-2 transition-all cursor-pointer relative ${
             activeSubTab === "showcase"
               ? "text-[#00296E] dark:text-[#38BDF8] border-b-2 border-[#00296E] dark:border-[#38BDF8]"
               : "text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300"
@@ -478,7 +481,8 @@ export default function ApresiasiManager({
           {/* Controls: Filter Status, Kategori & Search */}
           <div className="bg-white dark:bg-[#001438] p-4 rounded-none border border-[#00296E]/20 dark:border-white/10 shadow-none flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
             {/* Filter Status Pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
+            <div className="flex flex-col lg:flex-row lg:items-center gap-2 min-w-0 max-w-full">
+            <FilterChipsRow ariaLabel="Filter status pengajuan" activeKey={submisiStatusFilter} className="gap-1.5 scrollbar-none">
               {(
                 [
                   { id: "all", label: "Semua" },
@@ -490,6 +494,7 @@ export default function ApresiasiManager({
                 <button
                   key={tab.id}
                   type="button"
+                  aria-pressed={submisiStatusFilter === tab.id}
                   onClick={() => setSubmisiStatusFilter(tab.id)}
                   className={`px-3 py-1.5 rounded-none text-xs font-semibold transition-colors shrink-0 cursor-pointer uppercase tracking-wider ${
                     submisiStatusFilter === tab.id
@@ -500,9 +505,11 @@ export default function ApresiasiManager({
                   {tab.label}
                 </button>
               ))}
+            </FilterChipsRow>
 
-              <div className="h-4 w-px bg-slate-200 dark:bg-white/15 mx-1" />
+            <div className="hidden lg:block h-4 w-px bg-slate-200 dark:bg-white/15 mx-1" />
 
+            <FilterChipsRow ariaLabel="Filter kategori pengajuan" activeKey={submisiCategoryFilter} className="gap-1.5">
               {(
                 [
                   { id: "all", label: "Semua Kategori" },
@@ -514,6 +521,7 @@ export default function ApresiasiManager({
                 <button
                   key={cat.id}
                   type="button"
+                  aria-pressed={submisiCategoryFilter === cat.id}
                   onClick={() => setSubmisiCategoryFilter(cat.id)}
                   className={`px-3 py-1.5 rounded-none text-xs font-semibold transition-colors shrink-0 cursor-pointer uppercase tracking-wider ${
                     submisiCategoryFilter === cat.id
@@ -524,6 +532,7 @@ export default function ApresiasiManager({
                   {cat.label}
                 </button>
               ))}
+            </FilterChipsRow>
             </div>
 
             {/* Search Input */}
@@ -553,7 +562,8 @@ export default function ApresiasiManager({
                 <p className="text-[11px] text-slate-400 mt-1">Coba ubah kata kunci atau filter status di atas.</p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+              <div className="hidden lg:block overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead className="bg-[#FAFBFC] dark:bg-[#001233] border-b border-[#00296E]/20 dark:border-white/10 text-[#00296E] dark:text-slate-200 uppercase tracking-wider font-semibold text-[10px]">
                     <tr>
@@ -733,6 +743,141 @@ export default function ApresiasiManager({
                   </tbody>
                 </table>
               </div>
+
+              <DataCardList>
+                {filteredSubmisi.map((item) => (
+                  <DataCard
+                    key={item.id}
+                    title={item.title}
+                    badges={
+                      <>
+                        {item.status === "pending" && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 uppercase font-mono">
+                            <Clock className="w-3 h-3 text-amber-500" />
+                            <span>Menunggu</span>
+                          </span>
+                        )}
+                        {item.status === "approved" && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 uppercase font-mono">
+                            <CheckCircle className="w-3 h-3 text-emerald-500" />
+                            <span>Disetujui</span>
+                          </span>
+                        )}
+                        {item.status === "rejected" && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[10px] font-bold bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 uppercase font-mono">
+                            <XCircle className="w-3 h-3 text-rose-500" />
+                            <span>Ditolak</span>
+                          </span>
+                        )}
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                          {item.category === "lomba" ? (
+                            <Trophy className="w-3 h-3 text-amber-500" />
+                          ) : item.category === "karya" ? (
+                            <Code className="w-3 h-3 text-cyan-500" />
+                          ) : (
+                            <Briefcase className="w-3 h-3 text-emerald-500" />
+                          )}
+                          <span className="capitalize">{item.category}</span>
+                        </span>
+                      </>
+                    }
+                    meta={[
+                      { label: "Mahasiswa", value: item.studentName },
+                      { label: "NIM", value: `${item.nim} \u2022 Angk. ${item.batch}` },
+                      ...(item.teamMembers ? [{ label: "Tim", value: item.teamMembers }] : []),
+                      {
+                        label: "Kontak",
+                        value: (
+                          <a
+                            href={`https://wa.me/${item.contact.replace(/\D/g, "")}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[#0094E0] hover:underline break-all"
+                          >
+                            {item.contact}
+                          </a>
+                        ),
+                      },
+                      { label: "Penyelenggara", value: item.organizerOrCompany },
+                      ...(item.level ? [{ label: "Tingkat", value: item.level }] : []),
+                      {
+                        label: "Bukti",
+                        value:
+                          item.proofUrl || item.linkDemoOrRepo ? (
+                            <span className="flex flex-col gap-1">
+                              {item.proofUrl && (
+                                <a
+                                  href={item.proofUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-blue-600 dark:text-sky-300 hover:underline break-all"
+                                >
+                                  <ArrowSquareOut className="w-3 h-3 shrink-0" />
+                                  <span>Sertifikat / Bukti</span>
+                                </a>
+                              )}
+                              {item.linkDemoOrRepo && (
+                                <a
+                                  href={item.linkDemoOrRepo}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300 hover:underline break-all"
+                                >
+                                  <LinkSimple className="w-3 h-3 shrink-0" />
+                                  <span>Live / Repo</span>
+                                </a>
+                              )}
+                            </span>
+                          ) : (
+                            "-"
+                          ),
+                      },
+                    ]}
+                    actions={
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedSubmisi(item)}
+                          className="min-w-10 justify-center p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 transition-colors"
+                          title="Tinjau Detail Pengajuan"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
+                        {canPublish && item.status !== "approved" && (
+                          <button
+                            type="button"
+                            onClick={() => openApproveModal(item)}
+                            className="gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-xs transition-colors cursor-pointer"
+                            title="Setujui dan terbitkan ke Galeri Showcase"
+                          >
+                            <Check className="w-3 h-3 stroke-[3]" />
+                            <span>Setujui</span>
+                          </button>
+                        )}
+                        {canPublish && item.status === "pending" && (
+                          <button
+                            type="button"
+                            onClick={() => setSubmisiToReject(item)}
+                            className="min-w-10 justify-center p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                            title="Tolak Pengajuan"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setSubmisiToDelete(item)}
+                          className="min-w-10 justify-center p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                          title="Hapus Pengajuan"
+                        >
+                          <Trash className="w-3.5 h-3.5" />
+                        </button>
+                      </>
+                    }
+                  />
+                ))}
+              </DataCardList>
+              </>
             )}
           </div>
         </div>
@@ -745,7 +890,8 @@ export default function ApresiasiManager({
         <div className="space-y-4">
           {/* Controls: Filter Kategori & Search */}
           <div className="bg-white dark:bg-[#001438] p-4 rounded-none border border-[#00296E]/20 dark:border-white/10 shadow-none flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
+            <div className="min-w-0 max-w-full">
+            <FilterChipsRow ariaLabel="Filter kategori showcase" activeKey={showcaseCategoryFilter} className="gap-1.5 scrollbar-none">
               {(
                 [
                   { id: "all", label: "Semua Kategori" },
@@ -757,6 +903,7 @@ export default function ApresiasiManager({
                 <button
                   key={cat.id}
                   type="button"
+                  aria-pressed={showcaseCategoryFilter === cat.id}
                   onClick={() => setShowcaseCategoryFilter(cat.id)}
                   className={`px-3 py-1.5 rounded-none text-xs font-semibold transition-colors shrink-0 cursor-pointer uppercase tracking-wider ${
                     showcaseCategoryFilter === cat.id
@@ -767,6 +914,7 @@ export default function ApresiasiManager({
                   {cat.label}
                 </button>
               ))}
+            </FilterChipsRow>
             </div>
 
             <div className="relative w-full md:w-64 shrink-0">
@@ -838,7 +986,7 @@ export default function ApresiasiManager({
                       <button
                         type="button"
                         onClick={() => handleToggleFeatured(item)}
-                        className={`p-1.5 rounded-none backdrop-blur-md shadow-none transition-colors cursor-pointer ${
+                        className={`p-1.5 rounded-none backdrop-blur-md shadow-none transition-colors cursor-pointer max-lg:flex max-lg:items-center max-lg:justify-center max-lg:min-w-10 max-lg:min-h-10 ${
                           item.featured
                             ? "bg-amber-400 text-amber-950"
                             : "bg-black/40 hover:bg-black/60 text-white"
@@ -896,7 +1044,7 @@ export default function ApresiasiManager({
                           <button
                             type="button"
                             onClick={() => setEditingShowcase(item)}
-                            className="p-1.5 rounded-none border border-[#00296E]/20 dark:border-white/20 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                            className="p-1.5 rounded-none border border-[#00296E]/20 dark:border-white/20 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer max-lg:flex max-lg:items-center max-lg:justify-center max-lg:min-w-10 max-lg:min-h-10"
                             title="Edit Karya/Prestasi"
                           >
                             <NotePencil className="w-3.5 h-3.5" />
@@ -904,7 +1052,7 @@ export default function ApresiasiManager({
                           <button
                             type="button"
                             onClick={() => setShowcaseToDelete(item)}
-                            className="p-1.5 rounded-none border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                            className="p-1.5 rounded-none border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer max-lg:flex max-lg:items-center max-lg:justify-center max-lg:min-w-10 max-lg:min-h-10"
                             title="Hapus dari Showcase"
                           >
                             <Trash className="w-3.5 h-3.5" />
@@ -928,246 +1076,209 @@ export default function ApresiasiManager({
       {/* MODAL 1: DETAIL SUBMISI MAHASISWA */}
       {/* =================================================================== */}
       {selectedSubmisi && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
-          onClick={() => setSelectedSubmisi(null)}
-        >
-          <div
-            className="relative w-full max-w-xl bg-white dark:bg-[#001438] rounded-none border border-[#00296E]/20 dark:border-white/10 shadow-none p-6 space-y-4 my-8 text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between border-b pb-3 border-[#00296E]/15 dark:border-white/10">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#0094E0] dark:text-[#38BDF8] block">
-                  Detail Pengajuan Mahasiswa
-                </span>
-                <h3 className="text-base font-bold text-[#00296E] dark:text-white mt-0.5">
-                  {selectedSubmisi.title}
-                </h3>
-              </div>
+        <DashboardModal
+          open
+          onClose={() => setSelectedSubmisi(null)}
+          size="xl"
+          title={selectedSubmisi.title}
+          subtitle="Detail Pengajuan Mahasiswa"
+          footer={
+            <div className="flex w-full flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => setSelectedSubmisi(null)}
-                className="p-1 rounded-none text-slate-400 hover:text-slate-600 dark:hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 dark:bg-white/5 border border-[#00296E]/15 dark:border-white/10 rounded-none">
-                <div>
-                  <span className="text-slate-400 dark:text-slate-400 block text-[10px]">Nama Pengaju:</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">{selectedSubmisi.studentName}</span>
-                </div>
-                <div>
-                  <span className="text-slate-400 dark:text-slate-400 block text-[10px]">NIM & Angkatan:</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">{selectedSubmisi.nim} ({selectedSubmisi.batch})</span>
-                </div>
-                <div>
-                  <span className="text-slate-400 dark:text-slate-400 block text-[10px]">Kontak WhatsApp/Email:</span>
-                  <span className="font-bold text-[#00296E] dark:text-[#38BDF8]">{selectedSubmisi.contact}</span>
-                </div>
-                <div>
-                  <span className="text-slate-400 dark:text-slate-400 block text-[10px]">Kategori & Tingkat:</span>
-                  <span className="font-bold capitalize text-slate-800 dark:text-slate-200">
-                    {selectedSubmisi.category} &bull; {selectedSubmisi.level || "Nasional"}
-                  </span>
-                </div>
-                {selectedSubmisi.teamMembers && (
-                  <div className="col-span-2">
-                    <span className="text-slate-400 dark:text-slate-400 block text-[10px]">Anggota Tim:</span>
-                    <span className="font-medium text-slate-700 dark:text-slate-300">{selectedSubmisi.teamMembers}</span>
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <span className="text-slate-400 dark:text-slate-400 block text-[10px] font-bold uppercase">
-                  Penyelenggara / Mitra Perusahaan:
-                </span>
-                <p className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">{selectedSubmisi.organizerOrCompany}</p>
-              </div>
-
-              <div>
-                <span className="text-slate-400 dark:text-slate-400 block text-[10px] font-bold uppercase">
-                  Deskripsi Inovasi / Capaian:
-                </span>
-                <p className="text-slate-600 dark:text-slate-300 leading-relaxed mt-0.5 whitespace-pre-line bg-slate-50 dark:bg-white/5 p-3 rounded-none border border-[#00296E]/15 dark:border-white/10">
-                  {selectedSubmisi.description}
-                </p>
-              </div>
-
-              <div className="space-y-1.5 pt-2">
-                <span className="text-slate-400 dark:text-slate-400 block text-[10px] font-bold uppercase">
-                  Tautan Bukti & Demo:
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  {selectedSubmisi.proofUrl && (
-                    <a
-                      href={selectedSubmisi.proofUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-none bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-sky-300 border border-blue-200 dark:border-blue-800 font-semibold text-xs hover:bg-blue-100 dark:hover:bg-blue-900/50"
-                    >
-                      <ArrowSquareOut className="w-3.5 h-3.5" />
-                      <span>Buka Bukti Sertifikat / Dokumen</span>
-                    </a>
-                  )}
-                  {selectedSubmisi.linkDemoOrRepo && (
-                    <a
-                      href={selectedSubmisi.linkDemoOrRepo}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-none bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-white/15 font-semibold text-xs hover:bg-slate-200 dark:hover:bg-white/15"
-                    >
-                      <LinkSimple className="w-3.5 h-3.5" />
-                      <span>Buka Tautan Demo / Repository</span>
-                    </a>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Tombol Aksi Modal */}
-            <div className="pt-4 border-t border-[#00296E]/15 dark:border-white/10 flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => setSelectedSubmisi(null)}
-                className="px-4 py-2 rounded-none bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 font-bold hover:bg-slate-200 dark:hover:bg-white/15 transition-colors border border-slate-200 dark:border-white/10"
+                className="px-4 py-2 rounded-none bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-200 dark:hover:bg-white/15 transition-colors border border-slate-200 dark:border-white/10 cursor-pointer disabled:opacity-50 max-lg:min-h-10"
               >
                 Tutup
               </button>
 
-              <div className="flex items-center gap-2">
-                {canPublish && selectedSubmisi.status === "pending" && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const item = selectedSubmisi;
-                      setSelectedSubmisi(null);
-                      setSubmisiToReject(item);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-none border border-rose-300 dark:border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-bold transition-all cursor-pointer"
+              <div className="flex flex-wrap items-center gap-2">
+            {canPublish && selectedSubmisi.status === "pending" && (
+              <button
+                type="button"
+                onClick={() => {
+                  const item = selectedSubmisi;
+                  setSelectedSubmisi(null);
+                  setSubmisiToReject(item);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-none border border-rose-300 dark:border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-bold transition-all cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+                <span>Tolak Pengajuan</span>
+              </button>
+            )}
+            {canPublish && selectedSubmisi.status !== "approved" && (
+              <button
+                type="button"
+                onClick={() => {
+                  const item = selectedSubmisi;
+                  setSelectedSubmisi(null);
+                  openApproveModal(item);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-none bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition-all shadow-none cursor-pointer"
+              >
+                <Check className="w-4 h-4 stroke-[2.5]" />
+                <span>Setujui & Terbitkan</span>
+              </button>
+            )}
+            {!canPublish && (
+              <span className="text-xs text-slate-400 italic">
+                Kurasi & persetujuan dilakukan oleh Medkominfo.
+              </span>
+            )}
+              </div>
+            </div>
+          }
+        >
+          <div className="space-y-3 text-xs">
+            <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 dark:bg-white/5 border border-[#00296E]/15 dark:border-white/10 rounded-none">
+              <div>
+                <span className="text-slate-400 dark:text-slate-400 block text-[10px]">Nama Pengaju:</span>
+                <span className="font-bold text-slate-800 dark:text-slate-200">{selectedSubmisi.studentName}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 dark:text-slate-400 block text-[10px]">NIM & Angkatan:</span>
+                <span className="font-bold text-slate-800 dark:text-slate-200">{selectedSubmisi.nim} ({selectedSubmisi.batch})</span>
+              </div>
+              <div>
+                <span className="text-slate-400 dark:text-slate-400 block text-[10px]">Kontak WhatsApp/Email:</span>
+                <span className="font-bold text-[#00296E] dark:text-[#38BDF8]">{selectedSubmisi.contact}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 dark:text-slate-400 block text-[10px]">Kategori & Tingkat:</span>
+                <span className="font-bold capitalize text-slate-800 dark:text-slate-200">
+                  {selectedSubmisi.category} &bull; {selectedSubmisi.level || "Nasional"}
+                </span>
+              </div>
+              {selectedSubmisi.teamMembers && (
+                <div className="col-span-2">
+                  <span className="text-slate-400 dark:text-slate-400 block text-[10px]">Anggota Tim:</span>
+                  <span className="font-medium text-slate-700 dark:text-slate-300">{selectedSubmisi.teamMembers}</span>
+                </div>
+              )}
+            </div>
+
+            <div>
+              <span className="text-slate-400 dark:text-slate-400 block text-[10px] font-bold uppercase">
+                Penyelenggara / Mitra Perusahaan:
+              </span>
+              <p className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">{selectedSubmisi.organizerOrCompany}</p>
+            </div>
+
+            <div>
+              <span className="text-slate-400 dark:text-slate-400 block text-[10px] font-bold uppercase">
+                Deskripsi Inovasi / Capaian:
+              </span>
+              <p className="text-slate-600 dark:text-slate-300 leading-relaxed mt-0.5 whitespace-pre-line bg-slate-50 dark:bg-white/5 p-3 rounded-none border border-[#00296E]/15 dark:border-white/10">
+                {selectedSubmisi.description}
+              </p>
+            </div>
+
+            <div className="space-y-1.5 pt-2">
+              <span className="text-slate-400 dark:text-slate-400 block text-[10px] font-bold uppercase">
+                Tautan Bukti & Demo:
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {selectedSubmisi.proofUrl && (
+                  <a
+                    href={selectedSubmisi.proofUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-none bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-sky-300 border border-blue-200 dark:border-blue-800 font-semibold text-xs hover:bg-blue-100 dark:hover:bg-blue-900/50"
                   >
-                    <X className="w-4 h-4" />
-                    <span>Tolak Pengajuan</span>
-                  </button>
+                    <ArrowSquareOut className="w-3.5 h-3.5" />
+                    <span>Buka Bukti Sertifikat / Dokumen</span>
+                  </a>
                 )}
-                {canPublish && selectedSubmisi.status !== "approved" && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const item = selectedSubmisi;
-                      setSelectedSubmisi(null);
-                      openApproveModal(item);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-none bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition-all shadow-none cursor-pointer"
+                {selectedSubmisi.linkDemoOrRepo && (
+                  <a
+                    href={selectedSubmisi.linkDemoOrRepo}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-none bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-white/15 font-semibold text-xs hover:bg-slate-200 dark:hover:bg-white/15"
                   >
-                    <Check className="w-4 h-4 stroke-[2.5]" />
-                    <span>Setujui & Terbitkan</span>
-                  </button>
-                )}
-                {!canPublish && (
-                  <span className="text-xs text-slate-400 italic">
-                    Kurasi & persetujuan dilakukan oleh Medkominfo.
-                  </span>
+                    <LinkSimple className="w-3.5 h-3.5" />
+                    <span>Buka Tautan Demo / Repository</span>
+                  </a>
                 )}
               </div>
             </div>
           </div>
-        </div>
+        </DashboardModal>
       )}
 
       {/* =================================================================== */}
       {/* MODAL 2: KONFIRMASI SETUJUI & TERBITKAN KE SHOWCASE */}
       {/* =================================================================== */}
       {approveModalSubmisi && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
-          onClick={() => setApproveModalSubmisi(null)}
-        >
-          <div
-            className="relative w-full max-w-lg bg-white dark:bg-[#001438] rounded-none border border-[#00296E]/20 dark:border-white/10 shadow-none p-6 space-y-4 my-8 text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between border-b pb-3 border-[#00296E]/15 dark:border-white/10">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 block">
-                  Konfirmasi Publikasi Showcase
-                </span>
-                <h3 className="text-base font-bold text-[#00296E] dark:text-white mt-0.5">
-                  Setujui & Terbitkan ke Apresia-SI
-                </h3>
-              </div>
+        <DashboardModal
+          open
+          onClose={() => setApproveModalSubmisi(null)}
+          busy={isProcessing}
+          title="Setujui & Terbitkan ke Apresia-SI"
+          subtitle="Konfirmasi Publikasi Showcase"
+          footer={
+            <>
               <button
                 type="button"
+                disabled={isProcessing}
                 onClick={() => setApproveModalSubmisi(null)}
-                className="p-1 rounded-none text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                className="px-4 py-2 rounded-none bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-200 dark:hover:bg-white/15 transition-colors border border-slate-200 dark:border-white/10 cursor-pointer disabled:opacity-50 max-lg:min-h-10"
               >
-                <X className="w-5 h-5" />
+                Batal
               </button>
-            </div>
-
-            <form onSubmit={handleConfirmApproveAndPublish} className="space-y-4 text-xs">
-              <div className="p-3 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 rounded-none space-y-1">
-                <span className="font-bold text-emerald-900 dark:text-emerald-300 block">Karya yang Disetujui:</span>
-                <p className="text-emerald-800 dark:text-emerald-200 font-semibold">{approveModalSubmisi.title}</p>
-                <p className="text-emerald-700 dark:text-emerald-400 text-[11px]">
-                  Oleh: {approveModalSubmisi.studentName} ({approveModalSubmisi.nim}) &bull; Angk. {approveModalSubmisi.batch}
-                </p>
-              </div>
-
-              <div>
-                <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">
-                  Label Badge Tampilan di Kartu <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={approveCustomBadge}
-                  onChange={(e) => setApproveCustomBadge(e.target.value)}
-                  placeholder="Contoh: Juara 1 Nasional / MSIB Batch 6"
-                  className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs"
-                />
-                <span className="text-[10px] text-slate-400 dark:text-slate-400 mt-0.5 block">
-                  Badge ini akan langsung tampil di pojok kanan atas foto kartu galeri.
-                </span>
-              </div>
-
-              {/* Unggah Foto Banner / Dokumentasi Showcase */}
-              <ApresiasiImageUpload
-                label="Foto Banner / Dokumentasi Showcase"
-                image={approveCustomImage}
-                onChange={setApproveCustomImage}
-                slugHint={approveModalSubmisi.title}
-                required
-              />
-
-              <div className="pt-3 border-t border-[#00296E]/15 dark:border-white/10 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setApproveModalSubmisi(null)}
-                  className="px-4 py-2 rounded-none bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 font-bold hover:bg-slate-200 dark:hover:bg-white/15 transition-colors border border-slate-200 dark:border-white/10"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={isProcessing}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-none bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-none transition-all disabled:opacity-50 cursor-pointer"
-                >
-                  {isProcessing ? (
-                    <Spinner className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Check className="w-4 h-4 stroke-[3]" />
-                  )}
-                  <span>Terbitkan Sekarang</span>
-                </button>
-              </div>
-            </form>
+              <button
+                type="submit"
+                form="apresiasi-approve-form"
+                disabled={isProcessing}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-none bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-none transition-all disabled:opacity-50 cursor-pointer max-lg:min-h-10"
+              >
+                {isProcessing ? (
+                  <Spinner className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Check className="w-4 h-4 stroke-[3]" />
+                )}
+                <span>Terbitkan Sekarang</span>
+              </button>
+            </>
+          }
+        >
+          <form id="apresiasi-approve-form" onSubmit={handleConfirmApproveAndPublish} className="space-y-4 text-xs">
+          <div className="p-3 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 rounded-none space-y-1">
+            <span className="font-bold text-emerald-900 dark:text-emerald-300 block">Karya yang Disetujui:</span>
+            <p className="text-emerald-800 dark:text-emerald-200 font-semibold">{approveModalSubmisi.title}</p>
+            <p className="text-emerald-700 dark:text-emerald-400 text-[11px]">
+              Oleh: {approveModalSubmisi.studentName} ({approveModalSubmisi.nim}) &bull; Angk. {approveModalSubmisi.batch}
+            </p>
           </div>
-        </div>
+
+          <div>
+            <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">
+              Label Badge Tampilan di Kartu <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={approveCustomBadge}
+              onChange={(e) => setApproveCustomBadge(e.target.value)}
+              placeholder="Contoh: Juara 1 Nasional / MSIB Batch 6"
+              className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs"
+            />
+            <span className="text-[10px] text-slate-400 dark:text-slate-400 mt-0.5 block">
+              Badge ini akan langsung tampil di pojok kanan atas foto kartu galeri.
+            </span>
+          </div>
+
+          {/* Unggah Foto Banner / Dokumentasi Showcase */}
+          <ApresiasiImageUpload
+            label="Foto Banner / Dokumentasi Showcase"
+            image={approveCustomImage}
+            onChange={setApproveCustomImage}
+            slugHint={approveModalSubmisi.title}
+            required
+          />
+          </form>
+        </DashboardModal>
       )}
 
       {/* =================================================================== */}
@@ -1193,48 +1304,21 @@ export default function ApresiasiManager({
       {/* MODAL 4: KONFIRMASI HAPUS SHOWCASE */}
       {/* =================================================================== */}
       {showcaseToDelete && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-          onClick={() => !isProcessing && setShowcaseToDelete(null)}
-        >
-          <div
-            className="relative w-full max-w-sm rounded-none bg-white dark:bg-[#001438] p-6 shadow-none animate-in zoom-in-95 duration-200 border border-[#00296E]/20 dark:border-white/10 text-center text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="w-12 h-12 rounded-none bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50 flex items-center justify-center mx-auto mb-4">
-              <Trash className="w-6 h-6" />
-            </div>
-
-            <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-              Hapus Prestasi dari Showcase?
-            </h3>
-
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
-              Anda akan menghapus karya berikut dari galeri publik Apresia-SI:
-            </p>
-
-            <div className="mt-4 p-3.5 rounded-none bg-slate-50 dark:bg-white/5 border border-[#00296E]/15 dark:border-white/10 text-left space-y-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-none border border-amber-200 dark:border-amber-800/50 inline-block">
-                {showcaseToDelete.badge}
-              </span>
-              <h4 className="text-xs font-bold text-slate-900 dark:text-white leading-snug">
-                {showcaseToDelete.title}
-              </h4>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Oleh: <strong className="text-slate-700 dark:text-slate-300">{showcaseToDelete.studentName}</strong> (Angk. {showcaseToDelete.batch})
-              </p>
-            </div>
-
-            <div className="mt-3.5 p-2.5 rounded-none bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-[11px] font-medium text-left">
-              Item ini tidak akan tampil lagi di halaman publik /apresiasi.
-            </div>
-
-            <div className="mt-6 flex items-center gap-2.5">
+        <DashboardModal
+          open
+          onClose={() => setShowcaseToDelete(null)}
+          variant="konfirmasi"
+          size="sm"
+          busy={isProcessing}
+          icon={<Trash className="w-5 h-5 text-rose-600 dark:text-rose-400" />}
+          title="Hapus Prestasi dari Showcase?"
+          footer={
+            <>
               <button
                 type="button"
                 disabled={isProcessing}
                 onClick={() => setShowcaseToDelete(null)}
-                className="flex-1 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-none bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-200 dark:hover:bg-white/15 transition-colors border border-slate-200 dark:border-white/10 cursor-pointer disabled:opacity-50 max-lg:min-h-10"
               >
                 Batal
               </button>
@@ -1242,7 +1326,7 @@ export default function ApresiasiManager({
                 type="button"
                 disabled={isProcessing}
                 onClick={handleConfirmDeleteShowcase}
-                className="flex-1 py-2.5 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50 max-lg:min-h-10"
               >
                 {isProcessing ? (
                   <>
@@ -1256,53 +1340,52 @@ export default function ApresiasiManager({
                   </>
                 )}
               </button>
-            </div>
+            </>
+          }
+        >
+          <div className="text-center">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
+            Anda akan menghapus karya berikut dari galeri publik Apresia-SI:
+          </p>
+
+          <div className="mt-4 p-3.5 rounded-none bg-slate-50 dark:bg-white/5 border border-[#00296E]/15 dark:border-white/10 text-left space-y-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-none border border-amber-200 dark:border-amber-800/50 inline-block">
+              {showcaseToDelete.badge}
+            </span>
+            <h4 className="text-xs font-bold text-slate-900 dark:text-white leading-snug">
+              {showcaseToDelete.title}
+            </h4>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Oleh: <strong className="text-slate-700 dark:text-slate-300">{showcaseToDelete.studentName}</strong> (Angk. {showcaseToDelete.batch})
+            </p>
           </div>
-        </div>
+
+          <div className="mt-3.5 p-2.5 rounded-none bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-[11px] font-medium text-left">
+            Item ini tidak akan tampil lagi di halaman publik /apresiasi.
+          </div>
+          </div>
+        </DashboardModal>
       )}
 
       {/* =================================================================== */}
       {/* MODAL 5: KONFIRMASI TOLAK SUBMISI */}
       {/* =================================================================== */}
       {submisiToReject && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-          onClick={() => !isProcessing && setSubmisiToReject(null)}
-        >
-          <div
-            className="relative w-full max-w-sm rounded-none bg-white dark:bg-[#001438] p-6 shadow-none animate-in zoom-in-95 duration-200 border border-[#00296E]/20 dark:border-white/10 text-center text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="w-12 h-12 rounded-none bg-amber-100 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-900/50 flex items-center justify-center mx-auto mb-4">
-              <XCircle className="w-6 h-6" />
-            </div>
-
-            <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-              Tolak Pengajuan Prestasi?
-            </h3>
-
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
-              Pengajuan ini tidak akan diterbitkan ke showcase dan statusnya akan diubah menjadi &quot;Ditolak&quot;:
-            </p>
-
-            <div className="mt-4 p-3.5 rounded-none bg-slate-50 dark:bg-white/5 border border-[#00296E]/15 dark:border-white/10 text-left space-y-1">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 capitalize">
-                Kategori: {submisiToReject.category}
-              </div>
-              <h4 className="text-xs font-bold text-slate-900 dark:text-white leading-snug">
-                {submisiToReject.title}
-              </h4>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Pengaju: <strong className="text-slate-700 dark:text-slate-300">{submisiToReject.studentName}</strong> ({submisiToReject.nim})
-              </p>
-            </div>
-
-            <div className="mt-6 flex items-center gap-2.5">
+        <DashboardModal
+          open
+          onClose={() => setSubmisiToReject(null)}
+          variant="konfirmasi"
+          size="sm"
+          busy={isProcessing}
+          icon={<XCircle className="w-5 h-5 text-amber-600 dark:text-amber-400" />}
+          title="Tolak Pengajuan Prestasi?"
+          footer={
+            <>
               <button
                 type="button"
                 disabled={isProcessing}
                 onClick={() => setSubmisiToReject(null)}
-                className="flex-1 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-none bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-200 dark:hover:bg-white/15 transition-colors border border-slate-200 dark:border-white/10 cursor-pointer disabled:opacity-50 max-lg:min-h-10"
               >
                 Batal
               </button>
@@ -1310,7 +1393,7 @@ export default function ApresiasiManager({
                 type="button"
                 disabled={isProcessing}
                 onClick={handleConfirmRejectSubmisi}
-                className="flex-1 py-2.5 rounded-none bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-all shadow-none flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-none bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-all shadow-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50 max-lg:min-h-10"
               >
                 {isProcessing ? (
                   <>
@@ -1324,50 +1407,48 @@ export default function ApresiasiManager({
                   </>
                 )}
               </button>
+            </>
+          }
+        >
+          <div className="text-center">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
+            Pengajuan ini tidak akan diterbitkan ke showcase dan statusnya akan diubah menjadi &quot;Ditolak&quot;:
+          </p>
+
+          <div className="mt-4 p-3.5 rounded-none bg-slate-50 dark:bg-white/5 border border-[#00296E]/15 dark:border-white/10 text-left space-y-1">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 capitalize">
+              Kategori: {submisiToReject.category}
             </div>
+            <h4 className="text-xs font-bold text-slate-900 dark:text-white leading-snug">
+              {submisiToReject.title}
+            </h4>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Pengaju: <strong className="text-slate-700 dark:text-slate-300">{submisiToReject.studentName}</strong> ({submisiToReject.nim})
+            </p>
           </div>
-        </div>
+          </div>
+        </DashboardModal>
       )}
 
       {/* =================================================================== */}
       {/* MODAL 6: KONFIRMASI HAPUS SUBMISI */}
       {/* =================================================================== */}
       {submisiToDelete && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-          onClick={() => !isProcessing && setSubmisiToDelete(null)}
-        >
-          <div
-            className="relative w-full max-w-sm rounded-none bg-white dark:bg-[#001438] p-6 shadow-none animate-in zoom-in-95 duration-200 border border-[#00296E]/20 dark:border-white/10 text-center text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="w-12 h-12 rounded-none bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50 flex items-center justify-center mx-auto mb-4">
-              <Trash className="w-6 h-6" />
-            </div>
-
-            <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-              Hapus Data Pengajuan?
-            </h3>
-
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
-              Data submisi berikut akan dihapus secara permanen dari sistem database:
-            </p>
-
-            <div className="mt-4 p-3.5 rounded-none bg-slate-50 dark:bg-white/5 border border-[#00296E]/15 dark:border-white/10 text-left space-y-1">
-              <h4 className="text-xs font-bold text-slate-900 dark:text-white leading-snug">
-                {submisiToDelete.title}
-              </h4>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Oleh: <strong className="text-slate-700 dark:text-slate-300">{submisiToDelete.studentName}</strong> ({submisiToDelete.nim})
-              </p>
-            </div>
-
-            <div className="mt-6 flex items-center gap-2.5">
+        <DashboardModal
+          open
+          onClose={() => setSubmisiToDelete(null)}
+          variant="konfirmasi"
+          size="sm"
+          busy={isProcessing}
+          icon={<Trash className="w-5 h-5 text-rose-600 dark:text-rose-400" />}
+          title="Hapus Data Pengajuan?"
+          footer={
+            <>
               <button
                 type="button"
                 disabled={isProcessing}
                 onClick={() => setSubmisiToDelete(null)}
-                className="flex-1 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-none bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-200 dark:hover:bg-white/15 transition-colors border border-slate-200 dark:border-white/10 cursor-pointer disabled:opacity-50 max-lg:min-h-10"
               >
                 Batal
               </button>
@@ -1375,7 +1456,7 @@ export default function ApresiasiManager({
                 type="button"
                 disabled={isProcessing}
                 onClick={handleConfirmDeleteSubmisi}
-                className="flex-1 py-2.5 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50 max-lg:min-h-10"
               >
                 {isProcessing ? (
                   <>
@@ -1389,9 +1470,24 @@ export default function ApresiasiManager({
                   </>
                 )}
               </button>
-            </div>
+            </>
+          }
+        >
+          <div className="text-center">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
+            Data submisi berikut akan dihapus secara permanen dari sistem database:
+          </p>
+
+          <div className="mt-4 p-3.5 rounded-none bg-slate-50 dark:bg-white/5 border border-[#00296E]/15 dark:border-white/10 text-left space-y-1">
+            <h4 className="text-xs font-bold text-slate-900 dark:text-white leading-snug">
+              {submisiToDelete.title}
+            </h4>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Oleh: <strong className="text-slate-700 dark:text-slate-300">{submisiToDelete.studentName}</strong> ({submisiToDelete.nim})
+            </p>
           </div>
-        </div>
+          </div>
+        </DashboardModal>
       )}
     </div>
   );
@@ -1879,313 +1975,296 @@ function ShowcaseFormModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
-      onClick={onClose}
-    >
-      <div
-        className="relative w-full max-w-2xl bg-white dark:bg-[#001438] rounded-none border border-[#00296E]/20 dark:border-white/10 shadow-none p-6 space-y-4 my-8 text-slate-900 dark:text-white"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between border-b pb-3 border-[#00296E]/15 dark:border-white/10">
-          <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#0094E0] dark:text-[#38BDF8] block">
-              {isEditing ? "Perbarui Prestasi" : "Tambah Karya / Prestasi Baru"}
-            </span>
-            <h3 className="text-base font-bold text-[#00296E] dark:text-white mt-0.5">
-              {isEditing ? initialItem?.title : "Formulir Showcase Apresia-SI"}
-            </h3>
-          </div>
+    <DashboardModal
+      open
+      onClose={onClose}
+      size="2xl"
+      busy={saving}
+      title={isEditing ? initialItem?.title : "Formulir Showcase Apresia-SI"}
+      subtitle={isEditing ? "Perbarui Prestasi" : "Tambah Karya / Prestasi Baru"}
+      footer={
+        <>
           <button
             type="button"
+            disabled={saving}
             onClick={onClose}
-            className="p-1 rounded-none text-slate-400 hover:text-slate-600 dark:hover:text-white"
+            className="px-4 py-2 rounded-none bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-200 dark:hover:bg-white/15 transition-colors border border-slate-200 dark:border-white/10 cursor-pointer disabled:opacity-50"
           >
-            <X className="w-5 h-5" />
+            Batal
           </button>
+          <button
+            type="submit"
+            form="apresiasi-showcase-form"
+            disabled={saving}
+            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-none bg-[#00296E] dark:bg-[#38BDF8] hover:bg-[#001f52] dark:hover:bg-[#0284C7] text-white dark:text-[#001740] font-bold text-xs shadow-none transition-all disabled:opacity-50 cursor-pointer"
+          >
+            {saving ? (
+              <Spinner className="w-4 h-4 animate-spin text-white dark:text-[#001740]" />
+            ) : (
+              <Check className="w-4 h-4 text-[#38BDF8] dark:text-[#001740]" />
+            )}
+            <span>{isEditing ? "Simpan Perubahan" : "Terbitkan ke Galeri"}</span>
+          </button>
+        </>
+      }
+    >
+      <form id="apresiasi-showcase-form" onSubmit={handleSubmit} className="space-y-4 text-xs">
+        {/* Kategori */}
+        <div>
+          <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1.5">
+            Kategori Showcase <span className="text-red-500">*</span>
+          </label>
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => setCategory("lomba")}
+              className={`py-2 px-3 rounded-none border text-center font-bold cursor-pointer transition-colors ${
+                category === "lomba"
+                  ? "bg-[#00296E] text-white border-[#00296E] dark:bg-[#38BDF8] dark:text-[#001740] dark:border-[#38BDF8]"
+                  : "bg-slate-50 dark:bg-white/5 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-white/10"
+              }`}
+            >
+              🏆 Pemenang Lomba
+            </button>
+            <button
+              type="button"
+              onClick={() => setCategory("karya")}
+              className={`py-2 px-3 rounded-none border text-center font-bold cursor-pointer transition-colors ${
+                category === "karya"
+                  ? "bg-[#00296E] text-white border-[#00296E] dark:bg-[#38BDF8] dark:text-[#001740] dark:border-[#38BDF8]"
+                  : "bg-slate-50 dark:bg-white/5 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-white/10"
+              }`}
+            >
+              💻 Karya & Inovasi
+            </button>
+            <button
+              type="button"
+              onClick={() => setCategory("magang")}
+              className={`py-2 px-3 rounded-none border text-center font-bold cursor-pointer transition-colors ${
+                category === "magang"
+                  ? "bg-[#00296E] text-white border-[#00296E] dark:bg-[#38BDF8] dark:text-[#001740] dark:border-[#38BDF8]"
+                  : "bg-slate-50 dark:bg-white/5 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-white/10"
+              }`}
+            >
+              💼 Magang & MSIB
+            </button>
+          </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 text-xs max-h-[70vh] overflow-y-auto pr-1">
-          {/* Kategori */}
-          <div>
-            <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1.5">
-              Kategori Showcase <span className="text-red-500">*</span>
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => setCategory("lomba")}
-                className={`py-2 px-3 rounded-none border text-center font-bold cursor-pointer transition-colors ${
-                  category === "lomba"
-                    ? "bg-[#00296E] text-white border-[#00296E] dark:bg-[#38BDF8] dark:text-[#001740] dark:border-[#38BDF8]"
-                    : "bg-slate-50 dark:bg-white/5 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-white/10"
-                }`}
-              >
-                🏆 Pemenang Lomba
-              </button>
-              <button
-                type="button"
-                onClick={() => setCategory("karya")}
-                className={`py-2 px-3 rounded-none border text-center font-bold cursor-pointer transition-colors ${
-                  category === "karya"
-                    ? "bg-[#00296E] text-white border-[#00296E] dark:bg-[#38BDF8] dark:text-[#001740] dark:border-[#38BDF8]"
-                    : "bg-slate-50 dark:bg-white/5 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-white/10"
-                }`}
-              >
-                💻 Karya & Inovasi
-              </button>
-              <button
-                type="button"
-                onClick={() => setCategory("magang")}
-                className={`py-2 px-3 rounded-none border text-center font-bold cursor-pointer transition-colors ${
-                  category === "magang"
-                    ? "bg-[#00296E] text-white border-[#00296E] dark:bg-[#38BDF8] dark:text-[#001740] dark:border-[#38BDF8]"
-                    : "bg-slate-50 dark:bg-white/5 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-white/10"
-                }`}
-              >
-                💼 Magang & MSIB
-              </button>
-            </div>
-          </div>
-
-          {/* Judul & Badge */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">
-                Judul Capaian / Karya <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Contoh: Juara 1 UI/UX Hackathon"
-                className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">
-                Badge / Teks Label <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                value={badge}
-                onChange={(e) => setBadge(e.target.value)}
-                placeholder="Contoh: Juara 1 Nasional / MSIB Batch 6"
-                className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs"
-              />
-            </div>
-          </div>
-
-          {/* Nama Mahasiswa / Tim & NIM */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="sm:col-span-2">
-              <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">
-                Nama Mahasiswa / Ketua <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                value={studentName}
-                onChange={(e) => setStudentName(e.target.value)}
-                placeholder="Contoh: Muhammad Fadhil"
-                className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">NIM (Opsional)</label>
-              <input
-                type="text"
-                value={nim}
-                onChange={(e) => setNim(e.target.value)}
-                placeholder="231150002"
-                className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs"
-              />
-            </div>
-          </div>
-
-          {/* Angkatan & Anggota Tim */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">Angkatan</label>
-              <select
-                value={batch}
-                onChange={(e) => setBatch(e.target.value)}
-                className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs"
-              >
-                <option value="2026">2026</option>
-                <option value="2025">2025</option>
-                <option value="2024">2024</option>
-                <option value="2023">2023</option>
-                <option value="2022">2022</option>
-              </select>
-            </div>
-            <div className="sm:col-span-2">
-              <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">Anggota Tim (Opsional)</label>
-              <input
-                type="text"
-                value={teamMembers}
-                onChange={(e) => setTeamMembers(e.target.value)}
-                placeholder="Anindya Putri, Zahra Salsabila"
-                className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs"
-              />
-            </div>
-          </div>
-
-          {/* Penyelenggara / Mitra & Tingkat */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">
-                Penyelenggara / Tempat Magang <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                value={organizerOrCompany}
-                onChange={(e) => setOrganizerOrCompany(e.target.value)}
-                placeholder="Contoh: Kemendikbudristek / Bank Mandiri"
-                className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">Tingkat Prestasi</label>
-              <select
-                value={level}
-                onChange={(e) => setLevel(e.target.value as "Kampus" | "Regional" | "Nasional" | "Internasional")}
-                className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs"
-              >
-                <option value="Kampus">Kampus</option>
-                <option value="Regional">Regional</option>
-                <option value="Nasional">Nasional</option>
-                <option value="Internasional">Internasional</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Gambar Banner / Unggah Dokumentasi */}
-          <ApresiasiImageUpload
-            label="Foto Dokumentasi / Banner"
-            image={image}
-            onChange={setImage}
-            slugHint={title || studentName || "karya"}
-            required
-          />
-
-          {/* Deskripsi Singkat */}
+        {/* Judul & Badge */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">
-              Deskripsi Singkat (Tampil di Kartu) <span className="text-red-500">*</span>
+              Judul Capaian / Karya <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Contoh: Juara 1 UI/UX Hackathon"
+              className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs"
+            />
+          </div>
+          <div>
+            <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">
+              Badge / Teks Label <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={badge}
+              onChange={(e) => setBadge(e.target.value)}
+              placeholder="Contoh: Juara 1 Nasional / MSIB Batch 6"
+              className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs"
+            />
+          </div>
+        </div>
+
+        {/* Nama Mahasiswa / Tim & NIM */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="sm:col-span-2">
+            <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">
+              Nama Mahasiswa / Ketua <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={studentName}
+              onChange={(e) => setStudentName(e.target.value)}
+              placeholder="Contoh: Muhammad Fadhil"
+              className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs"
+            />
+          </div>
+          <div>
+            <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">NIM (Opsional)</label>
+            <input
+              type="text"
+              value={nim}
+              onChange={(e) => setNim(e.target.value)}
+              placeholder="231150002"
+              className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs"
+            />
+          </div>
+        </div>
+
+        {/* Angkatan & Anggota Tim */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">Angkatan</label>
+            <select
+              value={batch}
+              onChange={(e) => setBatch(e.target.value)}
+              className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs"
+            >
+              <option value="2026">2026</option>
+              <option value="2025">2025</option>
+              <option value="2024">2024</option>
+              <option value="2023">2023</option>
+              <option value="2022">2022</option>
+            </select>
+          </div>
+          <div className="sm:col-span-2">
+            <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">Anggota Tim (Opsional)</label>
+            <input
+              type="text"
+              value={teamMembers}
+              onChange={(e) => setTeamMembers(e.target.value)}
+              placeholder="Anindya Putri, Zahra Salsabila"
+              className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs"
+            />
+          </div>
+        </div>
+
+        {/* Penyelenggara / Mitra & Tingkat */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">
+              Penyelenggara / Tempat Magang <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={organizerOrCompany}
+              onChange={(e) => setOrganizerOrCompany(e.target.value)}
+              placeholder="Contoh: Kemendikbudristek / Bank Mandiri"
+              className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs"
+            />
+          </div>
+          <div>
+            <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">Tingkat Prestasi</label>
+            <select
+              value={level}
+              onChange={(e) => setLevel(e.target.value as "Kampus" | "Regional" | "Nasional" | "Internasional")}
+              className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs"
+            >
+              <option value="Kampus">Kampus</option>
+              <option value="Regional">Regional</option>
+              <option value="Nasional">Nasional</option>
+              <option value="Internasional">Internasional</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Gambar Banner / Unggah Dokumentasi */}
+        <ApresiasiImageUpload
+          label="Foto Dokumentasi / Banner"
+          image={image}
+          onChange={setImage}
+          slugHint={title || studentName || "karya"}
+          required
+        />
+
+        {/* Deskripsi Singkat */}
+        <div>
+          <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">
+            Deskripsi Singkat (Tampil di Kartu) <span className="text-red-500">*</span>
+          </label>
+          <textarea
+            required
+            rows={2}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Ringkasan prestasi atau karya dalam 1-2 kalimat..."
+            className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs resize-none"
+          />
+        </div>
+
+        {/* Cerita Lengkap & Dosen Pembina */}
+        <div className="grid grid-cols-1 gap-3">
+          <div>
+            <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">
+              Cerita Lengkap / Kisah Inovasi (Tampil di Modal Detail)
             </label>
             <textarea
-              required
-              rows={2}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Ringkasan prestasi atau karya dalam 1-2 kalimat..."
+              rows={3}
+              value={fullStory}
+              onChange={(e) => setFullStory(e.target.value)}
+              placeholder="Latar belakang inovasi, teknologi yang digunakan, serta dampak pencapaian..."
               className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs resize-none"
             />
           </div>
-
-          {/* Cerita Lengkap & Dosen Pembina */}
-          <div className="grid grid-cols-1 gap-3">
-            <div>
-              <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">
-                Cerita Lengkap / Kisah Inovasi (Tampil di Modal Detail)
-              </label>
-              <textarea
-                rows={3}
-                value={fullStory}
-                onChange={(e) => setFullStory(e.target.value)}
-                placeholder="Latar belakang inovasi, teknologi yang digunakan, serta dampak pencapaian..."
-                className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs resize-none"
-              />
-            </div>
-            <div>
-              <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">Dosen Pembimbing / Lab (Opsional)</label>
-              <input
-                type="text"
-                value={mentorOrLecturer}
-                onChange={(e) => setMentorOrLecturer(e.target.value)}
-                placeholder="Contoh: Dosen Pembina HIMASI / Laboratorium Komputasi"
-                className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs"
-              />
-            </div>
-          </div>
-
-          {/* Tautan Live, GitHub & Bukti */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">Live Demo URL</label>
-              <input
-                type="url"
-                value={liveUrl}
-                onChange={(e) => setLiveUrl(e.target.value)}
-                placeholder="https://..."
-                className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">GitHub Repo URL</label>
-              <input
-                type="url"
-                value={githubUrl}
-                onChange={(e) => setGithubUrl(e.target.value)}
-                placeholder="https://github.com/..."
-                className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">Bukti / Sertifikat URL</label>
-              <input
-                type="text"
-                value={proofUrl}
-                onChange={(e) => setProofUrl(e.target.value)}
-                placeholder="Link Drive / dokumen"
-                className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs"
-              />
-            </div>
-          </div>
-
-          {/* Toggle Featured */}
-          <div className="pt-2 flex items-center gap-2">
+          <div>
+            <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">Dosen Pembimbing / Lab (Opsional)</label>
             <input
-              type="checkbox"
-              id="featured-check"
-              checked={featured}
-              onChange={(e) => setFeatured(e.target.checked)}
-              className="rounded-none text-[#00296E] dark:text-[#38BDF8] focus:ring-[#00296E]"
+              type="text"
+              value={mentorOrLecturer}
+              onChange={(e) => setMentorOrLecturer(e.target.value)}
+              placeholder="Contoh: Dosen Pembina HIMASI / Laboratorium Komputasi"
+              className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs"
             />
-            <label htmlFor="featured-check" className="font-bold text-slate-700 dark:text-slate-300 cursor-pointer">
-              Tandai sebagai Karya Unggulan (Featured) di Galeri
-            </label>
           </div>
+        </div>
 
-          {/* Actions */}
-          <div className="pt-4 border-t border-[#00296E]/15 dark:border-white/10 flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-none bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 font-bold hover:bg-slate-200 dark:hover:bg-white/15 transition-colors border border-slate-200 dark:border-white/10"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-none bg-[#00296E] dark:bg-[#38BDF8] hover:bg-[#001f52] dark:hover:bg-[#0284C7] text-white dark:text-[#001740] font-bold shadow-none transition-all disabled:opacity-50 cursor-pointer"
-            >
-              {saving ? (
-                <Spinner className="w-4 h-4 animate-spin text-white dark:text-[#001740]" />
-              ) : (
-                <Check className="w-4 h-4 text-[#38BDF8] dark:text-[#001740]" />
-              )}
-              <span>{isEditing ? "Simpan Perubahan" : "Terbitkan ke Galeri"}</span>
-            </button>
+        {/* Tautan Live, GitHub & Bukti */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">Live Demo URL</label>
+            <input
+              type="url"
+              value={liveUrl}
+              onChange={(e) => setLiveUrl(e.target.value)}
+              placeholder="https://..."
+              className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs"
+            />
           </div>
-        </form>
-      </div>
-    </div>
+          <div>
+            <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">GitHub Repo URL</label>
+            <input
+              type="url"
+              value={githubUrl}
+              onChange={(e) => setGithubUrl(e.target.value)}
+              placeholder="https://github.com/..."
+              className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs"
+            />
+          </div>
+          <div>
+            <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">Bukti / Sertifikat URL</label>
+            <input
+              type="text"
+              value={proofUrl}
+              onChange={(e) => setProofUrl(e.target.value)}
+              placeholder="Link Drive / dokumen"
+              className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-xs"
+            />
+          </div>
+        </div>
+
+        {/* Toggle Featured */}
+        <div className="pt-2 flex items-center gap-2">
+          <input
+            type="checkbox"
+            id="featured-check"
+            checked={featured}
+            onChange={(e) => setFeatured(e.target.checked)}
+            className="rounded-none text-[#00296E] dark:text-[#38BDF8] focus:ring-[#00296E]"
+          />
+          <label htmlFor="featured-check" className="font-bold text-slate-700 dark:text-slate-300 cursor-pointer">
+            Tandai sebagai Karya Unggulan (Featured) di Galeri
+          </label>
+        </div>
+      </form>
+    </DashboardModal>
   );
 }
 

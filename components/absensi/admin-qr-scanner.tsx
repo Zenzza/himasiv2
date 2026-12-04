@@ -494,7 +494,7 @@ export default function AdminQrScanner({
             <button
               type="button"
               onClick={() => setStatusMode("Hadir")}
-              className={`px-3 py-1.5 rounded-none text-xs font-bold transition-all cursor-pointer ${
+              className={`max-lg:min-h-10 px-3 py-1.5 rounded-none text-xs font-bold transition-all cursor-pointer ${
                 statusMode === "Hadir"
                   ? "bg-emerald-600 text-white shadow-none"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
@@ -505,7 +505,7 @@ export default function AdminQrScanner({
             <button
               type="button"
               onClick={() => setStatusMode("Terlambat")}
-              className={`px-3 py-1.5 rounded-none text-xs font-bold transition-all cursor-pointer ${
+              className={`max-lg:min-h-10 px-3 py-1.5 rounded-none text-xs font-bold transition-all cursor-pointer ${
                 statusMode === "Terlambat"
                   ? "bg-amber-600 text-white shadow-none"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
@@ -518,7 +518,7 @@ export default function AdminQrScanner({
           <button
             type="button"
             onClick={() => setSoundEnabled(!soundEnabled)}
-            className="p-2 rounded-none border border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/10 cursor-pointer"
+            className="max-lg:min-h-10 max-lg:min-w-10 max-lg:inline-flex max-lg:items-center max-lg:justify-center p-2 rounded-none border border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/10 cursor-pointer"
             title={soundEnabled ? "Nonaktifkan Suara Beep" : "Aktifkan Suara Beep"}
           >
             {soundEnabled ? (
@@ -583,7 +583,7 @@ export default function AdminQrScanner({
                 type="button"
                 onClick={() => startCamera()}
                 disabled={isStartingCamera}
-                className="px-5 py-2.5 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-bold transition-all shadow-none flex items-center gap-2 cursor-pointer active:scale-95 disabled:opacity-50 uppercase tracking-wider"
+                className="max-lg:min-h-10 px-5 py-2.5 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-bold transition-all shadow-none flex items-center gap-2 cursor-pointer active:scale-95 disabled:opacity-50 uppercase tracking-wider"
               >
                 {isStartingCamera ? (
                   <>
@@ -601,7 +601,7 @@ export default function AdminQrScanner({
               <button
                 type="button"
                 onClick={stopCamera}
-                className="px-5 py-2.5 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center gap-2 cursor-pointer active:scale-95 uppercase tracking-wider"
+                className="max-lg:min-h-10 px-5 py-2.5 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center gap-2 cursor-pointer active:scale-95 uppercase tracking-wider"
               >
                 <CameraSlash className="w-4 h-4" />
                 <span>Matikan Kamera</span>
@@ -613,7 +613,7 @@ export default function AdminQrScanner({
               <button
                 type="button"
                 onClick={handleSwitchCamera}
-                className="px-3.5 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/20 hover:bg-slate-50 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="max-lg:min-h-10 px-3.5 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/20 hover:bg-slate-50 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                 title="Ganti Kamera (Depan / Belakang)"
               >
                 <CameraRotate className="w-4 h-4 text-sky-600 dark:text-sky-400" />
@@ -622,7 +622,7 @@ export default function AdminQrScanner({
             )}
 
             {/* Upload Foto QR Code */}
-            <label className="px-4 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/20 hover:bg-slate-50 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer">
+            <label className="max-lg:min-h-10 px-4 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/20 hover:bg-slate-50 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer">
               <UploadSimple className="w-4 h-4 text-[#0094E0] dark:text-[#38BDF8]" />
               <span>Pindai dari File Gambar</span>
               <input

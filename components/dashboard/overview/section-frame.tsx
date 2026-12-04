@@ -24,7 +24,7 @@ export default function SectionFrame({ title, tab, onNavigateTab, count, childre
           <button
             type="button"
             onClick={() => onNavigateTab(tab)}
-            className="text-xs font-bold text-[#0094E0] dark:text-[#38BDF8] hover:underline cursor-pointer shrink-0"
+            className="max-lg:min-h-10 max-lg:inline-flex max-lg:items-center text-xs font-bold text-[#0094E0] dark:text-[#38BDF8] hover:underline cursor-pointer shrink-0"
           >
             Buka tab &rarr;
           </button>

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { CheckCircle, ClockCountdown, FirstAidKit, PencilSimple, QrCode, UserCheck, UserCircle, X } from "@phosphor-icons/react";
+import { CheckCircle, ClockCountdown, FirstAidKit, PencilSimple, QrCode, UserCheck, UserCircle } from "@phosphor-icons/react";
+import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
 import DashboardMetricStrip, { type MetricItem } from "@/components/dashboard/ui/dashboard-metric-strip";
 import { ROLE_LABELS, ROLE_BADGE_STYLES, type UserRole } from "@/lib/types/auth";
 import type { PengurusMember } from "@/lib/data/pengurus";
@@ -36,13 +37,6 @@ export default function PersonalBlock({ nama, email, role, pengurus, absensiLogs
     () => (pengurus ? absensiLogs.filter((l) => l.nim === pengurus.nim).slice(0, 5) : []),
     [pengurus, absensiLogs]
   );
-
-  useEffect(() => {
-    if (!qrOpen) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setQrOpen(false);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [qrOpen]);
 
   const metrics: MetricItem[] = kehadiran
     ? [
@@ -101,7 +95,7 @@ export default function PersonalBlock({ nama, email, role, pengurus, absensiLogs
                     <button
                       type="button"
                       onClick={() => setEditOpen(true)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold border border-[#00296E]/25 dark:border-white/15 text-[#00296E] dark:text-[#38BDF8] hover:bg-[#00296E]/5 dark:hover:bg-white/5 cursor-pointer"
+                      className="max-lg:min-h-10 inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold border border-[#00296E]/25 dark:border-white/15 text-[#00296E] dark:text-[#38BDF8] hover:bg-[#00296E]/5 dark:hover:bg-white/5 cursor-pointer"
                     >
                       <PencilSimple className="w-3.5 h-3.5" />
                       Edit profil
@@ -153,29 +147,10 @@ export default function PersonalBlock({ nama, email, role, pengurus, absensiLogs
         />
       )}
 
-      {qrOpen && pengurus && (
-        <div
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-          onClick={() => setQrOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Kartu QR saya"
-            className="relative w-full max-w-sm rounded-none overflow-hidden bg-white dark:bg-[#001438] p-4 sm:p-6 shadow-none border border-[#00296E]/20 dark:border-white/10 animate-in zoom-in-95 duration-200 text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => setQrOpen(false)}
-              className="absolute top-4 right-4 z-20 p-2 rounded-none bg-black/40 hover:bg-black/60 text-white transition-colors cursor-pointer"
-              aria-label="Tutup"
-            >
-              <X className="w-4 h-4" />
-            </button>
-            <PengurusQrCard member={pengurus} onClose={() => setQrOpen(false)} />
-          </div>
-        </div>
+      {pengurus && (
+        <DashboardModal open={qrOpen} onClose={() => setQrOpen(false)} title="Kartu QR saya" size="sm">
+          <PengurusQrCard member={pengurus} onClose={() => setQrOpen(false)} />
+        </DashboardModal>
       )}
     </>
   );

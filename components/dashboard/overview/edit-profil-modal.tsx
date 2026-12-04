@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { UserCircle, X } from "@phosphor-icons/react";
+import { UserCircle } from "@phosphor-icons/react";
+import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
 import { simpanProfilSaya, type HasilProfilSaya } from "@/lib/supabase/profil-saya";
 import { validasiProfilSaya } from "@/lib/utils/profil-saya";
 
@@ -18,12 +19,6 @@ export default function EditProfilModal({ userId, namaAwal, fotoAwal, onClose, o
   const [foto, setFoto] = useState<File | null>(null);
   const [galat, setGalat] = useState<string | null>(null);
   const [menyimpan, setMenyimpan] = useState(false);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !menyimpan && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [menyimpan, onClose]);
 
   const urlFotoBaru = useMemo(() => (foto ? URL.createObjectURL(foto) : null), [foto]);
   // URL pratinjau dilepas saat foto diganti atau modal ditutup
@@ -50,28 +45,25 @@ export default function EditProfilModal({ userId, namaAwal, fotoAwal, onClose, o
     "w-full px-3 py-2 text-sm border border-[#00296E]/20 dark:border-white/15 bg-white dark:bg-[#001233] text-slate-900 dark:text-white focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8]";
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-      onClick={() => !menyimpan && onClose()}
-    >
-      <form
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="judul-edit-profil"
-        onSubmit={simpan}
-        onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-md bg-white dark:bg-[#001438] border border-[#00296E]/20 dark:border-white/10 text-slate-900 dark:text-white animate-in zoom-in-95 duration-200"
-      >
-        <div className="flex items-center justify-between px-5 py-3 border-b border-[#00296E]/15 dark:border-white/10">
-          <h2 id="judul-edit-profil" className="text-xs font-bold uppercase tracking-wider text-[#00296E] dark:text-white">
-            Edit profil
-          </h2>
-          <button type="button" onClick={onClose} disabled={menyimpan} aria-label="Tutup" className="p-1 text-slate-500 hover:text-[#00296E] dark:hover:text-white cursor-pointer disabled:opacity-50">
-            <X className="w-4 h-4" />
+    <DashboardModal
+      open
+      onClose={onClose}
+      title="Edit profil"
+      size="md"
+      busy={menyimpan}
+      footer={
+        <>
+          <button type="button" onClick={onClose} disabled={menyimpan} className="px-3 py-2 text-xs font-bold border border-[#00296E]/25 dark:border-white/15 text-slate-700 dark:text-slate-200 cursor-pointer disabled:opacity-50">
+            Batal
           </button>
-        </div>
-
-        <div className="p-5 space-y-4">
+          <button type="submit" form="edit-profil-form" disabled={menyimpan} className="px-3 py-2 text-xs font-bold bg-[#00296E] dark:bg-[#38BDF8] text-white dark:text-[#001740] cursor-pointer disabled:opacity-60">
+            {menyimpan ? "Menyimpan…" : "Simpan"}
+          </button>
+        </>
+      }
+    >
+      <form id="edit-profil-form" onSubmit={simpan}>
+        <div className="space-y-4">
           <div className="flex items-center gap-4">
             {pratinjau ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -109,16 +101,7 @@ export default function EditProfilModal({ userId, namaAwal, fotoAwal, onClose, o
             </p>
           )}
         </div>
-
-        <div className="flex justify-end gap-2 px-5 py-3 border-t border-[#00296E]/15 dark:border-white/10 bg-[#FAFBFC] dark:bg-[#001233]">
-          <button type="button" onClick={onClose} disabled={menyimpan} className="px-3 py-2 text-xs font-bold border border-[#00296E]/25 dark:border-white/15 text-slate-700 dark:text-slate-200 cursor-pointer disabled:opacity-50">
-            Batal
-          </button>
-          <button type="submit" disabled={menyimpan} className="px-3 py-2 text-xs font-bold bg-[#00296E] dark:bg-[#38BDF8] text-white dark:text-[#001740] cursor-pointer disabled:opacity-60">
-            {menyimpan ? "Menyimpan…" : "Simpan"}
-          </button>
-        </div>
       </form>
-    </div>
+    </DashboardModal>
   );
 }

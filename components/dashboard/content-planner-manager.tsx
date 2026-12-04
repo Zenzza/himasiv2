@@ -20,6 +20,8 @@ import {
   Flame,
   Clock,
 } from "@phosphor-icons/react";
+import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
+import FilterChipsRow from "@/components/dashboard/ui/filter-chips-row";
 import DashboardPageHeader from "@/components/dashboard/ui/dashboard-page-header";
 import DashboardMetricStrip, { type MetricItem } from "@/components/dashboard/ui/dashboard-metric-strip";
 import {
@@ -110,6 +112,7 @@ export default function ContentPlannerManager({
 
   // Dialog Konfirmasi Hapus
   const [deleteCandidate, setDeleteCandidate] = useState<ContentPlanItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Toast Notification State
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -308,6 +311,7 @@ export default function ContentPlannerManager({
   // 7. Hapus Konten
   const confirmDelete = async (id: string) => {
     const targetItem = plans.find((p) => p.id === id);
+    setDeleting(true);
     try {
       await deleteContentPlan(id);
       recordAuditLog({
@@ -326,6 +330,8 @@ export default function ContentPlannerManager({
     } catch (err) {
       console.error("[content-planner] Delete error:", err);
       showToast("Gagal menghapus rencana konten.");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -455,9 +461,10 @@ export default function ContentPlannerManager({
       {/* 3. TOOLBAR FILTER PLATFORM & PENGATURAN TAMPILAN */}
       <div className="bg-white dark:bg-[#001438] border border-[#00296E]/20 dark:border-white/10 p-4 sm:p-5 rounded-none shadow-none space-y-3.5 transition-colors">
         {/* Baris Atas: Filter Platform Tabs */}
-        <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0">
+        <FilterChipsRow ariaLabel="Filter platform" activeKey={selectedPlatform} className="gap-1 pb-1 sm:pb-0">
           <button
             type="button"
+            aria-pressed={selectedPlatform === "All"}
             onClick={() => setSelectedPlatform("All")}
             className={`px-3 py-1.5 text-xs font-mono uppercase tracking-wider rounded-none border transition-all cursor-pointer ${
               selectedPlatform === "All"
@@ -471,6 +478,7 @@ export default function ContentPlannerManager({
             <button
               key={plat}
               type="button"
+              aria-pressed={selectedPlatform === plat}
               onClick={() => setSelectedPlatform(plat)}
               className={`px-3 py-1.5 text-xs font-mono uppercase tracking-wider rounded-none border transition-all cursor-pointer ${
                 selectedPlatform === plat
@@ -481,7 +489,7 @@ export default function ContentPlannerManager({
               {plat}
             </button>
           ))}
-        </div>
+        </FilterChipsRow>
 
         {/* Baris Bawah: Navigasi Periode (Tahun & Bulan), Input Pencarian, & View Switcher */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#00296E]/15 dark:border-white/10">
@@ -492,7 +500,7 @@ export default function ContentPlannerManager({
               <select
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(Number(e.target.value))}
-                className="bg-white dark:bg-[#001740] border border-[#00296E]/30 dark:border-[#38BDF8]/60 text-slate-900 dark:text-white px-2.5 py-1 text-xs font-mono font-semibold rounded-none focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8] transition-colors cursor-pointer"
+                className="max-lg:min-h-10 bg-white dark:bg-[#001740] border border-[#00296E]/30 dark:border-[#38BDF8]/60 text-slate-900 dark:text-white px-2.5 py-1 text-xs font-mono font-semibold rounded-none focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8] transition-colors cursor-pointer"
               >
                 <option value={2026} className="bg-white text-slate-900 dark:bg-[#001740] dark:text-white">2026</option>
                 <option value={2027} className="bg-white text-slate-900 dark:bg-[#001740] dark:text-white">2027</option>
@@ -505,7 +513,7 @@ export default function ContentPlannerManager({
               <select
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                className="bg-white dark:bg-[#001740] border border-[#00296E]/30 dark:border-[#38BDF8]/60 text-slate-900 dark:text-white px-2.5 py-1 text-xs font-mono font-semibold rounded-none focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8] transition-colors cursor-pointer"
+                className="max-lg:min-h-10 bg-white dark:bg-[#001740] border border-[#00296E]/30 dark:border-[#38BDF8]/60 text-slate-900 dark:text-white px-2.5 py-1 text-xs font-mono font-semibold rounded-none focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8] transition-colors cursor-pointer"
               >
                 {BULAN_OPTIONS.map((b) => (
                   <option key={b.value} value={b.value} className="bg-white text-slate-900 dark:bg-[#001740] dark:text-white">
@@ -542,7 +550,7 @@ export default function ContentPlannerManager({
             <button
               type="button"
               onClick={() => setActiveView("cw-table")}
-              className={`flex items-center gap-1.5 px-3 py-1 text-xs font-mono uppercase tracking-wider rounded-none transition-colors cursor-pointer ${
+              className={`max-lg:min-h-10 flex items-center gap-1.5 px-3 py-1 text-xs font-mono uppercase tracking-wider rounded-none transition-colors cursor-pointer ${
                 activeView === "cw-table"
                   ? "bg-[#00296E] text-white dark:bg-[#38BDF8] dark:text-[#001740] font-bold"
                   : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white"
@@ -554,7 +562,7 @@ export default function ContentPlannerManager({
             <button
               type="button"
               onClick={() => setActiveView("calendar-grid")}
-              className={`flex items-center gap-1.5 px-3 py-1 text-xs font-mono uppercase tracking-wider rounded-none transition-colors cursor-pointer ${
+              className={`max-lg:min-h-10 flex items-center gap-1.5 px-3 py-1 text-xs font-mono uppercase tracking-wider rounded-none transition-colors cursor-pointer ${
                 activeView === "calendar-grid"
                   ? "bg-[#00296E] text-white dark:bg-[#38BDF8] dark:text-[#001740] font-bold"
                   : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white"
@@ -632,48 +640,54 @@ export default function ContentPlannerManager({
       {/* ========================================================================= */}
       {/* DIALOG KONFIRMASI HAPUS                                                   */}
       {/* ========================================================================= */}
-      {deleteCandidate && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white dark:bg-[#001438] border border-red-500/40 p-5 max-w-md w-full space-y-4 rounded-none shadow-2xl text-slate-800 dark:text-slate-100 transition-colors">
-            <div className="flex items-center gap-2 text-red-600 dark:text-red-400 font-bold text-sm uppercase tracking-wider font-mono">
-              <WarningCircle className="w-5 h-5 shrink-0" />
-              <span>Konfirmasi Hapus Rencana Konten</span>
-            </div>
-            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              Apakah Anda yakin ingin menghapus slot konten berikut dari kalender editorial?
-              <span className="block mt-2 p-2 bg-slate-50 dark:bg-[#001740] border border-[#00296E]/20 dark:border-[#00296E]/40 font-mono text-slate-800 dark:text-white text-[11px]">
-                {deleteCandidate.platform} • CW {deleteCandidate.calendar_week} ({deleteCandidate.tanggal})
-                <br />
-                <span className="font-bold text-slate-900 dark:text-slate-100 mt-1 block">
-                  &quot;{deleteCandidate.topik}&quot;
-                </span>
+      <DashboardModal
+        open={!!deleteCandidate}
+        onClose={() => setDeleteCandidate(null)}
+        title="Konfirmasi Hapus Rencana Konten"
+        variant="konfirmasi"
+        size="md"
+        busy={deleting}
+        icon={<WarningCircle className="w-5 h-5 shrink-0 text-red-600 dark:text-red-400" />}
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={() => setDeleteCandidate(null)}
+              className="px-3.5 py-1.5 border border-slate-300 dark:border-[#00296E]/40 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:text-white text-xs font-mono rounded-none transition-colors cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={() => deleteCandidate && confirmDelete(deleteCandidate.id)}
+              className="px-4 py-1.5 bg-red-600 hover:bg-red-700 text-white font-bold text-xs font-mono rounded-none transition-colors cursor-pointer shadow-none disabled:opacity-50"
+            >
+              {deleting ? "Menghapus..." : "Hapus Permanen"}
+            </button>
+          </>
+        }
+      >
+        {deleteCandidate && (
+          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            Apakah Anda yakin ingin menghapus slot konten berikut dari kalender editorial?
+            <span className="block mt-2 p-2 bg-slate-50 dark:bg-[#001740] border border-[#00296E]/20 dark:border-[#00296E]/40 font-mono text-slate-800 dark:text-white text-[11px]">
+              {deleteCandidate.platform} • CW {deleteCandidate.calendar_week} ({deleteCandidate.tanggal})
+              <br />
+              <span className="font-bold text-slate-900 dark:text-slate-100 mt-1 block">
+                &quot;{deleteCandidate.topik}&quot;
               </span>
-            </p>
-            <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#00296E]/15 dark:border-[#00296E]/30">
-              <button
-                type="button"
-                onClick={() => setDeleteCandidate(null)}
-                className="px-3.5 py-1.5 border border-slate-300 dark:border-[#00296E]/40 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:text-white text-xs font-mono rounded-none transition-colors cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={() => confirmDelete(deleteCandidate.id)}
-                className="px-4 py-1.5 bg-red-600 hover:bg-red-700 text-white font-bold text-xs font-mono rounded-none transition-colors cursor-pointer shadow-none"
-              >
-                Hapus Permanen
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+            </span>
+          </p>
+        )}
+      </DashboardModal>
 
       {/* ========================================================================= */}
       {/* TOAST NOTIFICATION (SWISS FLOATING)                                       */}
       {/* ========================================================================= */}
       {toastMessage && (
-        <div className="fixed bottom-5 right-5 z-50 bg-white dark:bg-[#001740] text-slate-900 dark:text-white border border-[#00296E]/30 dark:border-[#38BDF8]/40 px-4 py-3 rounded-none shadow-2xl flex items-center gap-3 font-mono text-xs max-w-md animate-in fade-in slide-in-from-bottom-2 transition-colors">
+        <div className="fixed bottom-5 right-5 z-[110] bg-white dark:bg-[#001740] text-slate-900 dark:text-white border border-[#00296E]/30 dark:border-[#38BDF8]/40 px-4 py-3 rounded-none shadow-2xl flex items-center gap-3 font-mono text-xs max-w-md animate-in fade-in slide-in-from-bottom-2 transition-colors">
           <Info className="w-4 h-4 text-[#0094E0] dark:text-[#38BDF8] shrink-0" />
           <span>{toastMessage}</span>
           <button

@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { X, Check, ArrowClockwise, Image as ImageIcon } from "@phosphor-icons/react";
+import { Check, ArrowClockwise, Image as ImageIcon } from "@phosphor-icons/react";
+import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
 import type { VotingKandidat } from "@/lib/types/voting";
 
 interface CandidateModalProps {
@@ -59,29 +60,40 @@ export default function CandidateModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
-      <div className="bg-white dark:bg-[#001438] border border-[#00296E]/20 dark:border-white/15 rounded-none max-w-xl w-full shadow-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-150">
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#00296E]/15 dark:border-white/10">
-          <div>
-            <h3 className="text-sm font-bold text-[#00296E] dark:text-white font-mono uppercase tracking-wider">
-              {candidateToEdit ? "Edit Profil Kandidat" : "Tambah Kandidat Pemilihan"}
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Formulir identitas, foto resmi, visi-misi calon ketua himpunan
-            </p>
-          </div>
+    <DashboardModal
+      open
+      onClose={onClose}
+      size="xl"
+      busy={isSaving}
+      title={candidateToEdit ? "Edit Profil Kandidat" : "Tambah Kandidat Pemilihan"}
+      subtitle="Formulir identitas, foto resmi, visi-misi calon ketua himpunan"
+      footer={
+        <>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-none text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition cursor-pointer"
+            disabled={isSaving}
+            className="px-4 py-2 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 border border-[#00296E]/20 dark:border-white/20 rounded-none transition cursor-pointer disabled:opacity-50"
           >
-            <X className="w-5 h-5" />
+            Batal
           </button>
-        </div>
-
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <button
+            type="submit"
+            form="voting-candidate-form"
+            disabled={isSaving}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white bg-[#00296E] hover:bg-[#001f54] rounded-none shadow-none transition cursor-pointer disabled:opacity-50"
+          >
+            {isSaving ? (
+              <ArrowClockwise className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Check className="w-3.5 h-3.5" />
+            )}
+            {candidateToEdit ? "Simpan Perubahan" : "Tambahkan Kandidat"}
+          </button>
+        </>
+      }
+    >
+        <form id="voting-candidate-form" onSubmit={handleSubmit} className="space-y-4">
           {errorMsg && (
             <div className="p-3 rounded-none bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-900/40 text-xs text-rose-600 dark:text-rose-400 font-mono">
               {errorMsg}
@@ -175,32 +187,7 @@ export default function CandidateModal({
               className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-white/5 border border-[#00296E]/20 dark:border-white/20 rounded-none focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8] text-slate-900 dark:text-white"
             />
           </div>
-
-          {/* Footer Actions */}
-          <div className="pt-4 flex items-center justify-end gap-2 border-t border-[#00296E]/15 dark:border-white/10">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSaving}
-              className="px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 border border-[#00296E]/20 dark:border-white/20 rounded-none transition cursor-pointer"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              disabled={isSaving}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white bg-[#00296E] hover:bg-[#001f54] rounded-none shadow-none transition cursor-pointer"
-            >
-              {isSaving ? (
-                <ArrowClockwise className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Check className="w-3.5 h-3.5" />
-              )}
-              {candidateToEdit ? "Simpan Perubahan" : "Tambahkan Kandidat"}
-            </button>
-          </div>
         </form>
-      </div>
-    </div>
+    </DashboardModal>
   );
 }

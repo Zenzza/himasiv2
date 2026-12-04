@@ -92,6 +92,8 @@ import OverviewManager from "@/components/dashboard/overview-manager";
 import AkunTanpaRole from "@/components/dashboard/akun-tanpa-role";
 import DashboardPageHeader from "@/components/dashboard/ui/dashboard-page-header";
 import DashboardMetricStrip from "@/components/dashboard/ui/dashboard-metric-strip";
+import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
+import FilterChipsRow from "@/components/dashboard/ui/filter-chips-row";
 
 // Kelompok navigasi: sumber tunggal untuk tab atas dan judul kategori sidebar
 const KELOMPOK_TAB = {
@@ -769,6 +771,7 @@ export default function DashboardPage() {
   const [dokumenToDelete, setDokumenToDelete] = useState<DokumenOrganisasi | null>(null);
   const [deletingDokumen, setDeletingDokumen] = useState(false);
   const [savingDokumen, setSavingDokumen] = useState(false);
+  const [savingKegiatan, setSavingKegiatan] = useState(false);
   const [uploadingPdf, setUploadingPdf] = useState(false);
 
   // Form Dokumen
@@ -1199,6 +1202,7 @@ export default function DashboardPage() {
     let generatedId = `keg-${Date.now()}`;
     let isDbSaved = false;
 
+    setSavingKegiatan(true);
     try {
       const { data, error } = await supabase
         .from("kegiatan_absensi")
@@ -1220,6 +1224,8 @@ export default function DashboardPage() {
       }
     } catch (err) {
       console.warn("Catatan simpan kegiatan ke Supabase:", err);
+    } finally {
+      setSavingKegiatan(false);
     }
 
     const newKegiatan: KegiatanItem = {
@@ -2482,7 +2488,7 @@ NOTIFY pgrst, 'reload schema';`;
           <button
             type="button"
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="lg:hidden p-1 text-[#00296E] dark:text-white hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+            className="lg:hidden flex items-center justify-center min-w-10 min-h-10 p-1 text-[#00296E] dark:text-white hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
             aria-label="Toggle Sidebar"
           >
             <List className="w-4 h-4" />
@@ -2621,7 +2627,7 @@ NOTIFY pgrst, 'reload schema';`;
         
         {/* Sidebar Navigasi Dashboard Swiss Minimalist */}
         <aside
-          className={`no-print fixed inset-y-0 left-0 z-40 w-64 min-w-[16rem] shrink-0 bg-white dark:bg-[#001438] text-slate-800 dark:text-slate-200 border-r border-[#00296E]/20 dark:border-white/10 flex flex-col justify-between transition-transform duration-200 ease-in-out lg:translate-x-0 lg:static ${
+          className={`no-print fixed inset-y-0 left-0 z-40 w-64 max-lg:w-72 min-w-[16rem] shrink-0 bg-white dark:bg-[#001438] text-slate-800 dark:text-slate-200 border-r border-[#00296E]/20 dark:border-white/10 flex flex-col justify-between transition-transform duration-200 ease-in-out lg:translate-x-0 lg:static ${
             sidebarOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >
@@ -2630,7 +2636,7 @@ NOTIFY pgrst, 'reload schema';`;
             <span className="font-extrabold text-xs text-[#00296E] dark:text-white tracking-tight uppercase">
               HIMASI/ADMIN
             </span>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center shrink-0">
               {/* Command Palette Mobile Button */}
               <button
                 type="button"
@@ -2639,7 +2645,7 @@ NOTIFY pgrst, 'reload schema';`;
                   setIsCommandPaletteOpen(true);
                 }}
                 title="Pencarian Cepat Modul (Ctrl+K)"
-                className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white cursor-pointer"
+                className="flex items-center justify-center min-w-10 min-h-10 p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white cursor-pointer"
                 aria-label="Pencarian Cepat Modul"
               >
                 <MagnifyingGlass className="w-3.5 h-3.5" />
@@ -2650,7 +2656,7 @@ NOTIFY pgrst, 'reload schema';`;
                 onClick={fetchAspirasi}
                 disabled={loadingAspirasi}
                 title="Muat Ulang Data"
-                className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white cursor-pointer"
+                className="flex items-center justify-center min-w-10 min-h-10 p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white cursor-pointer"
                 aria-label="Muat Ulang Data"
               >
                 <ArrowsClockwise className={`w-3.5 h-3.5 ${loadingAspirasi ? "animate-spin text-[#00296E] dark:text-[#38BDF8]" : ""}`} />
@@ -2660,7 +2666,7 @@ NOTIFY pgrst, 'reload schema';`;
                 type="button"
                 onClick={toggleTheme}
                 title={theme === "light" ? "Ganti ke Mode Gelap" : "Ganti ke Mode Terang"}
-                className="p-1.5 text-slate-700 dark:text-slate-200 cursor-pointer"
+                className="flex items-center justify-center min-w-10 min-h-10 p-1.5 text-slate-700 dark:text-slate-200 cursor-pointer"
                 aria-label="Toggle Theme"
               >
                 {theme === "light" ? (
@@ -2673,7 +2679,7 @@ NOTIFY pgrst, 'reload schema';`;
               <button
                 type="button"
                 onClick={() => setSidebarOpen(false)}
-                className="p-1.5 rounded-none text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer ml-1"
+                className="flex items-center justify-center min-w-10 min-h-10 p-1.5 rounded-none text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
                 aria-label="Tutup Sidebar"
               >
                 <X className="w-5 h-5" />
@@ -3064,6 +3070,7 @@ NOTIFY pgrst, 'reload schema';`;
         </aside>
 
         {/* Mobile Backdrop */}
+        {/* bukan-modal: latar sidebar */}
         {sidebarOpen && (
           <div
             className="no-print fixed inset-0 bg-black/60 z-30 lg:hidden"
@@ -3083,7 +3090,7 @@ NOTIFY pgrst, 'reload schema';`;
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
-                className="p-1.5 -ml-1 text-[#00296E] dark:text-white hover:bg-slate-100 dark:hover:bg-white/10 border border-[#00296E]/20 dark:border-white/15 cursor-pointer active:scale-95 transition-all"
+                className="flex items-center justify-center min-w-10 min-h-10 p-1.5 -ml-1 text-[#00296E] dark:text-white hover:bg-slate-100 dark:hover:bg-white/10 border border-[#00296E]/20 dark:border-white/15 cursor-pointer active:scale-95 transition-all"
                 aria-label="Buka Navigasi Sidebar"
                 title="Buka Menu"
               >
@@ -3103,7 +3110,7 @@ NOTIFY pgrst, 'reload schema';`;
               <button
                 type="button"
                 onClick={() => setIsCommandPaletteOpen(true)}
-                className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-[#00296E] dark:hover:text-white border border-[#00296E]/15 dark:border-white/10 bg-slate-50 dark:bg-white/5 cursor-pointer"
+                className="flex items-center justify-center min-w-10 min-h-10 p-1.5 text-slate-600 dark:text-slate-300 hover:text-[#00296E] dark:hover:text-white border border-[#00296E]/15 dark:border-white/10 bg-slate-50 dark:bg-white/5 cursor-pointer"
                 aria-label="Pencarian Cepat Modul"
                 title="Cari Modul (Ctrl+K)"
               >
@@ -3115,7 +3122,7 @@ NOTIFY pgrst, 'reload schema';`;
                 type="button"
                 onClick={fetchAspirasi}
                 disabled={loadingAspirasi}
-                className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-[#00296E] dark:hover:text-white border border-[#00296E]/15 dark:border-white/10 bg-slate-50 dark:bg-white/5 cursor-pointer"
+                className="flex items-center justify-center min-w-10 min-h-10 p-1.5 text-slate-600 dark:text-slate-300 hover:text-[#00296E] dark:hover:text-white border border-[#00296E]/15 dark:border-white/10 bg-slate-50 dark:bg-white/5 cursor-pointer"
                 aria-label="Segarkan Data"
                 title="Segarkan Data"
               >
@@ -3126,7 +3133,7 @@ NOTIFY pgrst, 'reload schema';`;
               <button
                 type="button"
                 onClick={toggleTheme}
-                className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-[#00296E] dark:hover:text-white border border-[#00296E]/15 dark:border-white/10 bg-slate-50 dark:bg-white/5 cursor-pointer"
+                className="flex items-center justify-center min-w-10 min-h-10 p-1.5 text-slate-600 dark:text-slate-300 hover:text-[#00296E] dark:hover:text-white border border-[#00296E]/15 dark:border-white/10 bg-slate-50 dark:bg-white/5 cursor-pointer"
                 aria-label="Toggle Theme"
                 title={theme === "light" ? "Mode Gelap" : "Mode Terang"}
               >
@@ -3198,7 +3205,7 @@ NOTIFY pgrst, 'reload schema';`;
                             const found = kegiatanList.find((k) => k.id === e.target.value);
                             if (found) setActiveKegiatan(found);
                           }}
-                          className="pl-3 pr-8 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-[#001740] rounded-none border border-[#00296E]/20 dark:border-white/20 cursor-pointer focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8]"
+                          className="max-lg:min-h-10 pl-3 pr-8 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-[#001740] rounded-none border border-[#00296E]/20 dark:border-white/20 cursor-pointer focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8]"
                         >
                           {kegiatanList.map((kegiatan) => (
                             <option key={kegiatan.id} value={kegiatan.id}>
@@ -3213,7 +3220,7 @@ NOTIFY pgrst, 'reload schema';`;
                     <button
                       type="button"
                       onClick={() => setIsTambahKegiatanModalOpen(true)}
-                      className="px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                      className="max-lg:min-h-10 px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <Plus className="w-3.5 h-3.5 text-sky-300" />
                       <span>Tambah Kegiatan</span>
@@ -3224,7 +3231,7 @@ NOTIFY pgrst, 'reload schema';`;
                       <button
                         type="button"
                         onClick={() => handleRequestDeleteKegiatan(activeKegiatan.id)}
-                        className="px-3 py-2 rounded-none border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                        className="max-lg:min-h-10 px-3 py-2 rounded-none border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
                         title={`Hapus kegiatan "${activeKegiatan.nama}"`}
                       >
                         <Trash className="w-3.5 h-3.5" />
@@ -3314,7 +3321,7 @@ NOTIFY pgrst, 'reload schema';`;
                   <button
                     type="button"
                     onClick={() => handleTabChange("rekap-absensi")}
-                    className="px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white font-semibold text-xs uppercase tracking-wider shrink-0 transition-colors flex items-center gap-1 cursor-pointer"
+                    className="max-lg:min-h-10 px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white font-semibold text-xs uppercase tracking-wider shrink-0 transition-colors flex items-center gap-1 cursor-pointer"
                   >
                     <span>Buka Rekap Absensi</span>
                     <CaretRight className="w-3.5 h-3.5" />
@@ -3365,7 +3372,7 @@ NOTIFY pgrst, 'reload schema';`;
                       type="button"
                       onClick={() => fetchPengurus()}
                       disabled={loadingPengurus}
-                      className="p-2 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50 transition-colors"
+                      className="max-lg:min-h-10 max-lg:min-w-10 max-lg:inline-flex max-lg:items-center max-lg:justify-center p-2 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50 transition-colors"
                       title="Segarkan Data Pengurus dari Database"
                     >
                       <ArrowsClockwise
@@ -3378,7 +3385,7 @@ NOTIFY pgrst, 'reload schema';`;
                     <button
                       type="button"
                       onClick={handleOpenTambahPengurus}
-                      className="px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer"
+                      className="max-lg:min-h-10 px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer"
                     >
                       <UserPlus className="w-3.5 h-3.5 text-sky-300" />
                       <span>+ Tambah Anggota</span>
@@ -3399,11 +3406,12 @@ NOTIFY pgrst, 'reload schema';`;
                     <MagnifyingGlass className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   </div>
 
-                  <div className="flex items-center gap-1 overflow-x-auto pb-1 md:pb-0">
+                  <FilterChipsRow ariaLabel="Filter divisi" activeKey={divisiFilterCard} className="items-center gap-1 pb-1 md:pb-0">
                     {["SEMUA", ...DAFTAR_DIVISI].map((divisi) => (
                       <button
                         key={divisi}
                         type="button"
+                        aria-pressed={divisiFilterCard === divisi}
                         onClick={() => setDivisiFilterCard(divisi)}
                         className={`px-2.5 py-1.5 rounded-none text-xs font-mono uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap ${
                           divisiFilterCard === divisi
@@ -3414,7 +3422,7 @@ NOTIFY pgrst, 'reload schema';`;
                         {divisi}
                       </button>
                     ))}
-                  </div>
+                  </FilterChipsRow>
                 </div>
 
                 {/* Grid Kartu Pengurus */}
@@ -3428,7 +3436,7 @@ NOTIFY pgrst, 'reload schema';`;
                     <button
                       type="button"
                       onClick={handleOpenTambahPengurus}
-                      className="mt-3 px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+                      className="max-lg:min-h-10 mt-3 px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <UserPlus className="w-3.5 h-3.5 text-sky-300" />
                       <span>Tambah Anggota</span>
@@ -3477,7 +3485,7 @@ NOTIFY pgrst, 'reload schema';`;
                           <button
                             type="button"
                             onClick={() => setSelectedPengurusCard(member)}
-                            className="w-full py-1.5 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                            className="max-lg:min-h-10 w-full py-1.5 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             <QrCode className="w-3.5 h-3.5 text-sky-300" />
                             <span>Lihat ID Card &amp; QR</span>
@@ -3487,7 +3495,7 @@ NOTIFY pgrst, 'reload schema';`;
                             <button
                               type="button"
                               onClick={() => handleOpenEditPengurus(member)}
-                              className="flex-1 py-1.5 px-2 rounded-none bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-[11px] font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1 cursor-pointer border border-[#00296E]/20 dark:border-white/20"
+                              className="max-lg:min-h-10 flex-1 py-1.5 px-2 rounded-none bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-[11px] font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1 cursor-pointer border border-[#00296E]/20 dark:border-white/20"
                               title="Edit Data Anggota"
                             >
                               <NotePencil className="w-3 h-3 text-slate-500 dark:text-slate-400" />
@@ -3497,7 +3505,7 @@ NOTIFY pgrst, 'reload schema';`;
                             <button
                               type="button"
                               onClick={() => handleRequestDeletePengurus(member)}
-                              className="py-1.5 px-2 rounded-none bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-[11px] font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1 cursor-pointer border border-rose-500/20"
+                              className="max-lg:min-h-10 py-1.5 px-2 rounded-none bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-[11px] font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1 cursor-pointer border border-rose-500/20"
                               title="Hapus Anggota"
                             >
                               <Trash className="w-3 h-3" />
@@ -3588,7 +3596,7 @@ NOTIFY pgrst, 'reload schema';`;
                     href={`https://supabase.com/dashboard/project/${supabaseProjectId}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors shadow-none cursor-pointer"
+                    className="max-lg:min-h-10 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors shadow-none cursor-pointer"
                   >
                     <span>Buka Supabase Dashboard</span>
                     <ArrowSquareOut className="w-3.5 h-3.5" />
@@ -3610,7 +3618,7 @@ NOTIFY pgrst, 'reload schema';`;
                     <button
                       type="button"
                       onClick={handleCopySQL}
-                      className="px-3 py-1.5 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="max-lg:min-h-10 px-3 py-1.5 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
                       {copiedSQL ? (
                         <>
@@ -3662,7 +3670,7 @@ NOTIFY pgrst, 'reload schema';`;
                   <button
                     type="button"
                     onClick={() => setHomeSubTab("banner")}
-                    className={`flex items-center gap-2 px-3.5 py-2 rounded-none text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+                    className={`max-lg:min-h-10 flex items-center gap-2 px-3.5 py-2 rounded-none text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
                       homeSubTab === "banner"
                         ? "bg-[#00296E] dark:bg-[#38BDF8] text-white dark:text-[#001740] font-bold"
                         : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
@@ -3675,7 +3683,7 @@ NOTIFY pgrst, 'reload schema';`;
                   <button
                     type="button"
                     onClick={() => setHomeSubTab("fitur")}
-                    className={`flex items-center gap-2 px-3.5 py-2 rounded-none text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+                    className={`max-lg:min-h-10 flex items-center gap-2 px-3.5 py-2 rounded-none text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
                       homeSubTab === "fitur"
                         ? "bg-[#00296E] dark:bg-[#38BDF8] text-white dark:text-[#001740] font-bold"
                         : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
@@ -3691,7 +3699,7 @@ NOTIFY pgrst, 'reload schema';`;
                   <button
                     type="button"
                     onClick={() => setHomeSubTab("popup")}
-                    className={`flex items-center gap-2 px-3.5 py-2 rounded-none text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+                    className={`max-lg:min-h-10 flex items-center gap-2 px-3.5 py-2 rounded-none text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
                       homeSubTab === "popup"
                         ? "bg-[#00296E] dark:bg-[#38BDF8] text-white dark:text-[#001740] font-bold"
                         : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
@@ -3728,7 +3736,7 @@ NOTIFY pgrst, 'reload schema';`;
                       href="/"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-none bg-white dark:bg-[#001740] border border-[#00296E]/20 dark:border-white/20 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5 text-xs font-semibold uppercase tracking-wider transition-colors shadow-none cursor-pointer"
+                      className="max-lg:min-h-10 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-none bg-white dark:bg-[#001740] border border-[#00296E]/20 dark:border-white/20 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5 text-xs font-semibold uppercase tracking-wider transition-colors shadow-none cursor-pointer"
                     >
                       <span>Lihat Beranda</span>
                       <ArrowSquareOut className="w-3.5 h-3.5" />
@@ -3737,7 +3745,7 @@ NOTIFY pgrst, 'reload schema';`;
                     <button
                       type="button"
                       onClick={() => handleResetBanner()}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer"
+                      className="max-lg:min-h-10 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer"
                     >
                       <ArrowsClockwise className="w-3.5 h-3.5" />
                       <span>Reset Default</span>
@@ -3762,7 +3770,7 @@ NOTIFY pgrst, 'reload schema';`;
                       <button
                         type="button"
                         onClick={() => setPreviewDevice("split")}
-                        className={`px-3 py-1.5 rounded-none font-mono uppercase tracking-wider transition-colors cursor-pointer ${
+                        className={`max-lg:min-h-10 px-3 py-1.5 rounded-none font-mono uppercase tracking-wider transition-colors cursor-pointer ${
                           previewDevice === "split"
                             ? "bg-[#00296E] dark:bg-[#38BDF8] text-white dark:text-[#001740] font-bold"
                             : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
@@ -3773,7 +3781,7 @@ NOTIFY pgrst, 'reload schema';`;
                       <button
                         type="button"
                         onClick={() => setPreviewDevice("desktop")}
-                        className={`px-3 py-1.5 rounded-none flex items-center gap-1.5 font-mono uppercase tracking-wider transition-colors cursor-pointer ${
+                        className={`max-lg:min-h-10 px-3 py-1.5 rounded-none flex items-center gap-1.5 font-mono uppercase tracking-wider transition-colors cursor-pointer ${
                           previewDevice === "desktop"
                             ? "bg-[#00296E] dark:bg-[#38BDF8] text-white dark:text-[#001740] font-bold"
                             : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
@@ -3785,7 +3793,7 @@ NOTIFY pgrst, 'reload schema';`;
                       <button
                         type="button"
                         onClick={() => setPreviewDevice("mobile")}
-                        className={`px-3 py-1.5 rounded-none flex items-center gap-1.5 font-mono uppercase tracking-wider transition-colors cursor-pointer ${
+                        className={`max-lg:min-h-10 px-3 py-1.5 rounded-none flex items-center gap-1.5 font-mono uppercase tracking-wider transition-colors cursor-pointer ${
                           previewDevice === "mobile"
                             ? "bg-[#00296E] dark:bg-[#38BDF8] text-white dark:text-[#001740] font-bold"
                             : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
@@ -3949,7 +3957,7 @@ NOTIFY pgrst, 'reload schema';`;
                                 setFormDesktopImage("/hero-banner.jpg");
                                 setFormDesktopPos("object-[center_65%]");
                               }}
-                              className="px-2.5 py-1 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-[11px] font-mono transition-colors cursor-pointer"
+                              className="max-lg:min-h-10 px-2.5 py-1 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-[11px] font-mono transition-colors cursor-pointer"
                             >
                               /hero-banner.jpg (Resmi 5933x3219)
                             </button>
@@ -3959,7 +3967,7 @@ NOTIFY pgrst, 'reload schema';`;
                                 setFormDesktopImage("/hero-nature.jpg");
                                 setFormDesktopPos("object-center");
                               }}
-                              className="px-2.5 py-1 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-[11px] font-mono transition-colors cursor-pointer"
+                              className="max-lg:min-h-10 px-2.5 py-1 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-[11px] font-mono transition-colors cursor-pointer"
                             >
                               /hero-nature.jpg (Alam)
                             </button>
@@ -3974,7 +3982,7 @@ NOTIFY pgrst, 'reload schema';`;
                           <select
                             value={formDesktopPos}
                             onChange={(e) => setFormDesktopPos(e.target.value)}
-                            className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/20 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8] bg-white dark:bg-[#001740] cursor-pointer"
+                            className="max-lg:min-h-10 w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/20 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8] bg-white dark:bg-[#001740] cursor-pointer"
                           >
                             <option value="object-[center_65%]">object-[center_65%] (Fokus Anggota Kabinet &amp; Gedung)</option>
                             <option value="object-center">object-center (Tengah Sempurna)</option>
@@ -4022,7 +4030,7 @@ NOTIFY pgrst, 'reload schema';`;
                                 setFormMobileImage("/hero-banner-mobile.jpg");
                                 setFormMobilePos("object-center");
                               }}
-                              className="px-2.5 py-1 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-[11px] font-mono transition-colors cursor-pointer"
+                              className="max-lg:min-h-10 px-2.5 py-1 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-[11px] font-mono transition-colors cursor-pointer"
                             >
                               /hero-banner-mobile.jpg (Portrait 1811x3219)
                             </button>
@@ -4032,7 +4040,7 @@ NOTIFY pgrst, 'reload schema';`;
                                 setFormMobileImage("/hero-banner.jpg");
                                 setFormMobilePos("object-center");
                               }}
-                              className="px-2.5 py-1 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-[11px] font-mono transition-colors cursor-pointer"
+                              className="max-lg:min-h-10 px-2.5 py-1 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-[11px] font-mono transition-colors cursor-pointer"
                             >
                               /hero-banner.jpg (Gunakan Versi Desktop)
                             </button>
@@ -4047,7 +4055,7 @@ NOTIFY pgrst, 'reload schema';`;
                           <select
                             value={formMobilePos}
                             onChange={(e) => setFormMobilePos(e.target.value)}
-                            className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/20 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8] bg-white dark:bg-[#001740] cursor-pointer"
+                            className="max-lg:min-h-10 w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/20 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8] bg-white dark:bg-[#001740] cursor-pointer"
                           >
                             <option value="object-center">object-center (Tengah Sempurna - Rekomendasi)</option>
                             <option value="object-top">object-top (Fokus Atas)</option>
@@ -4067,7 +4075,7 @@ NOTIFY pgrst, 'reload schema';`;
 
                     <button
                       type="submit"
-                      className="w-full sm:w-auto px-5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors shadow-none flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="max-lg:min-h-10 w-full sm:w-auto px-5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors shadow-none flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Check className="w-3.5 h-3.5" />
                       <span>Simpan Konfigurasi Banner</span>
@@ -4368,75 +4376,75 @@ NOTIFY pgrst, 'reload schema';`;
       </div>
 
       {/* MODAL 1: LIHAT KARTU QR PENGURUS */}
-      {selectedPengurusCard && (
-        <div
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-          onClick={() => setSelectedPengurusCard(null)}
-        >
-          <div
-            className="relative w-full max-w-sm rounded-none overflow-hidden bg-white dark:bg-[#001438] p-4 sm:p-6 shadow-none border border-[#00296E]/20 dark:border-white/10 animate-in zoom-in-95 duration-200 text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => setSelectedPengurusCard(null)}
-              className="absolute top-4 right-4 z-20 p-2 rounded-none bg-black/40 hover:bg-black/60 text-white transition-colors cursor-pointer"
-              aria-label="Tutup"
-            >
-              <X className="w-4 h-4" />
-            </button>
-
-            <PengurusQrCard
-              member={selectedPengurusCard}
-              onClose={() => setSelectedPengurusCard(null)}
-              onEdit={(m) => handleOpenEditPengurus(m)}
-              onDelete={(m) => handleRequestDeletePengurus(m)}
-            />
-          </div>
-        </div>
-      )}
+      <DashboardModal
+        open={!!selectedPengurusCard}
+        onClose={() => setSelectedPengurusCard(null)}
+        title="Kartu Pengurus"
+        size="sm"
+      >
+        {selectedPengurusCard && (
+          <PengurusQrCard
+            member={selectedPengurusCard}
+            onClose={() => setSelectedPengurusCard(null)}
+            onEdit={(m) => handleOpenEditPengurus(m)}
+            onDelete={(m) => handleRequestDeletePengurus(m)}
+          />
+        )}
+      </DashboardModal>
 
       {/* POPUP MODAL: TAMBAH / EDIT PESERTA PENGURUS */}
-      {isPengurusModalOpen && (
-        <div
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto animate-in fade-in duration-200"
-          onClick={() => !savingPengurus && setIsPengurusModalOpen(false)}
-        >
-          <div
-            className="relative w-full max-w-lg rounded-none bg-white dark:bg-[#001438] p-6 sm:p-7 shadow-none animate-in zoom-in-95 duration-200 border border-[#00296E]/20 dark:border-white/10 my-8 max-h-[90vh] overflow-y-auto text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-4 border-b border-[#00296E]/15 dark:border-white/10">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-none bg-sky-100 dark:bg-sky-950/40 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center shrink-0 border border-sky-200 dark:border-sky-800/40">
-                  {editingPengurus ? (
-                    <NotePencil className="w-5 h-5 text-[#0094E0] dark:text-[#38BDF8]" />
-                  ) : (
-                    <UserPlus className="w-5 h-5 text-[#0094E0] dark:text-[#38BDF8]" />
-                  )}
-                </div>
-                <div>
-                  <h3 className="text-base font-extrabold text-[#00296E] dark:text-white">
-                    {editingPengurus ? "Edit Data Peserta" : "Tambah Peserta Baru"}
-                  </h3>
-                  <p className="text-xs text-slate-400 dark:text-slate-400">
-                    {editingPengurus
-                      ? `Perbarui identitas & profil ${editingPengurus.nama}`
-                      : "Daftarkan anggota baru untuk menerbitkan kartu identitas dan QR Code"}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                disabled={savingPengurus}
-                onClick={() => setIsPengurusModalOpen(false)}
-                className="p-1.5 rounded-none text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSavePengurus} className="mt-5 space-y-4">
+      <DashboardModal
+        open={isPengurusModalOpen}
+        onClose={() => setIsPengurusModalOpen(false)}
+        busy={savingPengurus}
+        size="lg"
+        icon={
+          <div className="w-10 h-10 rounded-none bg-sky-100 dark:bg-sky-950/40 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center shrink-0 border border-sky-200 dark:border-sky-800/40">
+            {editingPengurus ? (
+              <NotePencil className="w-5 h-5 text-[#0094E0] dark:text-[#38BDF8]" />
+            ) : (
+              <UserPlus className="w-5 h-5 text-[#0094E0] dark:text-[#38BDF8]" />
+            )}
+          </div>
+        }
+        title={editingPengurus ? "Edit Data Peserta" : "Tambah Peserta Baru"}
+        subtitle={
+          editingPengurus
+            ? `Perbarui identitas & profil ${editingPengurus.nama}`
+            : "Daftarkan anggota baru untuk menerbitkan kartu identitas dan QR Code"
+        }
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={savingPengurus}
+              onClick={() => setIsPengurusModalOpen(false)}
+              className="px-4 py-2.5 rounded-none border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="dashboard-pengurus-form"
+              disabled={savingPengurus || uploadingImage}
+              className="px-5 py-2.5 rounded-none bg-[#00296E] dark:bg-[#38BDF8] hover:bg-[#001f54] dark:hover:bg-[#0284C7] text-white dark:text-[#001740] text-xs font-bold transition-all shadow-none flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            >
+              {savingPengurus ? (
+                <>
+                  <ArrowsClockwise className="w-3.5 h-3.5 animate-spin text-white dark:text-[#001740]" />
+                  <span>Menyimpan...</span>
+                </>
+              ) : (
+                <>
+                  <Check className="w-3.5 h-3.5 text-[#38BDF8] dark:text-[#001740]" />
+                  <span>{editingPengurus ? "Simpan Perubahan" : "Terbitkan Kartu & Simpan"}</span>
+                </>
+              )}
+            </button>
+          </>
+        }
+      >
+            <form id="dashboard-pengurus-form" onSubmit={handleSavePengurus} className="space-y-4">
               {/* Field 1: Nama Lengkap */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
@@ -4648,56 +4656,52 @@ NOTIFY pgrst, 'reload schema';`;
                 </p>
               </div>
 
-              {/* Tombol Aksi */}
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#00296E]/15 dark:border-white/10">
-                <button
-                  type="button"
-                  disabled={savingPengurus}
-                  onClick={() => setIsPengurusModalOpen(false)}
-                  className="px-4 py-2.5 rounded-none border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingPengurus || uploadingImage}
-                  className="px-5 py-2.5 rounded-none bg-[#00296E] dark:bg-[#38BDF8] hover:bg-[#001f54] dark:hover:bg-[#0284C7] text-white dark:text-[#001740] text-xs font-bold transition-all shadow-none flex items-center gap-2 cursor-pointer disabled:opacity-50"
-                >
-                  {savingPengurus ? (
-                    <>
-                      <ArrowsClockwise className="w-3.5 h-3.5 animate-spin text-white dark:text-[#001740]" />
-                      <span>Menyimpan...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-[#38BDF8] dark:text-[#001740]" />
-                      <span>{editingPengurus ? "Simpan Perubahan" : "Terbitkan Kartu & Simpan"}</span>
-                    </>
-                  )}
-                </button>
-              </div>
             </form>
-          </div>
-        </div>
-      )}
+      </DashboardModal>
 
       {/* POPUP MODAL: KONFIRMASI HAPUS PESERTA PENGURUS */}
-      {pengurusToDelete && (
-        <div
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-          onClick={() => !deletingPengurus && setPengurusToDelete(null)}
-        >
-          <div
-            className="relative w-full max-w-sm rounded-none bg-white dark:bg-[#001438] p-6 shadow-none animate-in zoom-in-95 duration-200 border border-[#00296E]/20 dark:border-white/10 text-center text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
+      <DashboardModal
+        open={!!pengurusToDelete}
+        onClose={() => setPengurusToDelete(null)}
+        variant="konfirmasi"
+        busy={deletingPengurus}
+        title="Hapus Data Peserta?"
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={deletingPengurus}
+              onClick={() => setPengurusToDelete(null)}
+              className="flex-1 py-2.5 rounded-none border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={deletingPengurus}
+              onClick={handleConfirmDeletePengurus}
+              className="flex-1 py-2.5 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              {deletingPengurus ? (
+                <>
+                  <ArrowsClockwise className="w-3.5 h-3.5 animate-spin" />
+                  <span>Menghapus...</span>
+                </>
+              ) : (
+                <>
+                  <Trash className="w-3.5 h-3.5" />
+                  <span>Ya, Hapus</span>
+                </>
+              )}
+            </button>
+          </>
+        }
+      >
+        {pengurusToDelete && (
+          <div className="text-center">
             <div className="w-12 h-12 rounded-none bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50 flex items-center justify-center mx-auto mb-4">
               <Trash className="w-6 h-6" />
             </div>
-
-            <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-              Hapus Data Peserta?
-            </h3>
 
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
               Anda akan menghapus peserta berikut dari daftar pengurus HIMASI:
@@ -4732,75 +4736,55 @@ NOTIFY pgrst, 'reload schema';`;
               Kartu identitas dan QR Code untuk peserta ini tidak akan bisa dipindai lagi pada agenda absensi mendatang.
             </div>
 
-            <div className="mt-6 flex items-center gap-2.5">
-              <button
-                type="button"
-                disabled={deletingPengurus}
-                onClick={() => setPengurusToDelete(null)}
-                className="flex-1 py-2.5 rounded-none border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={deletingPengurus}
-                onClick={handleConfirmDeletePengurus}
-                className="flex-1 py-2.5 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                {deletingPengurus ? (
-                  <>
-                    <ArrowsClockwise className="w-3.5 h-3.5 animate-spin" />
-                    <span>Menghapus...</span>
-                  </>
-                ) : (
-                  <>
-                    <Trash className="w-3.5 h-3.5" />
-                    <span>Ya, Hapus</span>
-                  </>
-                )}
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+        )}
+      </DashboardModal>
 
       {/* POPUP MODAL: TAMBAH / EDIT DOKUMEN ORGANISASI */}
-      {isDokumenModalOpen && (
-        <div
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto animate-in fade-in duration-200"
-          onClick={() => !savingDokumen && setIsDokumenModalOpen(false)}
-        >
-          <div
-            className="relative w-full max-w-lg rounded-none bg-white dark:bg-[#001438] p-6 sm:p-7 shadow-none animate-in zoom-in-95 duration-200 border border-[#00296E]/20 dark:border-white/10 my-8 text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header */}
-            <div className="flex items-center justify-between pb-4 border-b border-[#00296E]/15 dark:border-white/10">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-none bg-sky-50 dark:bg-sky-950/40 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center border border-sky-100 dark:border-sky-800/40">
-                  <FileText className="w-5 h-5 text-[#0094E0] dark:text-[#38BDF8]" />
-                </div>
-                <div>
-                  <h3 className="text-base font-extrabold text-[#00296E] dark:text-white">
-                    {editingDokumen ? "Edit Dokumen Organisasi" : "Tambah Dokumen Organisasi"}
-                  </h3>
-                  <p className="text-xs text-slate-400 dark:text-slate-400">
-                    Berkas resmi yang dapat diunduh publik di halaman Profil HIMASI
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                disabled={savingDokumen}
-                onClick={() => setIsDokumenModalOpen(false)}
-                className="p-1.5 rounded-none text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Form */}
-            <form onSubmit={handleSaveDokumen} className="mt-5 space-y-4">
+      <DashboardModal
+        open={isDokumenModalOpen}
+        onClose={() => setIsDokumenModalOpen(false)}
+        busy={savingDokumen}
+        size="lg"
+        icon={
+          <div className="w-10 h-10 rounded-none bg-sky-50 dark:bg-sky-950/40 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center border border-sky-100 dark:border-sky-800/40">
+            <FileText className="w-5 h-5 text-[#0094E0] dark:text-[#38BDF8]" />
+          </div>
+        }
+        title={editingDokumen ? "Edit Dokumen Organisasi" : "Tambah Dokumen Organisasi"}
+        subtitle="Berkas resmi yang dapat diunduh publik di halaman Profil HIMASI"
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={savingDokumen || uploadingPdf}
+              onClick={() => setIsDokumenModalOpen(false)}
+              className="px-4 py-2.5 rounded-none border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="dashboard-dokumen-form"
+              disabled={savingDokumen || uploadingPdf || !formDokumenFileUrl}
+              className="px-5 py-2.5 rounded-none bg-[#00296E] dark:bg-[#38BDF8] hover:bg-[#001f54] dark:hover:bg-[#0284C7] text-white dark:text-[#001740] text-xs font-bold transition-all shadow-none flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            >
+              {savingDokumen ? (
+                <>
+                  <ArrowsClockwise className="w-3.5 h-3.5 animate-spin text-white dark:text-[#001740]" />
+                  <span>Menyimpan...</span>
+                </>
+              ) : (
+                <>
+                  <Check className="w-3.5 h-3.5 text-[#38BDF8] dark:text-[#001740]" />
+                  <span>{editingDokumen ? "Simpan Perubahan" : "Terbitkan Dokumen"}</span>
+                </>
+              )}
+            </button>
+          </>
+        }
+      >
+            <form id="dashboard-dokumen-form" onSubmit={handleSaveDokumen} className="space-y-4">
               {/* Judul Dokumen */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
@@ -4936,56 +4920,52 @@ NOTIFY pgrst, 'reload schema';`;
                 )}
               </div>
 
-              {/* Action Buttons */}
-              <div className="pt-3 border-t border-[#00296E]/15 dark:border-white/10 flex items-center justify-end gap-2.5">
-                <button
-                  type="button"
-                  disabled={savingDokumen || uploadingPdf}
-                  onClick={() => setIsDokumenModalOpen(false)}
-                  className="px-4 py-2.5 rounded-none border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingDokumen || uploadingPdf || !formDokumenFileUrl}
-                  className="px-5 py-2.5 rounded-none bg-[#00296E] dark:bg-[#38BDF8] hover:bg-[#001f54] dark:hover:bg-[#0284C7] text-white dark:text-[#001740] text-xs font-bold transition-all shadow-none flex items-center gap-2 cursor-pointer disabled:opacity-50"
-                >
-                  {savingDokumen ? (
-                    <>
-                      <ArrowsClockwise className="w-3.5 h-3.5 animate-spin text-white dark:text-[#001740]" />
-                      <span>Menyimpan...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-[#38BDF8] dark:text-[#001740]" />
-                      <span>{editingDokumen ? "Simpan Perubahan" : "Terbitkan Dokumen"}</span>
-                    </>
-                  )}
-                </button>
-              </div>
             </form>
-          </div>
-        </div>
-      )}
+      </DashboardModal>
 
       {/* POPUP MODAL: KONFIRMASI HAPUS DOKUMEN ORGANISASI */}
-      {dokumenToDelete && (
-        <div
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-          onClick={() => !deletingDokumen && setDokumenToDelete(null)}
-        >
-          <div
-            className="relative w-full max-w-sm rounded-none bg-white dark:bg-[#001438] p-6 shadow-none animate-in zoom-in-95 duration-200 border border-[#00296E]/20 dark:border-white/10 text-center text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
+      <DashboardModal
+        open={!!dokumenToDelete}
+        onClose={() => setDokumenToDelete(null)}
+        variant="konfirmasi"
+        busy={deletingDokumen}
+        title="Hapus Dokumen Organisasi?"
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={deletingDokumen}
+              onClick={() => setDokumenToDelete(null)}
+              className="flex-1 py-2.5 rounded-none border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={deletingDokumen}
+              onClick={handleConfirmDeleteDokumen}
+              className="flex-1 py-2.5 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              {deletingDokumen ? (
+                <>
+                  <ArrowsClockwise className="w-3.5 h-3.5 animate-spin" />
+                  <span>Menghapus...</span>
+                </>
+              ) : (
+                <>
+                  <Trash className="w-3.5 h-3.5" />
+                  <span>Ya, Hapus</span>
+                </>
+              )}
+            </button>
+          </>
+        }
+      >
+        {dokumenToDelete && (
+          <div className="text-center">
             <div className="w-12 h-12 rounded-none bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50 flex items-center justify-center mx-auto mb-4">
               <Trash className="w-6 h-6" />
             </div>
-
-            <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-              Hapus Dokumen Organisasi?
-            </h3>
 
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
               Anda akan menghapus dokumen berikut dari daftar publik:
@@ -5012,73 +4992,46 @@ NOTIFY pgrst, 'reload schema';`;
             <div className="mt-4 p-2.5 rounded-none bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-[11px] font-medium text-left">
               Dokumen ini tidak akan bisa diunduh lagi oleh pengunjung di halaman Profil HIMASI.
             </div>
-
-            <div className="mt-6 flex items-center gap-2.5">
-              <button
-                type="button"
-                disabled={deletingDokumen}
-                onClick={() => setDokumenToDelete(null)}
-                className="flex-1 py-2.5 rounded-none border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={deletingDokumen}
-                onClick={handleConfirmDeleteDokumen}
-                className="flex-1 py-2.5 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                {deletingDokumen ? (
-                  <>
-                    <ArrowsClockwise className="w-3.5 h-3.5 animate-spin" />
-                    <span>Menghapus...</span>
-                  </>
-                ) : (
-                  <>
-                    <Trash className="w-3.5 h-3.5" />
-                    <span>Ya, Hapus</span>
-                  </>
-                )}
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+        )}
+      </DashboardModal>
 
       {/* POPUP MODAL: TAMBAH KEGIATAN BARU */}
-      {isTambahKegiatanModalOpen && (
-        <div
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-          onClick={() => setIsTambahKegiatanModalOpen(false)}
-        >
-          <div
-            className="relative w-full max-w-md rounded-none bg-white dark:bg-[#001438] p-6 sm:p-7 shadow-none animate-in zoom-in-95 duration-200 border border-[#00296E]/20 dark:border-white/10 text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-4 border-b border-[#00296E]/15 dark:border-white/10">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-none bg-sky-100 dark:bg-sky-950/40 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center border border-sky-200 dark:border-sky-800/40">
-                  <CalendarBlank className="w-5 h-5 text-[#0094E0] dark:text-[#38BDF8]" />
-                </div>
-                <div>
-                  <h3 className="text-base font-extrabold text-[#00296E] dark:text-white">
-                    Tambah Kegiatan Baru
-                  </h3>
-                  <p className="text-xs text-slate-400 dark:text-slate-400">
-                    Masukkan nama kegiatan, tanggal, dan jam
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsTambahKegiatanModalOpen(false)}
-                className="p-1.5 rounded-none text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSimpanKegiatan} className="mt-5 space-y-4">
+      <DashboardModal
+        open={isTambahKegiatanModalOpen}
+        onClose={() => setIsTambahKegiatanModalOpen(false)}
+        busy={savingKegiatan}
+        size="md"
+        icon={
+          <div className="w-9 h-9 rounded-none bg-sky-100 dark:bg-sky-950/40 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center border border-sky-200 dark:border-sky-800/40">
+            <CalendarBlank className="w-5 h-5 text-[#0094E0] dark:text-[#38BDF8]" />
+          </div>
+        }
+        title="Tambah Kegiatan Baru"
+        subtitle="Masukkan nama kegiatan, tanggal, dan jam"
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={savingKegiatan}
+              onClick={() => setIsTambahKegiatanModalOpen(false)}
+              className="px-4 py-2.5 rounded-none text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="dashboard-kegiatan-form"
+              disabled={savingKegiatan}
+              className="px-5 py-2.5 rounded-none bg-[#00296E] dark:bg-[#38BDF8] hover:bg-[#001f54] dark:hover:bg-[#0284C7] text-white dark:text-[#001740] text-xs font-bold transition-all shadow-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <Check className="w-4 h-4 text-[#38BDF8] dark:text-[#001740]" />
+              <span>Simpan & Pilih Kegiatan</span>
+            </button>
+          </>
+        }
+      >
+            <form id="dashboard-kegiatan-form" onSubmit={handleSimpanKegiatan} className="space-y-4">
               {/* Field 1: Nama Kegiatan */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
@@ -5125,52 +5078,55 @@ NOTIFY pgrst, 'reload schema';`;
                   Format waktu akan otomatis dicetak pada lembar rekap PDF ber-kop surat.
                 </p>
               </div>
-
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#00296E]/15 dark:border-white/10">
-                <button
-                  type="button"
-                  onClick={() => setIsTambahKegiatanModalOpen(false)}
-                  className="px-4 py-2.5 rounded-none text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2.5 rounded-none bg-[#00296E] dark:bg-[#38BDF8] hover:bg-[#001f54] dark:hover:bg-[#0284C7] text-white dark:text-[#001740] text-xs font-bold transition-all shadow-none flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Check className="w-4 h-4 text-[#38BDF8] dark:text-[#001740]" />
-                  <span>Simpan & Pilih Kegiatan</span>
-                </button>
-              </div>
             </form>
-          </div>
-        </div>
-      )}
+      </DashboardModal>
 
       {/* MODAL 3: KONFIRMASI HAPUS KEGIATAN (Z-[100] SELALU DI ATAS) */}
-      {kegiatanToDelete && (
-        <div
-          className="no-print fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-          onClick={() => !deletingKegiatan && setKegiatanToDelete(null)}
-        >
-          <div
-            className="relative w-full max-w-md rounded-none bg-white dark:bg-[#001438] p-6 sm:p-7 shadow-none animate-in zoom-in-95 duration-200 border border-[#00296E]/20 dark:border-white/10 text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center gap-3.5 pb-4 border-b border-[#00296E]/15 dark:border-white/10">
-              <div className="w-11 h-11 rounded-none bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 border border-rose-100 dark:border-rose-900/40">
-                <Trash className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                  Hapus Agenda Kegiatan?
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Tindakan ini permanen dan tidak dapat dibatalkan
-                </p>
-              </div>
-            </div>
-
+      <DashboardModal
+        open={!!kegiatanToDelete}
+        onClose={() => setKegiatanToDelete(null)}
+        variant="konfirmasi"
+        size="md"
+        busy={deletingKegiatan}
+        icon={
+          <div className="w-11 h-11 rounded-none bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 border border-rose-100 dark:border-rose-900/40">
+            <Trash className="w-6 h-6" />
+          </div>
+        }
+        title="Hapus Agenda Kegiatan?"
+        subtitle="Tindakan ini permanen dan tidak dapat dibatalkan"
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={deletingKegiatan}
+              onClick={() => setKegiatanToDelete(null)}
+              className="px-4 py-2.5 rounded-none text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={deletingKegiatan}
+              onClick={handleConfirmDeleteKegiatan}
+              className="px-5 py-2.5 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              {deletingKegiatan ? (
+                <>
+                  <ArrowsClockwise className="w-4 h-4 animate-spin text-white" />
+                  <span>Menghapus...</span>
+                </>
+              ) : (
+                <>
+                  <Trash className="w-4 h-4 text-rose-200" />
+                  <span>Ya, Hapus Kegiatan</span>
+                </>
+              )}
+            </button>
+          </>
+        }
+      >
+        {kegiatanToDelete && (
             <div className="mt-4 p-4 rounded-none bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-900/50 text-xs space-y-1.5">
               <p className="text-slate-600 dark:text-slate-300 font-medium">
                 Anda akan menghapus kegiatan:
@@ -5185,63 +5141,55 @@ NOTIFY pgrst, 'reload schema';`;
                 Seluruh catatan presensi scan QR pengurus untuk kegiatan ini juga akan dihapus dari sistem.
               </p>
             </div>
-
-            <div className="flex items-center justify-end gap-2.5 pt-4 mt-2">
-              <button
-                type="button"
-                disabled={deletingKegiatan}
-                onClick={() => setKegiatanToDelete(null)}
-                className="px-4 py-2.5 rounded-none text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={deletingKegiatan}
-                onClick={handleConfirmDeleteKegiatan}
-                className="px-5 py-2.5 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                {deletingKegiatan ? (
-                  <>
-                    <ArrowsClockwise className="w-4 h-4 animate-spin text-white" />
-                    <span>Menghapus...</span>
-                  </>
-                ) : (
-                  <>
-                    <Trash className="w-4 h-4 text-rose-200" />
-                    <span>Ya, Hapus Kegiatan</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+        )}
+      </DashboardModal>
 
       {/* MODAL 3B: KONFIRMASI HAPUS ASPIRASI (Z-[100]) */}
-      {aspirasiToDelete && (
-        <div
-          className="no-print fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-          onClick={() => !deletingAspirasi && setAspirasiToDelete(null)}
-        >
-          <div
-            className="relative w-full max-w-md rounded-none bg-white dark:bg-[#001438] p-6 sm:p-7 shadow-none animate-in zoom-in-95 duration-200 border border-[#00296E]/20 dark:border-white/10 text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center gap-3.5 pb-4 border-b border-[#00296E]/15 dark:border-white/10">
-              <div className="w-11 h-11 rounded-none bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 border border-rose-100 dark:border-rose-900/40">
-                <Trash className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                  Hapus Catatan Aspirasi?
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Data aspirasi akan dihapus permanen dari sistem
-                </p>
-              </div>
-            </div>
-
+      <DashboardModal
+        open={!!aspirasiToDelete}
+        onClose={() => setAspirasiToDelete(null)}
+        variant="konfirmasi"
+        size="md"
+        busy={deletingAspirasi}
+        icon={
+          <div className="w-11 h-11 rounded-none bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 border border-rose-100 dark:border-rose-900/40">
+            <Trash className="w-6 h-6" />
+          </div>
+        }
+        title="Hapus Catatan Aspirasi?"
+        subtitle="Data aspirasi akan dihapus permanen dari sistem"
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={deletingAspirasi}
+              onClick={() => setAspirasiToDelete(null)}
+              className="px-4 py-2.5 rounded-none text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={deletingAspirasi}
+              onClick={handleConfirmDeleteAspirasi}
+              className="px-5 py-2.5 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              {deletingAspirasi ? (
+                <>
+                  <ArrowsClockwise className="w-4 h-4 animate-spin text-white" />
+                  <span>Menghapus...</span>
+                </>
+              ) : (
+                <>
+                  <Trash className="w-4 h-4 text-rose-200" />
+                  <span>Ya, Hapus Aspirasi</span>
+                </>
+              )}
+            </button>
+          </>
+        }
+      >
+        {aspirasiToDelete && (
             <div className="mt-4 p-4 rounded-none bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-900/50 text-xs space-y-1.5">
               <p className="text-slate-600 dark:text-slate-300 font-medium">
                 Pengirim: <strong className="text-slate-900 dark:text-white">{aspirasiToDelete.email}</strong> (Angkatan {aspirasiToDelete.angkatan})
@@ -5250,38 +5198,8 @@ NOTIFY pgrst, 'reload schema';`;
                 &ldquo;{aspirasiToDelete.pesan}&rdquo;
               </p>
             </div>
-
-            <div className="flex items-center justify-end gap-2.5 pt-4 mt-2">
-              <button
-                type="button"
-                disabled={deletingAspirasi}
-                onClick={() => setAspirasiToDelete(null)}
-                className="px-4 py-2.5 rounded-none text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={deletingAspirasi}
-                onClick={handleConfirmDeleteAspirasi}
-                className="px-5 py-2.5 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                {deletingAspirasi ? (
-                  <>
-                    <ArrowsClockwise className="w-4 h-4 animate-spin text-white" />
-                    <span>Menghapus...</span>
-                  </>
-                ) : (
-                  <>
-                    <Trash className="w-4 h-4 text-rose-200" />
-                    <span>Ya, Hapus Aspirasi</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+        )}
+      </DashboardModal>
 
       {/* COMMAND PALETTE POPUP MODAL (CTRL + K / CMD + K - Tahap 3) */}
       <CommandPalette

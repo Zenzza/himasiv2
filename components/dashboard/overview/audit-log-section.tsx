@@ -3,11 +3,35 @@
 import { Clock } from "@phosphor-icons/react";
 import type { DashboardTabKey } from "@/lib/types/auth";
 import type { AuditLogItem } from "@/lib/types/audit-log";
+import { DataCard, DataCardList } from "@/components/dashboard/ui/data-card";
 
 interface AuditLogSectionProps {
   overviewAuditLogs: AuditLogItem[];
   loadingOverviewAuditLogs: boolean;
   onNavigateTab: (tab: DashboardTabKey) => void;
+}
+
+function formatWaktu(createdAt: string) {
+  try {
+    const d = new Date(createdAt);
+    return isNaN(d.getTime())
+      ? createdAt
+      : d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Jakarta" });
+  } catch {
+    return createdAt;
+  }
+}
+
+function StatusLog({ status }: { status: string }) {
+  const warna =
+    status === "berhasil"
+      ? "text-emerald-600 dark:text-emerald-400"
+      : status === "peringatan"
+        ? "text-amber-600 dark:text-amber-400"
+        : status === "gagal"
+          ? "text-rose-600 dark:text-rose-400"
+          : "text-slate-600 dark:text-slate-400";
+  return <span className={`${warna} font-mono text-[11px] uppercase`}>{status}</span>;
 }
 
 export default function AuditLogSection({ overviewAuditLogs, loadingOverviewAuditLogs, onNavigateTab }: AuditLogSectionProps) {
@@ -21,13 +45,13 @@ export default function AuditLogSection({ overviewAuditLogs, loadingOverviewAudi
                   <button
             type="button"
             onClick={() => onNavigateTab("audit-log")}
-            className="text-xs font-bold text-[#0094E0] dark:text-[#38BDF8] hover:underline flex items-center gap-1 cursor-pointer"
+            className="max-lg:min-h-10 max-lg:inline-flex max-lg:items-center text-xs font-bold text-[#0094E0] dark:text-[#38BDF8] hover:underline flex items-center gap-1 cursor-pointer"
           >
             <span>Lihat Seluruh Log &rarr;</span>
           </button>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="hidden lg:block overflow-x-auto">
         <table className="w-full text-left text-xs border-collapse">
           <thead>
             <tr className="border-b border-[#00296E]/15 dark:border-white/10 bg-[#FAFBFC] dark:bg-[#001233] text-[10px] font-extrabold text-[#00296E] dark:text-slate-200 uppercase tracking-wider">
@@ -52,21 +76,7 @@ export default function AuditLogSection({ overviewAuditLogs, loadingOverviewAudi
               </tr>
             ) : (
               overviewAuditLogs.map((log) => {
-                const timeStr = (() => {
-                  try {
-                    const d = new Date(log.created_at);
-                    return isNaN(d.getTime())
-                      ? log.created_at
-                      : d.toLocaleTimeString("id-ID", {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                          hour12: false,
-                          timeZone: "Asia/Jakarta",
-                        });
-                  } catch {
-                    return log.created_at;
-                  }
-                })();
+                const timeStr = formatWaktu(log.created_at);
 
                 return (
                   <tr
@@ -93,28 +103,7 @@ export default function AuditLogSection({ overviewAuditLogs, loadingOverviewAudi
                       </div>
                     </td>
                     <td className="py-3 px-3.5 xl:px-6 text-right font-extrabold">
-                      {log.status === "berhasil" && (
-                        <span className="text-emerald-600 dark:text-emerald-400 font-mono text-[11px] uppercase">
-                          BERHASIL
-                        </span>
-                      )}
-                      {log.status === "peringatan" && (
-                        <span className="text-amber-600 dark:text-amber-400 font-mono text-[11px] uppercase">
-                          PERINGATAN
-                        </span>
-                      )}
-                      {log.status === "gagal" && (
-                        <span className="text-rose-600 dark:text-rose-400 font-mono text-[11px] uppercase">
-                          GAGAL
-                        </span>
-                      )}
-                      {log.status !== "berhasil" &&
-                        log.status !== "peringatan" &&
-                        log.status !== "gagal" && (
-                          <span className="text-slate-600 dark:text-slate-400 font-mono text-[11px] uppercase">
-                            {log.status}
-                          </span>
-                        )}
+                      <StatusLog status={log.status} />
                     </td>
                   </tr>
                 );
@@ -123,6 +112,34 @@ export default function AuditLogSection({ overviewAuditLogs, loadingOverviewAudi
           </tbody>
         </table>
       </div>
+
+      <DataCardList
+        isEmpty={loadingOverviewAuditLogs || overviewAuditLogs.length === 0}
+        empty={
+          <p className="py-6 text-center text-slate-400 font-mono text-xs">
+            {loadingOverviewAuditLogs ? "Memuat data audit log..." : "Belum ada catatan aktivitas tercatat."}
+          </p>
+        }
+      >
+        {overviewAuditLogs.map((log) => (
+          <DataCard
+            key={log.id}
+            title={log.aksi}
+            badges={
+              <>
+                <span className="px-1.5 py-0.5 text-[9px] font-mono uppercase bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] border border-[#00296E]/10 dark:border-white/10">
+                  {log.modul}
+                </span>
+                <StatusLog status={log.status} />
+              </>
+            }
+            meta={[
+              { label: "Waktu", value: formatWaktu(log.created_at) },
+              { label: "Pengurus", value: `${log.pengurus_nama} (${log.pengurus_role})` },
+            ]}
+          />
+        ))}
+      </DataCardList>
     </div>
   );
 }

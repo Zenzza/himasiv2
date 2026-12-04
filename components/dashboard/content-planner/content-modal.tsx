@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
 import {
-  X,
   CalendarBlank,
   Sparkle,
   LinkSimple,
@@ -195,73 +195,76 @@ export function ContentModal({
     await onSave(payload, initialData?.id);
   };
 
-  // Keyboard shortcut ESC untuk menutup modal
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
+  const judul = initialData
+    ? "Edit Rencana Konten"
+    : canManage
+      ? "Tambah Jadwal Konten Baru"
+      : "Ajukan Gagasan / Ide Konten Baru";
+  const ikon = initialData ? (
+    <FileText className="w-5 h-5 shrink-0 text-[#00296E] dark:text-[#38BDF8]" />
+  ) : canManage ? (
+    <CalendarBlank className="w-5 h-5 shrink-0 text-[#00296E] dark:text-[#38BDF8]" />
+  ) : (
+    <Sparkle className="w-5 h-5 shrink-0 text-amber-500 dark:text-amber-400" />
+  );
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/60 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-150"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="bg-white dark:bg-[#001438] border border-slate-200 dark:border-[#00296E]/40 text-slate-800 dark:text-slate-100 rounded-none shadow-2xl max-w-2xl w-full my-auto flex flex-col max-h-[92vh] transition-colors">
-        {/* Modal Header */}
-        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-[#00296E]/30 flex items-start justify-between gap-4 bg-slate-50 dark:bg-[#001740]/60 shrink-0">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-[10px] font-mono uppercase tracking-widest px-2 py-0.5 bg-sky-50 dark:bg-[#00296E]/30 text-[#00296E] dark:text-[#38BDF8] border border-sky-200 dark:border-[#00296E]/50 font-semibold">
-                {canManage ? "Editorial Modul" : "Pengajuan Ide Anggota"}
-              </span>
-              <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
-                CW {calendarWeek} • {dayOfWeek}
-              </span>
-            </div>
-            <h2 className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-              {initialData ? (
-                <>
-                  <FileText className="w-5 h-5 text-[#00296E] dark:text-[#38BDF8]" />
-                  <span>Edit Rencana Konten</span>
-                </>
-              ) : canManage ? (
-                <>
-                  <CalendarBlank className="w-5 h-5 text-[#00296E] dark:text-[#38BDF8]" />
-                  <span>Tambah Jadwal Konten Baru</span>
-                </>
-              ) : (
-                <>
-                  <Sparkle className="w-5 h-5 text-amber-500 dark:text-amber-400" />
-                  <span>Ajukan Gagasan / Ide Konten Baru</span>
-                </>
-              )}
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {canManage
-                ? "Atur detail strategi, alur editorial, format, dan progress produksi konten."
-                : "Ide yang Anda ajukan akan masuk ke status 'Planning' untuk dikurasi oleh tim Medkominfo."}
-            </p>
-          </div>
+    <DashboardModal
+      open={isOpen}
+      onClose={onClose}
+      title={judul}
+      subtitle={
+        canManage
+          ? "Atur detail strategi, alur editorial, format, dan progress produksi konten."
+          : "Ide yang Anda ajukan akan masuk ke status 'Planning' untuk dikurasi oleh tim Medkominfo."
+      }
+      icon={ikon}
+      size="2xl"
+      busy={isSubmitting}
+      footer={
+        <>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-[#00296E]/30 rounded-none transition-colors cursor-pointer"
-            title="Tutup dialog"
+            disabled={isSubmitting}
+            className="px-4 py-2 border border-slate-300 dark:border-[#00296E]/40 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#00296E]/30 text-xs font-mono rounded-none transition-colors cursor-pointer disabled:opacity-50"
           >
-            <X className="w-5 h-5" />
+            Batal
           </button>
-        </div>
 
-        {/* Modal Body / Form */}
-        <form onSubmit={handleSubmit} className="p-4 sm:p-5 overflow-y-auto space-y-4 sm:space-y-5 text-xs">
+          <button
+            type="submit"
+            form="content-planner-form"
+            disabled={isSubmitting}
+            className="px-5 py-2 bg-[#00296E] hover:bg-[#00296E]/90 text-white dark:bg-[#38BDF8] dark:hover:bg-[#38BDF8]/90 dark:text-[#001740] font-bold text-xs font-mono uppercase tracking-wider rounded-none transition-colors flex items-center gap-2 shadow-none disabled:opacity-50 cursor-pointer"
+          >
+            {isSubmitting ? (
+              <span>Menyimpan...</span>
+            ) : canManage ? (
+              <>
+                <FloppyDisk className="w-4 h-4" />
+                <span>{initialData ? "Simpan Perubahan" : "Simpan Jadwal"}</span>
+              </>
+            ) : (
+              <>
+                <PaperPlaneTilt className="w-4 h-4" />
+                <span>Ajukan Ide Konten</span>
+              </>
+            )}
+          </button>
+        </>
+      }
+    >
+        <form id="content-planner-form" onSubmit={handleSubmit} className="space-y-4 sm:space-y-5 text-xs">
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-mono uppercase tracking-widest px-2 py-0.5 bg-sky-50 dark:bg-[#00296E]/30 text-[#00296E] dark:text-[#38BDF8] border border-sky-200 dark:border-[#00296E]/50 font-semibold">
+              {canManage ? "Editorial Modul" : "Pengajuan Ide Anggota"}
+            </span>
+            <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+              CW {calendarWeek} • {dayOfWeek}
+            </span>
+          </div>
+
           {errorValidation && (
             <div className="p-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-300 flex items-center gap-2">
               <Info className="w-4 h-4 shrink-0 text-red-500 dark:text-red-400" />
@@ -468,40 +471,7 @@ export function ContentModal({
               className="w-full bg-white dark:bg-[#001740] border border-slate-300 dark:border-[#00296E]/40 text-slate-900 dark:text-white px-3 py-2 text-xs rounded-none focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8] placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors"
             />
           </div>
-
-          {/* Modal Footer */}
-          <div className="pt-3 border-t border-slate-200 dark:border-[#00296E]/30 flex items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSubmitting}
-              className="px-4 py-2 border border-slate-300 dark:border-[#00296E]/40 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#00296E]/30 text-xs font-mono rounded-none transition-colors cursor-pointer"
-            >
-              Batal
-            </button>
-
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="px-5 py-2 bg-[#00296E] hover:bg-[#00296E]/90 text-white dark:bg-[#38BDF8] dark:hover:bg-[#38BDF8]/90 dark:text-[#001740] font-bold text-xs font-mono uppercase tracking-wider rounded-none transition-colors flex items-center gap-2 shadow-none disabled:opacity-50 cursor-pointer"
-            >
-              {isSubmitting ? (
-                <span>Menyimpan...</span>
-              ) : canManage ? (
-                <>
-                  <FloppyDisk className="w-4 h-4" />
-                  <span>{initialData ? "Simpan Perubahan" : "Simpan Jadwal"}</span>
-                </>
-              ) : (
-                <>
-                  <PaperPlaneTilt className="w-4 h-4" />
-                  <span>Ajukan Ide Konten</span>
-                </>
-              )}
-            </button>
-          </div>
         </form>
-      </div>
-    </div>
+    </DashboardModal>
   );
 }

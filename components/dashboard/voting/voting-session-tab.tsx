@@ -14,6 +14,7 @@ import {
   Archive,
   ChartBar,
 } from "@phosphor-icons/react";
+import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
 import type {
   VotingSesi,
   VotingKandidat,
@@ -105,7 +106,7 @@ export default function VotingSessionTab({
           </div>
 
           {/* Quick Action Buttons for Status Lifecycle */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 max-lg:[&_button]:min-h-10">
             <button
               type="button"
               onClick={onRefresh}
@@ -348,53 +349,51 @@ export default function VotingSessionTab({
       </div>
 
       {/* Modal Konfirmasi Buka Kunci Hasil (Irreversible Action) */}
-      {showUnlockConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-white dark:bg-[#001438] border border-[#00296E]/20 dark:border-white/15 rounded-none p-6 max-w-md w-full shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center gap-3 text-amber-600 dark:text-amber-400">
-              <div className="p-2.5 rounded-none bg-amber-100 dark:bg-amber-900/30 border border-amber-300 dark:border-amber-800">
-                <WarningCircle className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="font-bold text-sm text-[#00296E] dark:text-white font-mono uppercase tracking-wider">
-                  Konfirmasi Pembukaan Kotak Suara
-                </h3>
-                <p className="text-xs text-slate-500 font-mono">Tindakan ini bersifat permanen &amp; resmi</p>
-              </div>
-            </div>
-
-            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              Apakah Anda yakin ingin membuka kunci kotak suara digital? Setelah dibuka, hasil perolehan
-              seluruh kandidat akan terungkap secara publik dan status pemilihan tidak dapat dibuka
-              kembali.
-            </p>
-
-            <div className="pt-2 flex items-center justify-end gap-2 border-t border-[#00296E]/15 dark:border-white/10">
-              <button
-                type="button"
-                onClick={() => setShowUnlockConfirm(false)}
-                disabled={isUnlocking}
-                className="px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 border border-[#00296E]/20 dark:border-white/20 rounded-none transition cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={handleUnlock}
-                disabled={isUnlocking}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white bg-[#00296E] hover:bg-[#001f54] rounded-none shadow-none transition cursor-pointer"
-              >
-                {isUnlocking ? (
-                  <ArrowClockwise className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <LockOpen className="w-3.5 h-3.5" />
-                )}
-                Buka Kunci Sekarang
-              </button>
-            </div>
+      <DashboardModal
+        open={showUnlockConfirm}
+        onClose={() => setShowUnlockConfirm(false)}
+        variant="konfirmasi"
+        size="md"
+        busy={isUnlocking}
+        icon={
+          <div className="p-2.5 rounded-none bg-amber-100 dark:bg-amber-900/30 border border-amber-300 dark:border-amber-800 text-amber-600 dark:text-amber-400">
+            <WarningCircle className="w-6 h-6" />
           </div>
-        </div>
-      )}
+        }
+        title="Konfirmasi Pembukaan Kotak Suara"
+        subtitle="Tindakan ini bersifat permanen & resmi"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setShowUnlockConfirm(false)}
+              disabled={isUnlocking}
+              className="px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 border border-[#00296E]/20 dark:border-white/20 rounded-none transition cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={handleUnlock}
+              disabled={isUnlocking}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white bg-[#00296E] hover:bg-[#001f54] rounded-none shadow-none transition cursor-pointer disabled:opacity-50"
+            >
+              {isUnlocking ? (
+                <ArrowClockwise className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <LockOpen className="w-3.5 h-3.5" />
+              )}
+              Buka Kunci Sekarang
+            </button>
+          </>
+        }
+      >
+        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+          Apakah Anda yakin ingin membuka kunci kotak suara digital? Setelah dibuka, hasil perolehan
+          seluruh kandidat akan terungkap secara publik dan status pemilihan tidak dapat dibuka
+          kembali.
+        </p>
+      </DashboardModal>
     </div>
   );
 }

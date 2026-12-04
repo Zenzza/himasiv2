@@ -43,6 +43,9 @@ import { getAllUserProfiles } from "@/lib/supabase/users";
 import { slugify, estimateReadTime } from "@/lib/utils/slug";
 import DashboardPageHeader from "@/components/dashboard/ui/dashboard-page-header";
 import DashboardMetricStrip from "@/components/dashboard/ui/dashboard-metric-strip";
+import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
+import FilterChipsRow from "@/components/dashboard/ui/filter-chips-row";
+import { DataCard, DataCardList } from "@/components/dashboard/ui/data-card";
 
 interface BeritaManagerProps {
   currentUserRole?: UserRole;
@@ -78,6 +81,7 @@ export default function BeritaManager({
   const [savingBerita, setSavingBerita] = useState(false);
   const [rejectingBeritaItem, setRejectingBeritaItem] = useState<BeritaItem | null>(null);
   const [catatanRevisiBerita, setCatatanRevisiBerita] = useState("");
+  const [rejectingBerita, setRejectingBerita] = useState(false);
 
   // Form State
   const [formBeritaTitle, setFormBeritaTitle] = useState("");
@@ -410,12 +414,13 @@ export default function BeritaManager({
 
   // Konfirmasi Tolak Berita dengan Catatan Revisi
   const handleConfirmRejectBerita = async () => {
-    if (!rejectingBeritaItem) return;
+    if (!rejectingBeritaItem || rejectingBerita) return;
     if (!catatanRevisiBerita.trim()) {
       showToast("Catatan revisi wajib diisi agar penulis memahami bagian yang perlu diperbaiki.");
       return;
     }
 
+    setRejectingBerita(true);
     try {
       await updateBeritaStatus(rejectingBeritaItem.id, "rejected", catatanRevisiBerita.trim());
       const updated = beritaList.map((b) =>
@@ -439,6 +444,8 @@ export default function BeritaManager({
     } catch (err: any) {
       console.error("Reject berita error:", err);
       showToast("Gagal mengembalikan Berita: " + (err.message || "Terjadi kesalahan"));
+    } finally {
+      setRejectingBerita(false);
     }
   };
 
@@ -582,11 +589,12 @@ export default function BeritaManager({
           <MagnifyingGlass className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-col lg:flex-row lg:flex-wrap lg:items-center gap-1.5 min-w-0 max-w-full">
           {/* Category Filter */}
-          <div className="flex items-center gap-1 overflow-x-auto">
+          <FilterChipsRow ariaLabel="Filter kategori berita" activeKey={kategoriFilterBerita} className="gap-1">
             <button
               type="button"
+              aria-pressed={kategoriFilterBerita === "semua"}
               onClick={() => setKategoriFilterBerita("semua")}
               className={`px-2.5 py-1.5 rounded-none text-xs font-mono uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap ${
                 kategoriFilterBerita === "semua"
@@ -600,6 +608,7 @@ export default function BeritaManager({
               <button
                 key={k.key}
                 type="button"
+                aria-pressed={kategoriFilterBerita === k.key}
                 onClick={() => setKategoriFilterBerita(k.key)}
                 className={`px-2.5 py-1.5 rounded-none text-xs font-mono uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap ${
                   kategoriFilterBerita === k.key
@@ -610,14 +619,15 @@ export default function BeritaManager({
                 {k.label}
               </button>
             ))}
-          </div>
+          </FilterChipsRow>
 
           {/* Status Filter */}
-          <div className="flex items-center gap-1 border-l border-[#00296E]/15 dark:border-white/10 pl-2">
+          <FilterChipsRow ariaLabel="Filter status berita" activeKey={statusFilterBerita} className="gap-1 lg:border-l border-[#00296E]/15 dark:border-white/10 lg:pl-2">
             {(["semua", "terbit", "draft", "pending_review"] as const).map((st) => (
               <button
                 key={st}
                 type="button"
+                aria-pressed={statusFilterBerita === st}
                 onClick={() => setStatusFilterBerita(st)}
                 className={`px-2.5 py-1.5 rounded-none text-xs font-mono uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap ${
                   statusFilterBerita === st
@@ -634,7 +644,7 @@ export default function BeritaManager({
                   : "Menunggu ACC"}
               </button>
             ))}
-          </div>
+          </FilterChipsRow>
         </div>
       </div>
 
@@ -803,10 +813,11 @@ export default function BeritaManager({
             </div>
 
             {/* Tampilan Kartu Mobile */}
-            <div className="lg:hidden divide-y divide-[#00296E]/10 dark:divide-white/5">
+            <DataCardList>
               {filteredBerita.map((item) => (
-                <div key={item.id} className="p-3.5 space-y-2">
-                  <div className="flex items-start gap-3">
+                <DataCard
+                  key={item.id}
+                  media={
                     <img
                       src={item.image_url || "/DSC01203.jpg"}
                       alt={item.title}
@@ -815,120 +826,146 @@ export default function BeritaManager({
                         (e.currentTarget as HTMLImageElement).src = "/DSC01203.jpg";
                       }}
                     />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="px-1.5 py-0.5 rounded-none text-[9px] font-mono bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300">
-                          {item.category_label}
-                        </span>
-                        <span
-                          className={`px-1.5 py-0.5 rounded-none text-[9px] font-mono font-bold uppercase ${
-                            item.is_published
-                              ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300"
-                              : "bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400"
-                          }`}
-                        >
-                          {item.is_published ? "Terbit" : "Draf"}
-                        </span>
-                      </div>
-                      <h4 className="font-bold text-xs text-slate-800 dark:text-slate-200 line-clamp-2 mt-1">
-                        {item.title}
-                      </h4>
+                  }
+                  badges={
+                    <>
+                      <span className="px-1.5 py-0.5 rounded-none text-[9px] font-mono bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300">
+                        {item.category_label}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleTogglePublished(item)}
+                        className={`px-3 py-0.5 min-h-10 rounded-none text-[9px] font-mono font-bold uppercase cursor-pointer border ${
+                          item.is_published
+                            ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/40"
+                            : item.status === "pending_review"
+                            ? "bg-sky-50 dark:bg-sky-950/40 text-[#0094E0] dark:text-sky-300 border-sky-200 dark:border-sky-800/40"
+                            : "bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-white/10"
+                        }`}
+                      >
+                        {item.is_published ? "Terbit" : item.status === "pending_review" ? "Review" : "Draf"}
+                      </button>
+                    </>
+                  }
+                  title={item.title}
+                  meta={[
+                    { label: "Slug", value: `/berita/${item.slug}` },
+                    { label: "Penulis", value: item.author },
+                    ...(keteranganPengubah(item) ? [{ label: "Diubah", value: keteranganPengubah(item) }] : []),
+                    { label: "Tanggal", value: new Date(item.published_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) },
+                  ]}
+                  actions={
+                    <>
+                      {item.status === "pending_review" && canPublishContent(currentUserRole) && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleApproveBerita(item)}
+                            className="px-2 py-1 rounded-none bg-emerald-600 text-white text-[10px] font-bold hover:bg-emerald-700 transition-colors flex items-center gap-1 cursor-pointer"
+                          >
+                            <Check className="w-3 h-3 stroke-[3]" />
+                            <span>Setujui</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRejectingBeritaItem(item);
+                              setCatatanRevisiBerita(item.catatan_revisi || "");
+                            }}
+                            className="px-2 py-1 rounded-none bg-amber-500 text-white text-[10px] font-bold hover:bg-amber-600 transition-colors flex items-center gap-1 cursor-pointer"
+                          >
+                            <span>Revisi</span>
+                          </button>
+                        </>
+                      )}
+                      <Link
+                        href={`/berita/${item.slug}`}
+                        target="_blank"
+                        className="text-xs text-[#0094E0] dark:text-[#38BDF8] font-semibold flex items-center gap-1 py-1 px-2"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Lihat</span>
+                      </Link>
+                      {(canEditPublishedContent(currentUserRole) || !item.is_published) && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditBerita(item)}
+                            className="text-xs text-slate-600 dark:text-slate-300 font-semibold flex items-center gap-1 py-1 px-2"
+                          >
+                            <NotePencil className="w-3.5 h-3.5" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Hapus Artikel"
+                            onClick={() => setBeritaToDelete(item)}
+                            className="p-1 min-w-10 justify-center rounded text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                          >
+                            <Trash className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      )}
+                    </>
+                  }
+                >
+                  {item.catatan_revisi && (
+                    <div className="text-[11px] text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 px-2 py-0.5 border border-amber-200 dark:border-amber-900/50">
+                      <strong>Catatan Revisi:</strong> {item.catatan_revisi}
                     </div>
-                  </div>
-
-                  {keteranganPengubah(item) && (
-                    <p className="text-[10px] text-slate-400 font-mono">{keteranganPengubah(item)}</p>
                   )}
-                  <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono pt-1">
-                    <span>{item.author}</span>
-                    <span>
-                      {new Date(item.published_at).toLocaleDateString("id-ID", {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                      })}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-white/5">
-                    <Link
-                      href={`/berita/${item.slug}`}
-                      target="_blank"
-                      className="text-xs text-[#0094E0] dark:text-[#38BDF8] font-semibold flex items-center gap-1 py-1 px-2"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      <span>Lihat</span>
-                    </Link>
-                    {(canEditPublishedContent(currentUserRole) || !item.is_published) && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEditBerita(item)}
-                          className="text-xs text-slate-600 dark:text-slate-300 font-semibold flex items-center gap-1 py-1 px-2"
-                        >
-                          <NotePencil className="w-3.5 h-3.5" />
-                          <span>Edit</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setBeritaToDelete(item)}
-                          className="p-1 rounded text-rose-500 hover:bg-rose-50"
-                        >
-                          <Trash className="w-3.5 h-3.5" />
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </div>
+                </DataCard>
               ))}
-            </div>
+            </DataCardList>
           </>
         )}
       </div>
 
       {/* POPUP MODAL: TAMBAH / EDIT BERITA */}
-      {isBeritaModalOpen && (
-        <div
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto animate-in fade-in duration-200"
-          onClick={() => !savingBerita && setIsBeritaModalOpen(false)}
-        >
-          <div
-            className="relative w-full max-w-2xl rounded-none bg-white dark:bg-[#001438] p-5 sm:p-6 shadow-none animate-in zoom-in-95 duration-200 border border-[#00296E]/20 dark:border-white/10 my-8 max-h-[90vh] overflow-y-auto text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="flex items-center justify-between pb-3.5 border-b border-[#00296E]/15 dark:border-white/10">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-none bg-slate-100 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center shrink-0 border border-slate-200 dark:border-white/10">
-                  {editingBerita ? (
-                    <NotePencil className="w-4 h-4 text-slate-700 dark:text-[#38BDF8]" />
-                  ) : (
-                    <Newspaper className="w-4 h-4 text-slate-700 dark:text-[#38BDF8]" />
-                  )}
-                </div>
-                <div>
-                  <h3 className="text-sm sm:text-base font-bold text-[#00296E] dark:text-white">
-                    {editingBerita ? "Edit Artikel Berita" : "Tulis Artikel Berita Baru"}
-                  </h3>
-                  <p className="text-xs text-slate-400 dark:text-slate-400 mt-0.5">
-                    {editingBerita
-                      ? `Perbarui rincian artikel: ${editingBerita.title}`
-                      : "Publikasikan Berita, kegiatan, atau pengumuman resmi himpunan."}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                disabled={savingBerita}
-                onClick={() => setIsBeritaModalOpen(false)}
-                className="p-1.5 rounded-none text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Form */}
-            <form onSubmit={handleSaveBerita} className="mt-4 space-y-4">
+      <DashboardModal
+        open={isBeritaModalOpen}
+        onClose={() => setIsBeritaModalOpen(false)}
+        size="2xl"
+        busy={savingBerita}
+        icon={editingBerita ? <NotePencil className="w-4 h-4" /> : <Newspaper className="w-4 h-4" />}
+        title={editingBerita ? "Edit Artikel Berita" : "Tulis Artikel Berita Baru"}
+        subtitle={
+          editingBerita
+            ? `Perbarui rincian artikel: ${editingBerita.title}`
+            : "Publikasikan Berita, kegiatan, atau pengumuman resmi himpunan."
+        }
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={savingBerita}
+              onClick={() => setIsBeritaModalOpen(false)}
+              className="px-4 py-2 rounded-none text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={savingBerita || uploadingBeritaImage}
+              form="berita-form"
+              className="px-5 py-2 rounded-none bg-[#00296E] dark:bg-[#38BDF8] hover:bg-[#001f54] dark:hover:bg-[#0284C7] text-white dark:text-[#001740] text-xs font-bold transition-all shadow-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              {savingBerita ? (
+                <>
+                  <ArrowsClockwise className="w-3.5 h-3.5 animate-spin text-white dark:text-[#001740]" />
+                  <span>Menyimpan...</span>
+                </>
+              ) : (
+                <>
+                  <Check className="w-3.5 h-3.5 text-[#38BDF8] dark:text-[#001740]" />
+                  <span>{editingBerita ? "Perbarui Berita" : "Terbitkan Berita"}</span>
+                </>
+              )}
+            </button>
+          </>
+        }
+      >
+            <form id="berita-form" onSubmit={handleSaveBerita} className="space-y-4">
               {/* Field 1: Judul Berita */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -1239,130 +1276,99 @@ export default function BeritaManager({
                   {formBeritaIsPublished ? "Terbit" : "Draft"}
                 </span>
               </div>
-
-              {/* Modal Actions */}
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#00296E]/15 dark:border-white/10">
-                <button
-                  type="button"
-                  disabled={savingBerita}
-                  onClick={() => setIsBeritaModalOpen(false)}
-                  className="px-4 py-2 rounded-none text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingBerita || uploadingBeritaImage}
-                  className="px-5 py-2 rounded-none bg-[#00296E] dark:bg-[#38BDF8] hover:bg-[#001f54] dark:hover:bg-[#0284C7] text-white dark:text-[#001740] text-xs font-bold transition-all shadow-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  {savingBerita ? (
-                    <>
-                      <ArrowsClockwise className="w-3.5 h-3.5 animate-spin text-white dark:text-[#001740]" />
-                      <span>Menyimpan...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-[#38BDF8] dark:text-[#001740]" />
-                      <span>{editingBerita ? "Perbarui Berita" : "Terbitkan Berita"}</span>
-                    </>
-                  )}
-                </button>
-              </div>
             </form>
-          </div>
-        </div>
-      )}
+      </DashboardModal>
 
       {/* POPUP MODAL: KONFIRMASI HAPUS BERITA */}
-      {beritaToDelete && (
-        <div
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-          onClick={() => !deletingBerita && setBeritaToDelete(null)}
-        >
-          <div
-            className="relative w-full max-w-md rounded-none bg-white dark:bg-[#001438] p-5 sm:p-6 shadow-none animate-in zoom-in-95 duration-200 border border-[#00296E]/20 dark:border-white/10 text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center gap-3 pb-3 border-b border-[#00296E]/15 dark:border-white/10">
-              <div className="w-10 h-10 rounded-none bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50 flex items-center justify-center shrink-0">
-                <Trash className="w-5 h-5 text-rose-600 dark:text-rose-400" />
-              </div>
-              <div>
-                <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                  Hapus Artikel Berita?
-                </h3>
-                <p className="text-xs text-slate-400 dark:text-slate-400 mt-0.5">
-                  Tindakan ini tidak dapat dibatalkan.
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-3.5 p-3 rounded-none bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-900/50 text-xs">
-              <p className="text-slate-700 dark:text-slate-300 font-bold line-clamp-2">
-                &ldquo;{beritaToDelete.title}&rdquo;
-              </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-mono">
-                /berita/{beritaToDelete.slug}
-              </p>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-4 mt-2">
-              <button
-                type="button"
-                disabled={deletingBerita}
-                onClick={() => setBeritaToDelete(null)}
-                className="px-4 py-2 rounded-none text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={deletingBerita}
-                onClick={handleConfirmDeleteBerita}
-                className="px-4 py-2 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                {deletingBerita ? (
-                  <>
-                    <ArrowsClockwise className="w-3.5 h-3.5 animate-spin text-white" />
-                    <span>Menghapus...</span>
-                  </>
-                ) : (
-                  <>
-                    <Trash className="w-3.5 h-3.5 text-rose-200" />
-                    <span>Ya, Hapus Artikel</span>
-                  </>
-                )}
-              </button>
-            </div>
+      <DashboardModal
+        open={!!beritaToDelete}
+        onClose={() => setBeritaToDelete(null)}
+        variant="konfirmasi"
+        size="md"
+        busy={deletingBerita}
+        icon={<Trash className="w-5 h-5 text-rose-600 dark:text-rose-400" />}
+        title="Hapus Artikel Berita?"
+        subtitle="Tindakan ini tidak dapat dibatalkan."
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={deletingBerita}
+              onClick={() => setBeritaToDelete(null)}
+              className="px-4 py-2 rounded-none text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={deletingBerita}
+              onClick={handleConfirmDeleteBerita}
+              className="px-4 py-2 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              {deletingBerita ? (
+                <>
+                  <ArrowsClockwise className="w-3.5 h-3.5 animate-spin text-white" />
+                  <span>Menghapus...</span>
+                </>
+              ) : (
+                <>
+                  <Trash className="w-3.5 h-3.5 text-rose-200" />
+                  <span>Ya, Hapus Artikel</span>
+                </>
+              )}
+            </button>
+          </>
+        }
+      >
+        {beritaToDelete && (
+          <div className="p-3 rounded-none bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-900/50 text-xs">
+            <p className="text-slate-700 dark:text-slate-300 font-bold line-clamp-2">
+              &ldquo;{beritaToDelete.title}&rdquo;
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-mono">
+              /berita/{beritaToDelete.slug}
+            </p>
           </div>
-        </div>
-      )}
+        )}
+      </DashboardModal>
 
       {/* POPUP MODAL: TOLAK BERITA DENGAN CATATAN REVISI */}
-      {rejectingBeritaItem && (
-        <div
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-          onClick={() => setRejectingBeritaItem(null)}
-        >
-          <div
-            className="relative w-full max-w-md rounded-none bg-white dark:bg-[#001438] p-5 sm:p-6 shadow-none animate-in zoom-in-95 duration-200 border border-[#00296E]/20 dark:border-white/10 text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center gap-3 pb-3 border-b border-[#00296E]/15 dark:border-white/10">
-              <div className="w-10 h-10 rounded-none bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-900/50 flex items-center justify-center shrink-0">
-                <WarningCircle className="w-5 h-5 text-amber-600 dark:text-amber-400" />
-              </div>
-              <div>
-                <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                  Kembalikan Berita untuk Revisi
-                </h3>
-                <p className="text-xs text-slate-400 dark:text-slate-400 mt-0.5">
-                  Berikan catatan perbaikan kepada kontributor Berita.
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-3.5 p-3 rounded-none bg-slate-50 dark:bg-white/5 border border-[#00296E]/15 dark:border-white/10 text-xs">
+      <DashboardModal
+        open={!!rejectingBeritaItem}
+        onClose={() => setRejectingBeritaItem(null)}
+        variant="konfirmasi"
+        size="md"
+        busy={rejectingBerita}
+        icon={<WarningCircle className="w-5 h-5 text-amber-600 dark:text-amber-400" />}
+        title="Kembalikan Berita untuk Revisi"
+        subtitle="Berikan catatan perbaikan kepada kontributor Berita."
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={rejectingBerita}
+              onClick={() => {
+                setRejectingBeritaItem(null);
+                setCatatanRevisiBerita("");
+              }}
+              className="px-4 py-2 rounded-none text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={!catatanRevisiBerita.trim() || rejectingBerita}
+              onClick={handleConfirmRejectBerita}
+              className="px-4 py-2 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <span>Kirim Catatan &amp; Tolak</span>
+            </button>
+          </>
+        }
+      >
+        {rejectingBeritaItem && (
+          <>
+            <div className="p-3 rounded-none bg-slate-50 dark:bg-white/5 border border-[#00296E]/15 dark:border-white/10 text-xs">
               <p className="text-slate-700 dark:text-slate-300 font-bold line-clamp-1">
                 &ldquo;{rejectingBeritaItem.title}&rdquo;
               </p>
@@ -1384,30 +1390,9 @@ export default function BeritaManager({
                 className="w-full p-2.5 text-xs rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] focus:bg-white dark:focus:bg-[#001740] focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 leading-relaxed resize-none"
               />
             </div>
-
-            <div className="flex items-center justify-end gap-2 pt-4 mt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setRejectingBeritaItem(null);
-                  setCatatanRevisiBerita("");
-                }}
-                className="px-4 py-2 rounded-none text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={!catatanRevisiBerita.trim()}
-                onClick={handleConfirmRejectBerita}
-                className="px-4 py-2 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                <span>Kirim Catatan &amp; Tolak</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </DashboardModal>
     </div>
   );
 }

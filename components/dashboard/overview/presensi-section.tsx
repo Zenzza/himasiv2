@@ -6,6 +6,7 @@ import type { DashboardTabKey } from "@/lib/types/auth";
 import type { KegiatanItem } from "@/components/absensi/rekap-absensi-view";
 import type { AbsensiRecord } from "@/components/absensi/admin-qr-scanner";
 import { hitungRasioKabinet } from "@/lib/utils/dashboard-personal";
+import { DataCard, DataCardList } from "@/components/dashboard/ui/data-card";
 
 interface PresensiSectionProps {
   kegiatanList: KegiatanItem[];
@@ -83,7 +84,7 @@ export default function PresensiSection({
           <button
             type="button"
             onClick={onOpenTambahKegiatan}
-            className="px-3.5 py-1.5 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold tracking-wider uppercase transition-colors flex items-center gap-1.5 cursor-pointer"
+            className="max-lg:min-h-10 px-3.5 py-1.5 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold tracking-wider uppercase transition-colors flex items-center gap-1.5 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5 text-sky-300" />
             <span>+ Tambah</span>
@@ -92,7 +93,7 @@ export default function PresensiSection({
           <button
             type="button"
             onClick={() => onNavigateTab("absensi")}
-            className="px-3.5 py-1.5 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-xs font-semibold tracking-wider uppercase transition-colors flex items-center gap-1.5 cursor-pointer"
+            className="max-lg:min-h-10 px-3.5 py-1.5 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-xs font-semibold tracking-wider uppercase transition-colors flex items-center gap-1.5 cursor-pointer"
           >
             <Scan className="w-3.5 h-3.5" />
             <span>Scan QR</span>
@@ -101,7 +102,7 @@ export default function PresensiSection({
           <button
             type="button"
             onClick={() => onNavigateTab("rekap-absensi")}
-            className="px-3.5 py-1.5 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-xs font-semibold tracking-wider uppercase transition-colors cursor-pointer"
+            className="max-lg:min-h-10 px-3.5 py-1.5 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-xs font-semibold tracking-wider uppercase transition-colors cursor-pointer"
           >
             Rekap PDF
           </button>
@@ -109,7 +110,7 @@ export default function PresensiSection({
       </div>
 
       {/* TABEL FORMAT DESKTOP */}
-      <div className="hidden md:block overflow-x-auto">
+      <div className="hidden lg:block overflow-x-auto">
         <table className="w-full text-left border-collapse text-xs">
           <thead>
             <tr className="bg-[#FAFBFC] dark:bg-[#00102B] border-b border-[#00296E]/15 dark:border-white/10 text-[10px] font-bold uppercase tracking-widest text-[#00296E] dark:text-slate-300">
@@ -225,54 +226,47 @@ export default function PresensiSection({
         </table>
       </div>
 
-      {/* TABEL FORMAT RESPONSIF MOBILE */}
-      <div className="md:hidden p-4 space-y-3 divide-y divide-[#00296E]/10 dark:divide-white/10">
-        {filteredKegiatan.length === 0 ? (
-          <div className="py-6 text-center text-xs text-slate-400 dark:text-slate-500">
-            Belum ada kegiatan ditemukan.
-          </div>
-        ) : (
-          filteredKegiatan.map((k) => {
-            const isActive = activeKegiatan?.id === k.id;
-            const logCount = absensiLogs.filter(
-              (l) => l.kegiatan.trim().toLowerCase() === k.nama.trim().toLowerCase()
-            ).length;
+      {/* KARTU MOBILE */}
+      <DataCardList
+        isEmpty={filteredKegiatan.length === 0}
+        empty={<div className="py-6 text-center text-xs text-slate-400 dark:text-slate-500">Belum ada kegiatan ditemukan.</div>}
+      >
+        {filteredKegiatan.map((k, index) => {
+          const isActive = activeKegiatan?.id === k.id;
+          const logCount = absensiLogs.filter(
+            (l) => l.kegiatan.trim().toLowerCase() === k.nama.trim().toLowerCase()
+          ).length;
 
-            return (
-              <div
-                key={k.id}
-                className={`pt-3 first:pt-0 p-4 border transition-all ${
-                  isActive
-                    ? "bg-[#00296E]/5 dark:bg-white/5 border-[#00296E] dark:border-[#38BDF8]"
-                    : "bg-white dark:bg-[#001438] border-[#00296E]/15 dark:border-white/10"
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="overflow-hidden">
-                    <h4 className="text-xs font-semibold text-slate-900 dark:text-white truncate">
-                      {k.nama}
-                    </h4>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      {formatTanggalIndo(k.tanggal)} &bull; {k.jam}
-                    </p>
-                  </div>
-                  {isActive ? (
-                    <span className="px-2 py-0.5 rounded-none text-[9px] font-mono uppercase tracking-wider bg-[#00296E] dark:bg-[#38BDF8] text-white dark:text-[#001740] shrink-0 font-bold">
-                      Aktif
-                    </span>
-                  ) : (
-                    <span className="px-2 py-0.5 rounded-none text-[9px] font-mono uppercase tracking-wider bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-400 shrink-0">
-                      Tersimpan
-                    </span>
-                  )}
-                </div>
-
-                <div className="mt-3 pt-2.5 border-t border-[#00296E]/10 dark:border-white/10 flex items-center justify-between">
-                  <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 border border-emerald-500/20">
-                    {logCount} / {jumlahPengurus} Hadir
+          return (
+            <div key={k.id} className={isActive ? "bg-[#00296E]/5 dark:bg-white/5" : undefined}>
+              <DataCard
+                title={k.nama}
+                badges={
+                  <span
+                    className={`px-2 py-0.5 rounded-none text-[9px] font-mono uppercase tracking-wider ${
+                      isActive
+                        ? "bg-[#00296E] dark:bg-[#38BDF8] text-white dark:text-[#001740] font-bold"
+                        : "bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-400"
+                    }`}
+                  >
+                    {isActive ? "Sedang Dipindai" : "Tersimpan"}
                   </span>
-
-                  <div className="flex items-center gap-1.5">
+                }
+                meta={[
+                  { label: "No", value: index + 1 },
+                  { label: "Tanggal", value: formatTanggalIndo(k.tanggal) },
+                  { label: "Jam", value: k.jam },
+                  {
+                    label: "Presensi",
+                    value: (
+                      <span className="text-emerald-700 dark:text-emerald-400">
+                        {logCount} / {jumlahPengurus} Hadir
+                      </span>
+                    ),
+                  },
+                ]}
+                actions={
+                  <>
                     <button
                       type="button"
                       onClick={() => {
@@ -281,33 +275,36 @@ export default function PresensiSection({
                       }}
                       className="px-2.5 py-1.5 rounded-none bg-[#00296E] text-white text-[11px] font-semibold uppercase tracking-wider cursor-pointer"
                     >
-                      Rekap
+                      Buka Rekap
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveKegiatan(k);
-                        onNavigateTab("absensi");
-                      }}
-                      className="px-2.5 py-1.5 rounded-none border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-[11px] font-semibold uppercase tracking-wider cursor-pointer"
-                    >
-                      Scan
-                    </button>
+                    {!isActive && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveKegiatan(k);
+                          onNavigateTab("absensi");
+                        }}
+                        className="px-2.5 py-1.5 rounded-none border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-[11px] font-semibold uppercase tracking-wider cursor-pointer"
+                      >
+                        Scan QR
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => onRequestDeleteKegiatan(k)}
-                      className="p-1.5 rounded-none text-rose-500 hover:bg-rose-500/10 cursor-pointer"
-                      title={`Hapus ${k.nama}`}
+                      className="min-w-10 justify-center p-1.5 rounded-none text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                      title={`Hapus agenda "${k.nama}"`}
+                      aria-label={`Hapus agenda "${k.nama}"`}
                     >
                       <Trash className="w-4 h-4" />
                     </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })
-        )}
-      </div>
+                  </>
+                }
+              />
+            </div>
+          );
+        })}
+      </DataCardList>
     </div>
   );
 }

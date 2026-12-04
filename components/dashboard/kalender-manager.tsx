@@ -1,18 +1,17 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import Link from "next/link";
+import DashboardPageHeader from "@/components/dashboard/ui/dashboard-page-header";
+import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
 import {
   CalendarBlank,
   ArrowsClockwise,
-  ArrowSquareOut,
   Plus,
   CaretLeft,
   CaretRight,
   NotePencil,
   Trash,
   Check,
-  X,
   Sparkle,
 } from "@phosphor-icons/react";
 import {
@@ -256,7 +255,7 @@ export default function KalenderManager({
   };
 
   // Simpan Agenda (Tambah / Edit)
-  const handleSaveAgenda = async (e: React.FormEvent) => {
+  const simpanAgenda = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formAgendaJudul.trim() || !formAgendaTanggalMulai) {
       showToast("Judul dan tanggal mulai agenda wajib diisi!");
@@ -377,6 +376,18 @@ export default function KalenderManager({
     setIsAgendaModalOpen(false);
   };
 
+  // Pembungkus: savingAgenda wajib direset agar modal (busy) tidak terkunci bila simpan melempar error.
+  const handleSaveAgenda = async (e: React.FormEvent) => {
+    try {
+      await simpanAgenda(e);
+    } catch (err) {
+      console.error("Save agenda error:", err);
+      showToast("Gagal menyimpan agenda.");
+    } finally {
+      setSavingAgenda(false);
+    }
+  };
+
   // Setujui & Terbitkan Agenda
   const handleApproveAgenda = async (agenda: AgendaKalender) => {
     try {
@@ -403,7 +414,7 @@ export default function KalenderManager({
   };
 
   // Hapus Agenda
-  const handleConfirmDeleteAgenda = async () => {
+  const hapusAgenda = async () => {
     if (!agendaToDelete) return;
     if (agendaToDelete.status === "published" && !canEditPublishedContent(currentUserRole)) {
       showToast("Wewenang terbatas: Agenda publik hanya dapat dihapus oleh Medkominfo.");
@@ -433,55 +444,39 @@ export default function KalenderManager({
     setAgendaToDelete(null);
   };
 
+  // Pembungkus: deletingAgenda wajib direset agar dialog (busy) tidak terkunci bila hapus melempar error.
+  const handleConfirmDeleteAgenda = async () => {
+    try {
+      await hapusAgenda();
+    } catch (err) {
+      console.error("Delete agenda error:", err);
+      showToast("Gagal menghapus agenda.");
+    } finally {
+      setDeletingAgenda(false);
+    }
+  };
+
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* Header Kalender Dashboard */}
-      <div className="bg-white dark:bg-[#001438] p-4 sm:p-5 border border-[#00296E]/15 dark:border-white/10 shadow-none flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-none bg-[#00296E]/5 dark:bg-white/5 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center border border-[#00296E]/15 dark:border-white/10 shrink-0">
-            <CalendarBlank className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="text-base sm:text-lg font-semibold text-[#00296E] dark:text-white uppercase tracking-wider flex items-center gap-2">
-              <span>Kalender Agenda Organisasi &amp; Kampus</span>
-              <span className="px-2 py-0.5 rounded-none text-[10px] font-mono border border-[#00296E]/20 dark:border-sky-400/30 bg-[#00296E]/5 dark:bg-sky-500/10 text-[#00296E] dark:text-[#38BDF8]">
-                {agendaList.length} AGENDAS
-              </span>
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Kelola jadwal kegiatan HIMASI, agenda akademik kampus, dan hari libur nasional secara terpusat.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 w-full md:w-auto">
-          <button
-            type="button"
-            onClick={() => fetchAgendaList()}
-            disabled={loadingAgenda}
-            className="p-2.5 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50 transition-colors shadow-none"
-            title="Segarkan Data Kalender"
-          >
-            <ArrowsClockwise className={`w-4 h-4 ${loadingAgenda ? "animate-spin text-[#00296E] dark:text-[#38BDF8]" : ""}`} />
-          </button>
-          <Link
-            href="/kalender"
-            target="_blank"
-            className="px-3.5 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-xs font-semibold uppercase tracking-wider transition-colors shadow-none flex items-center gap-1.5"
-          >
-            <ArrowSquareOut className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-            <span>Halaman Publik</span>
-          </Link>
-          <button
-            type="button"
-            onClick={() => handleOpenTambahAgenda()}
-            className="flex-1 md:flex-none px-4 py-2.5 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors shadow-none flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <Plus className="w-4 h-4 text-sky-300" />
-            <span>+ Tambah Acara</span>
-          </button>
-        </div>
-      </div>
+      <DashboardPageHeader
+        title="Kalender Agenda Organisasi & Kampus"
+        subtitle="Kelola jadwal kegiatan HIMASI, agenda akademik kampus, dan hari libur nasional secara terpusat."
+        badge={
+          <span className="px-2 py-0.5 rounded-none text-[10px] font-mono border border-[#00296E]/20 dark:border-sky-400/30 bg-[#00296E]/5 dark:bg-sky-500/10 text-[#00296E] dark:text-[#38BDF8]">
+            {agendaList.length} AGENDAS
+          </span>
+        }
+        onRefresh={() => fetchAgendaList()}
+        refreshLoading={loadingAgenda}
+        publicUrl="/kalender"
+        publicLabel="Halaman Publik"
+        primaryAction={{
+          label: "Tambah Acara",
+          icon: <Plus className="w-4 h-4 text-sky-300" />,
+          onClick: () => handleOpenTambahAgenda(),
+        }}
+      />
 
       {/* DUAL-PANE CONTAINER: KALENDER VISUAL (KIRI) & PANEL DETAIL HARI TERPILIH (KANAN) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -502,14 +497,14 @@ export default function KalenderManager({
               <button
                 type="button"
                 onClick={handleAdminToday}
-                className="px-2.5 py-1 text-[11px] font-mono uppercase font-semibold border border-[#00296E]/20 dark:border-white/20 bg-[#00296E]/5 dark:bg-white/5 text-[#00296E] dark:text-[#38BDF8] hover:bg-[#00296E]/10 transition-colors cursor-pointer"
+                className="max-lg:min-h-10 px-2.5 py-1 text-[11px] font-mono uppercase font-semibold border border-[#00296E]/20 dark:border-white/20 bg-[#00296E]/5 dark:bg-white/5 text-[#00296E] dark:text-[#38BDF8] hover:bg-[#00296E]/10 transition-colors cursor-pointer"
               >
                 Hari Ini
               </button>
               <button
                 type="button"
                 onClick={handleAdminPrevMonth}
-                className="p-1.5 border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                className="p-1.5 max-lg:min-w-10 max-lg:min-h-10 flex items-center justify-center border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors cursor-pointer"
                 aria-label="Bulan Sebelumnya"
               >
                 <CaretLeft className="w-4 h-4" />
@@ -517,7 +512,7 @@ export default function KalenderManager({
               <button
                 type="button"
                 onClick={handleAdminNextMonth}
-                className="p-1.5 border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                className="p-1.5 max-lg:min-w-10 max-lg:min-h-10 flex items-center justify-center border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors cursor-pointer"
                 aria-label="Bulan Berikutnya"
               >
                 <CaretRight className="w-4 h-4" />
@@ -628,7 +623,7 @@ export default function KalenderManager({
             <button
               type="button"
               onClick={() => handleOpenTambahAgenda(adminSelectedDate)}
-              className="px-3 py-1.5 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-[11px] font-semibold uppercase tracking-wider transition-colors flex items-center gap-1 cursor-pointer"
+              className="px-3 py-1.5 max-lg:min-h-10 max-lg:min-w-10 justify-center rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-[11px] font-semibold uppercase tracking-wider transition-colors flex items-center gap-1 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5 text-sky-300" />
               <span>Tambah</span>
@@ -650,7 +645,7 @@ export default function KalenderManager({
               <button
                 type="button"
                 onClick={() => handleOpenTambahAgenda(adminSelectedDate)}
-                className="mt-4 px-4 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer"
+                className="mt-4 px-4 py-2 max-lg:min-h-10 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5 text-sky-300" />
                 <span>Buat Acara di Hari Ini</span>
@@ -765,233 +760,236 @@ export default function KalenderManager({
       </div>
 
       {/* POPUP MODAL: TAMBAH / EDIT AGENDA KALENDER */}
-      {isAgendaModalOpen && (
-        <div
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto animate-in fade-in duration-200"
-          onClick={() => !savingAgenda && setIsAgendaModalOpen(false)}
-        >
-          <div
-            className="relative w-full max-w-lg rounded-none bg-white dark:bg-[#001438] p-6 sm:p-7 shadow-none animate-in zoom-in-95 duration-200 border border-[#00296E]/20 dark:border-white/10 my-8 text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header Modal */}
-            <div className="flex items-center justify-between pb-4 border-b border-[#00296E]/15 dark:border-white/10">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-none bg-sky-50 dark:bg-sky-950/40 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center border border-sky-100 dark:border-sky-800/40">
-                  <CalendarBlank className="w-5 h-5 text-[#0094E0] dark:text-[#38BDF8]" />
-                </div>
-                <div>
-                  <h3 className="text-base font-extrabold text-[#00296E] dark:text-white">
-                    {editingAgenda ? "Edit Agenda Acara" : "Tambah Agenda Baru"}
-                  </h3>
-                  <p className="text-xs text-slate-400 dark:text-slate-400">
-                    Jadwalkan kegiatan organisasi, agenda akademik, atau libur nasional
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                disabled={savingAgenda}
-                onClick={() => setIsAgendaModalOpen(false)}
-                className="p-1.5 rounded-none text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <X className="w-5 h-5" />
-              </button>
+      <DashboardModal
+        open={isAgendaModalOpen}
+        onClose={() => setIsAgendaModalOpen(false)}
+        title={editingAgenda ? "Edit Agenda Acara" : "Tambah Agenda Baru"}
+        subtitle="Jadwalkan kegiatan organisasi, agenda akademik, atau libur nasional"
+        icon={
+          <div className="w-10 h-10 shrink-0 rounded-none bg-sky-50 dark:bg-sky-950/40 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center border border-sky-100 dark:border-sky-800/40">
+            <CalendarBlank className="w-5 h-5 text-[#0094E0] dark:text-[#38BDF8]" />
+          </div>
+        }
+        size="lg"
+        busy={savingAgenda}
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={savingAgenda}
+              onClick={() => setIsAgendaModalOpen(false)}
+              className="px-4 py-2.5 rounded-none border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="kalender-acara-form"
+              disabled={savingAgenda}
+              className="px-5 py-2.5 rounded-none bg-[#00296E] dark:bg-[#38BDF8] hover:bg-[#001f54] dark:hover:bg-[#0284C7] text-white dark:text-[#001740] text-xs font-bold transition-all shadow-none flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            >
+              {savingAgenda ? (
+                <>
+                  <ArrowsClockwise className="w-3.5 h-3.5 animate-spin text-white dark:text-[#001740]" />
+                  <span>Menyimpan...</span>
+                </>
+              ) : (
+                <>
+                  <Check className="w-3.5 h-3.5 text-[#38BDF8] dark:text-[#001740]" />
+                  <span>{editingAgenda ? "Simpan Perubahan" : "Terbitkan Agenda"}</span>
+                </>
+              )}
+            </button>
+          </>
+        }
+      >
+        <form id="kalender-acara-form" onSubmit={handleSaveAgenda} className="space-y-4">
+          {/* Judul Agenda */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+              Judul Agenda / Acara <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={formAgendaJudul}
+              onChange={(e) => setFormAgendaJudul(e.target.value)}
+              placeholder="Contoh: Malam Keakraban (MAKRAB) HIMASI 2026"
+              className="w-full px-3.5 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500"
+            />
+          </div>
+
+          {/* Kategori Agenda */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+              Kategori Agenda <span className="text-rose-500">*</span>
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              {(["HIMASI", "Akademik", "Libur"] as EventCategory[]).map((cat) => {
+                const isSelected = formAgendaKategori === cat;
+                const meta = getCategoryMeta(cat);
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setFormAgendaKategori(cat)}
+                    className={`p-2.5 rounded-none border text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                      isSelected
+                        ? `${meta.border} ${meta.bgBadge} ${meta.textBadge} ring-1 ring-[#0094E0]/40 shadow-none`
+                        : "border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10"
+                    }`}
+                  >
+                    <span className={`w-2.5 h-2.5 rounded-full ${meta.dot}`} />
+                    <span>{meta.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Checkbox Rentang Tanggal */}
+          <div className="p-3 rounded-none bg-slate-50 dark:bg-white/5 border border-[#00296E]/15 dark:border-white/10">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={formAgendaIsMultiDay}
+                onChange={(e) => setFormAgendaIsMultiDay(e.target.checked)}
+                className="w-4 h-4 rounded-none text-[#0094E0] focus:ring-[#0094E0] border-slate-300 dark:border-white/20"
+              />
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                Acara berlangsung beberapa hari (Rentang Tanggal)
+              </span>
+            </label>
+            <p className="text-[11px] text-slate-400 dark:text-slate-400 ml-6 mt-0.5">
+              Centang jika acara memakan waktu lebih dari 1 hari (contoh: UTS, Sidang Gelombang I).
+            </p>
+          </div>
+
+          {/* Input Tanggal */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                {formAgendaIsMultiDay ? "Tanggal Mulai" : "Tanggal Pelaksanaan"}{" "}
+                <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="date"
+                required
+                value={formAgendaTanggalMulai}
+                onChange={(e) => {
+                  setFormAgendaTanggalMulai(e.target.value);
+                  if (!formAgendaTanggalSelesai || formAgendaTanggalSelesai < e.target.value) {
+                    setFormAgendaTanggalSelesai(e.target.value);
+                  }
+                }}
+                className="w-full px-3.5 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] transition-all"
+              />
             </div>
 
-            {/* Form Agenda */}
-            <form onSubmit={handleSaveAgenda} className="mt-5 space-y-4">
-              {/* Judul Agenda */}
+            {formAgendaIsMultiDay && (
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Judul Agenda / Acara <span className="text-rose-500">*</span>
+                  Tanggal Selesai <span className="text-rose-500">*</span>
                 </label>
                 <input
-                  type="text"
+                  type="date"
                   required
-                  value={formAgendaJudul}
-                  onChange={(e) => setFormAgendaJudul(e.target.value)}
-                  placeholder="Contoh: Malam Keakraban (MAKRAB) HIMASI 2026"
-                  className="w-full px-3.5 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                  min={formAgendaTanggalMulai}
+                  value={formAgendaTanggalSelesai}
+                  onChange={(e) => setFormAgendaTanggalSelesai(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] transition-all"
                 />
               </div>
-
-              {/* Kategori Agenda */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Kategori Agenda <span className="text-rose-500">*</span>
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(["HIMASI", "Akademik", "Libur"] as EventCategory[]).map((cat) => {
-                    const isSelected = formAgendaKategori === cat;
-                    const meta = getCategoryMeta(cat);
-                    return (
-                      <button
-                        key={cat}
-                        type="button"
-                        onClick={() => setFormAgendaKategori(cat)}
-                        className={`p-2.5 rounded-none border text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                          isSelected
-                            ? `${meta.border} ${meta.bgBadge} ${meta.textBadge} ring-1 ring-[#0094E0]/40 shadow-none`
-                            : "border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10"
-                        }`}
-                      >
-                        <span className={`w-2.5 h-2.5 rounded-full ${meta.dot}`} />
-                        <span>{meta.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Checkbox Rentang Tanggal */}
-              <div className="p-3 rounded-none bg-slate-50 dark:bg-white/5 border border-[#00296E]/15 dark:border-white/10">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={formAgendaIsMultiDay}
-                    onChange={(e) => setFormAgendaIsMultiDay(e.target.checked)}
-                    className="w-4 h-4 rounded-none text-[#0094E0] focus:ring-[#0094E0] border-slate-300 dark:border-white/20"
-                  />
-                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Acara berlangsung beberapa hari (Rentang Tanggal)
-                  </span>
-                </label>
-                <p className="text-[11px] text-slate-400 dark:text-slate-400 ml-6 mt-0.5">
-                  Centang jika acara memakan waktu lebih dari 1 hari (contoh: UTS, Sidang Gelombang I).
-                </p>
-              </div>
-
-              {/* Input Tanggal */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    {formAgendaIsMultiDay ? "Tanggal Mulai" : "Tanggal Pelaksanaan"}{" "}
-                    <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={formAgendaTanggalMulai}
-                    onChange={(e) => {
-                      setFormAgendaTanggalMulai(e.target.value);
-                      if (!formAgendaTanggalSelesai || formAgendaTanggalSelesai < e.target.value) {
-                        setFormAgendaTanggalSelesai(e.target.value);
-                      }
-                    }}
-                    className="w-full px-3.5 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] transition-all"
-                  />
-                </div>
-
-                {formAgendaIsMultiDay && (
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                      Tanggal Selesai <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      type="date"
-                      required
-                      min={formAgendaTanggalMulai}
-                      value={formAgendaTanggalSelesai}
-                      onChange={(e) => setFormAgendaTanggalSelesai(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] transition-all"
-                    />
-                  </div>
-                )}
-              </div>
-
-              {/* Waktu & Lokasi */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Waktu / Jam Pelaksanaan
-                  </label>
-                  <input
-                    type="text"
-                    value={formAgendaWaktu}
-                    onChange={(e) => setFormAgendaWaktu(e.target.value)}
-                    placeholder="Contoh: 08.30 - 15.00 WIB atau Sepanjang Hari"
-                    className="w-full px-3.5 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Lokasi Pelaksanaan
-                  </label>
-                  <input
-                    type="text"
-                    value={formAgendaLokasi}
-                    onChange={(e) => setFormAgendaLokasi(e.target.value)}
-                    placeholder="Contoh: Auditorium Utama / Online (Zoom)"
-                    className="w-full px-3.5 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500"
-                  />
-                </div>
-              </div>
-
-              {/* Deskripsi */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Keterangan / Deskripsi Acara
-                </label>
-                <textarea
-                  rows={2}
-                  value={formAgendaDeskripsi}
-                  onChange={(e) => setFormAgendaDeskripsi(e.target.value)}
-                  placeholder="Keterangan singkat mengenai agenda atau sasaran kegiatan..."
-                  className="w-full px-3.5 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white text-xs font-normal focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500 resize-none"
-                />
-              </div>
-
-              {/* Action Buttons */}
-              <div className="pt-3 border-t border-[#00296E]/15 dark:border-white/10 flex items-center justify-end gap-2.5">
-                <button
-                  type="button"
-                  disabled={savingAgenda}
-                  onClick={() => setIsAgendaModalOpen(false)}
-                  className="px-4 py-2.5 rounded-none border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingAgenda}
-                  className="px-5 py-2.5 rounded-none bg-[#00296E] dark:bg-[#38BDF8] hover:bg-[#001f54] dark:hover:bg-[#0284C7] text-white dark:text-[#001740] text-xs font-bold transition-all shadow-none flex items-center gap-2 cursor-pointer disabled:opacity-50"
-                >
-                  {savingAgenda ? (
-                    <>
-                      <ArrowsClockwise className="w-3.5 h-3.5 animate-spin text-white dark:text-[#001740]" />
-                      <span>Menyimpan...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-[#38BDF8] dark:text-[#001740]" />
-                      <span>{editingAgenda ? "Simpan Perubahan" : "Terbitkan Agenda"}</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
+            )}
           </div>
-        </div>
-      )}
+
+          {/* Waktu & Lokasi */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                Waktu / Jam Pelaksanaan
+              </label>
+              <input
+                type="text"
+                value={formAgendaWaktu}
+                onChange={(e) => setFormAgendaWaktu(e.target.value)}
+                placeholder="Contoh: 08.30 - 15.00 WIB atau Sepanjang Hari"
+                className="w-full px-3.5 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                Lokasi Pelaksanaan
+              </label>
+              <input
+                type="text"
+                value={formAgendaLokasi}
+                onChange={(e) => setFormAgendaLokasi(e.target.value)}
+                placeholder="Contoh: Auditorium Utama / Online (Zoom)"
+                className="w-full px-3.5 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500"
+              />
+            </div>
+          </div>
+
+          {/* Deskripsi */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+              Keterangan / Deskripsi Acara
+            </label>
+            <textarea
+              rows={2}
+              value={formAgendaDeskripsi}
+              onChange={(e) => setFormAgendaDeskripsi(e.target.value)}
+              placeholder="Keterangan singkat mengenai agenda atau sasaran kegiatan..."
+              className="w-full px-3.5 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white text-xs font-normal focus:outline-none focus:ring-1 focus:ring-[#00296E] dark:focus:ring-[#38BDF8] transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500 resize-none"
+            />
+          </div>
+        </form>
+      </DashboardModal>
 
       {/* POPUP MODAL: KONFIRMASI HAPUS AGENDA KALENDER */}
-      {agendaToDelete && (
-        <div
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-          onClick={() => !deletingAgenda && setAgendaToDelete(null)}
-        >
-          <div
-            className="relative w-full max-w-sm rounded-none bg-white dark:bg-[#001438] p-6 shadow-none animate-in zoom-in-95 duration-200 border border-[#00296E]/20 dark:border-white/10 text-center text-slate-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
+      <DashboardModal
+        open={!!agendaToDelete}
+        onClose={() => setAgendaToDelete(null)}
+        title="Hapus Agenda Kalender?"
+        variant="konfirmasi"
+        busy={deletingAgenda}
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={deletingAgenda}
+              onClick={() => setAgendaToDelete(null)}
+              className="flex-1 py-2.5 rounded-none border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={deletingAgenda}
+              onClick={handleConfirmDeleteAgenda}
+              className="flex-1 py-2.5 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              {deletingAgenda ? (
+                <>
+                  <ArrowsClockwise className="w-3.5 h-3.5 animate-spin" />
+                  <span>Menghapus...</span>
+                </>
+              ) : (
+                <>
+                  <Trash className="w-3.5 h-3.5" />
+                  <span>Ya, Hapus</span>
+                </>
+              )}
+            </button>
+          </>
+        }
+      >
+        {agendaToDelete && (
+          <div className="text-center text-slate-900 dark:text-white">
             <div className="w-12 h-12 rounded-none bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50 flex items-center justify-center mx-auto mb-4">
               <Trash className="w-6 h-6" />
             </div>
-
-            <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-              Hapus Agenda Kalender?
-            </h3>
 
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
               Anda akan menghapus agenda berikut dari kalender organisasi:
@@ -1017,38 +1015,9 @@ export default function KalenderManager({
             <div className="mt-4 p-2.5 rounded-none bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-[11px] font-medium text-left">
               Agenda ini tidak akan tampil lagi di kalender publik HIMASI.
             </div>
-
-            <div className="mt-6 flex items-center gap-2.5">
-              <button
-                type="button"
-                disabled={deletingAgenda}
-                onClick={() => setAgendaToDelete(null)}
-                className="flex-1 py-2.5 rounded-none border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={deletingAgenda}
-                onClick={handleConfirmDeleteAgenda}
-                className="flex-1 py-2.5 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                {deletingAgenda ? (
-                  <>
-                    <ArrowsClockwise className="w-3.5 h-3.5 animate-spin" />
-                    <span>Menghapus...</span>
-                  </>
-                ) : (
-                  <>
-                    <Trash className="w-3.5 h-3.5" />
-                    <span>Ya, Hapus</span>
-                  </>
-                )}
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+        )}
+      </DashboardModal>
     </div>
   );
 }

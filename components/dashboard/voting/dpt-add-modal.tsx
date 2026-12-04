@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { X, Check, ArrowClockwise, UserPlus, CalendarBlank } from "@phosphor-icons/react";
+import { Check, ArrowClockwise, UserPlus, CalendarBlank } from "@phosphor-icons/react";
+
+import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
 
 interface DPTAddModalProps {
   isOpen: boolean;
@@ -58,24 +60,40 @@ export default function DPTAddModal({ isOpen, sesiId, onClose, onAdd }: DPTAddMo
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-      <div className="bg-white dark:bg-[#001438] border border-[#00296E]/20 dark:border-white/15 rounded-none max-w-md w-full shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#00296E]/15 dark:border-white/10">
-          <div className="flex items-center gap-2">
-            <UserPlus className="w-5 h-5 text-[#00296E] dark:text-[#38BDF8]" />
-            <h3 className="text-sm font-bold text-[#00296E] dark:text-white font-mono uppercase tracking-wider">
-              Tambah Pemilih DPT
-            </h3>
-          </div>
+    <DashboardModal
+      open
+      onClose={onClose}
+      size="md"
+      busy={isSubmitting}
+      icon={<UserPlus className="w-5 h-5 text-[#00296E] dark:text-[#38BDF8]" />}
+      title="Tambah Pemilih DPT"
+      footer={
+        <>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1 rounded-none text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+            disabled={isSubmitting}
+            className="px-4 py-2 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 border border-[#00296E]/20 dark:border-white/20 rounded-none transition cursor-pointer disabled:opacity-50"
           >
-            <X className="w-5 h-5" />
+            Batal
           </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <button
+            type="submit"
+            form="voting-dpt-add-form"
+            disabled={isSubmitting}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white bg-[#00296E] hover:bg-[#001f54] rounded-none shadow-none transition cursor-pointer disabled:opacity-50"
+          >
+            {isSubmitting ? (
+              <ArrowClockwise className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Check className="w-3.5 h-3.5" />
+            )}
+            Simpan Pemilih
+          </button>
+        </>
+      }
+    >
+        <form id="voting-dpt-add-form" onSubmit={handleSubmit} className="space-y-4">
           {errorMsg && (
             <div className="p-3 rounded-none bg-rose-50 dark:bg-rose-950/30 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-400 font-mono">
               {errorMsg}
@@ -128,31 +146,7 @@ export default function DPTAddModal({ isOpen, sesiId, onClose, onAdd }: DPTAddMo
               Format YYYY-MM-DD. Digunakan mahasiswa untuk verifikasi saat login di bilik suara.
             </span>
           </div>
-
-          <div className="pt-4 flex items-center justify-end gap-2 border-t border-[#00296E]/15 dark:border-white/10">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSubmitting}
-              className="px-4 py-2 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 border border-[#00296E]/20 dark:border-white/20 rounded-none transition cursor-pointer"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white bg-[#00296E] hover:bg-[#001f54] rounded-none shadow-none transition cursor-pointer disabled:opacity-50"
-            >
-              {isSubmitting ? (
-                <ArrowClockwise className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Check className="w-3.5 h-3.5" />
-              )}
-              Simpan Pemilih
-            </button>
-          </div>
         </form>
-      </div>
-    </div>
+    </DashboardModal>
   );
 }
