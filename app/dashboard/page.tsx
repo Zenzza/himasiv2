@@ -197,6 +197,7 @@ import {
   updateDokumen,
   deleteDokumen,
 } from "@/lib/supabase/dokumen";
+import { FOTO_DEFAULT, pakaiFotoDefault } from "@/lib/utils/foto-default";
 
 // Tipe Data Aspirasi Supabase
 interface AspirasiItem {
@@ -752,7 +753,7 @@ export default function DashboardPage() {
   const [formPengurusDivisi, setFormPengurusDivisi] = useState<string>("BPH");
   const [formPengurusJabatan, setFormPengurusJabatan] = useState("");
   const [formPengurusEmail, setFormPengurusEmail] = useState("");
-  const [formPengurusImage, setFormPengurusImage] = useState<string>("/DSC01203.jpg");
+  const [formPengurusImage, setFormPengurusImage] = useState<string>(FOTO_DEFAULT);
   const [formPengurusToken, setFormPengurusToken] = useState("");
   const [formPengurusUrutan, setFormPengurusUrutan] = useState<number>(0);
   const [savingPengurus, setSavingPengurus] = useState(false);
@@ -1034,7 +1035,7 @@ export default function DashboardPage() {
             nim: row.nim,
             divisi: row.divisi || pengurus?.divisi || "HIMASI",
             jabatan: pengurus?.jabatan || "Pengurus HIMASI",
-            image: pengurus?.image || "/DSC01203.jpg",
+            image: pengurus?.image || FOTO_DEFAULT,
             kegiatan: row.nama_kegiatan,
             waktu: waktuFormat,
             status: (row.status as AbsensiRecord["status"]) || "Hadir",
@@ -1068,7 +1069,7 @@ export default function DashboardPage() {
           jabatan: row.jabatan,
           divisi: (row.divisi || "").trim().toUpperCase(),
           qrToken: row.qr_token || row.qrToken || generateQrToken(row.nim, row.nama),
-          image: row.foto_url || row.image || "/DSC01203.jpg",
+          image: row.foto_url || row.image || FOTO_DEFAULT,
           email: row.email || `${row.nim}@mahasiswa.atmaluhur.ac.id`,
           urutan: row.urutan != null ? Number(row.urutan) : undefined,
         }));
@@ -1099,7 +1100,7 @@ export default function DashboardPage() {
             jabatan: row.jabatan,
             divisi: (row.divisi || "").trim().toUpperCase(),
             qrToken: row.qr_token || generateQrToken(row.nim, row.nama),
-            image: row.foto_url || "/DSC01203.jpg",
+            image: row.foto_url || FOTO_DEFAULT,
             email: row.email || `${row.nim}@mahasiswa.atmaluhur.ac.id`,
             urutan: row.urutan != null ? Number(row.urutan) : undefined,
           }));
@@ -1490,7 +1491,7 @@ export default function DashboardPage() {
     setFormPengurusDivisi(DAFTAR_DIVISI[0] || "PEMBINA");
     setFormPengurusJabatan("");
     setFormPengurusEmail("");
-    setFormPengurusImage("/DSC01203.jpg");
+    setFormPengurusImage(FOTO_DEFAULT);
     setFormPengurusToken("");
     setFormPengurusUrutan(0);
     setIsPengurusModalOpen(true);
@@ -1503,7 +1504,7 @@ export default function DashboardPage() {
     setFormPengurusDivisi(member.divisi);
     setFormPengurusJabatan(member.jabatan);
     setFormPengurusEmail(member.email || `${member.nim}@mahasiswa.atmaluhur.ac.id`);
-    setFormPengurusImage(member.image || "/DSC01203.jpg");
+    setFormPengurusImage(member.image || FOTO_DEFAULT);
     setFormPengurusToken(member.qrToken || generateQrToken(member.nim, member.nama));
     setFormPengurusUrutan(member.urutan != null ? member.urutan : 0);
     setIsPengurusModalOpen(true);
@@ -1626,7 +1627,7 @@ export default function DashboardPage() {
     const cleanNama = formPengurusNama.trim().toUpperCase();
     const cleanJabatan = formPengurusJabatan.trim() || `Pengurus ${cleanDivisi}`;
     const cleanEmail = formPengurusEmail.trim() || `${cleanNim}@mahasiswa.atmaluhur.ac.id`;
-    const cleanImage = formPengurusImage.trim() || "/DSC01203.jpg";
+    const cleanImage = formPengurusImage.trim() || FOTO_DEFAULT;
     const cleanToken = formPengurusToken.trim() || generateQrToken(cleanNim, cleanNama);
     const cleanUrutan = formPengurusUrutan > 0 ? formPengurusUrutan : undefined;
 
@@ -3458,7 +3459,7 @@ NOTIFY pgrst, 'reload schema';`;
                                 alt={member.nama}
                                 className="w-full h-full object-cover object-top"
                                 onError={(e) => {
-                                  (e.currentTarget as HTMLImageElement).src = "/DSC01203.jpg";
+                                  pakaiFotoDefault(e);
                                 }}
                               />
                             </div>
@@ -4584,7 +4585,7 @@ NOTIFY pgrst, 'reload schema';`;
                             alt="Preview"
                             className="w-full h-full object-cover object-top"
                             onError={(e) => {
-                              (e.currentTarget as HTMLImageElement).src = "/DSC01203.jpg";
+                              pakaiFotoDefault(e);
                             }}
                           />
                         ) : (
@@ -4611,10 +4612,10 @@ NOTIFY pgrst, 'reload schema';`;
                           <span>{uploadingImage ? "Mengunggah..." : "Unggah Foto dari Perangkat"}</span>
                         </button>
 
-                        {formPengurusImage && formPengurusImage !== "/DSC01203.jpg" && (
+                        {formPengurusImage && formPengurusImage !== FOTO_DEFAULT && (
                           <button
                             type="button"
-                            onClick={() => setFormPengurusImage("/DSC01203.jpg")}
+                            onClick={() => setFormPengurusImage(FOTO_DEFAULT)}
                             className="px-3 py-2.5 rounded-none bg-white dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-white/15 text-slate-600 dark:text-slate-300 text-xs font-semibold border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
                           >
                             Reset Default
@@ -4715,7 +4716,7 @@ NOTIFY pgrst, 'reload schema';`;
                   alt={pengurusToDelete.nama}
                   className="w-full h-full object-cover object-top"
                   onError={(e) => {
-                    (e.currentTarget as HTMLImageElement).src = "/DSC01203.jpg";
+                    pakaiFotoDefault(e);
                   }}
                 />
               </div>

@@ -1,0 +1,98 @@
+/*
+ Layar pengumuman proyektor. Palet: navy + biru HIMASI, kertas (surat suara), emas hanya untuk pemenang.
+ Gelap karena dipakai di ruangan redup. Panggung dirancang 1600 px lalu diskalakan.
+*/
+.layar {
+  --malam: #00112e;
+  --navy: #00296e;
+  --biru: #38bdf8;
+  --kertas: #fdfaf0;
+  --tinta: #001233;
+  --emas: #ffc53d;
+  --redup: #b8c7e6;
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  overflow: hidden;
+  background: var(--malam);
+  color: #fff;
+  font-family: var(--font-poppins), system-ui, sans-serif;
+}
+.layar button { font: inherit; cursor: pointer; }
+.layar button:disabled { cursor: not-allowed; opacity: 0.4; }
+.layar :focus-visible { outline: 3px solid var(--biru); outline-offset: 3px; }
+.polos { cursor: none; }
+
+.panggung { position: fixed; left: 50%; width: 1600px; display: flex; flex-direction: column; padding: 36px 56px 40px; transform-origin: center; }
+.atas { display: flex; align-items: center; gap: 20px; }
+.atas img { width: 76px; height: 76px; object-fit: contain; }
+.atas h1 { font-size: 40px; font-weight: 700; line-height: 1.15; text-wrap: balance; }
+.atas p { font-size: 22px; color: var(--redup); }
+.isi { flex: 1; min-height: 0; margin-top: 24px; display: flex; flex-direction: column; gap: 20px; }
+.umum { min-height: 104px; margin-top: 32px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
+.umum strong { font-size: 56px; line-height: 1.1; font-weight: 700; }
+.umum span { font-size: 26px; color: var(--redup); }
+.umum.menang strong { color: var(--emas); }
+
+.plano { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--kertas); color: var(--tinta); transition: filter 0.5s; }
+.remang .plano { filter: brightness(0.72); }
+.baris { flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: 96px 64px 320px 1fr 290px; align-items: center; gap: 20px; padding: 0 28px; border-bottom: 3px solid #c9d2e6; transition: background 0.5s, opacity 0.5s; }
+.baris:last-child { border-bottom: 0; }
+.baris.kena { background: #dcf1ff; }
+.baris.kalah { opacity: 0.65; }
+.baris.juara { background: var(--emas); }
+.no { font-size: 52px; font-weight: 700; line-height: 1; }
+.foto { width: 64px; height: 62px; display: grid; place-items: center; overflow: hidden; background: var(--navy); color: #fff; font-size: 24px; font-weight: 700; }
+.foto img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.nama { font-size: 28px; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
+.turus { align-self: stretch; display: flex; flex-wrap: wrap; align-content: center; gap: 4px 12px; overflow: hidden; }
+.turus svg { width: var(--t, 30px); height: calc(var(--t, 30px) * 1.07); fill: none; stroke: var(--tinta); stroke-width: 3.5; stroke-linecap: round; }
+.total { display: flex; justify-content: flex-end; align-items: baseline; gap: 16px; font-size: 58px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.total small { font-size: 26px; font-weight: 500; }
+
+.meja { height: 146px; flex: none; display: flex; align-items: flex-end; justify-content: center; gap: 48px; }
+.hitung { width: 330px; font-size: 26px; color: var(--redup); }
+.hitung b { display: block; font-size: 64px; line-height: 1.1; color: #fff; font-variant-numeric: tabular-nums; }
+.kotak { position: relative; width: 300px; height: 112px; display: grid; place-items: center; background: #dfe8f7; border-top: 14px solid #9fb1d4; color: var(--tinta); font-size: 24px; font-weight: 700; }
+.kotak::before { content: ""; position: absolute; top: -11px; left: 80px; width: 140px; height: 8px; background: var(--tinta); }
+.segel { position: absolute; top: -26px; width: 170px; height: 44px; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; background: var(--biru); color: var(--tinta); font-size: 20px; transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.6s; }
+.segelKiri { left: -20px; }
+.segelKanan { right: -20px; }
+.terbuka .segelKiri { transform: translate(-90px, 70px) rotate(-38deg); opacity: 0; }
+.terbuka .segelKanan { transform: translate(90px, 70px) rotate(34deg); opacity: 0; }
+
+.pesan { flex: 1; display: grid; place-content: center; justify-items: center; gap: 18px; text-align: center; padding: 24px; }
+.pesan strong { font-size: clamp(28px, 4vw, 54px); }
+.pesan p { max-width: 760px; font-size: clamp(16px, 2vw, 28px); color: var(--redup); }
+.pesan button, .pesan a { padding: 14px 36px; border: 0; background: var(--biru); color: var(--tinta); font-size: 22px; font-weight: 700; }
+
+.surat { position: fixed; z-index: 220; display: grid; place-items: center; background: var(--kertas); color: var(--tinta); font-weight: 700; box-shadow: 0 8px 18px #0008; pointer-events: none; }
+.serpih { position: fixed; z-index: 215; top: -30px; width: 14px; height: 20px; pointer-events: none; }
+
+.kendali { position: fixed; z-index: 230; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: max-content; max-width: calc(100% - 16px); padding: 8px; background: #000b; font-size: 13px; }
+.kendali button { min-height: 44px; padding: 0 14px; border: 1px solid #fff5; background: #0a1d45; color: #fff; }
+.kendali button:hover:not(:disabled) { background: #12306b; }
+.kendali button:active:not(:disabled) { transform: translateY(1px); }
+.kendali button[aria-pressed="true"] { background: var(--biru); color: var(--tinta); font-weight: 700; }
+
+/* Profil calon terpilih: foto dibuka dari atas, nama naik, lalu kertas visi misi. Sekali, tidak berulang. */
+.profil { flex: 1; min-height: 0; margin-top: 28px; display: grid; grid-template-columns: 460px 1fr; gap: 44px; }
+.profilFoto { min-height: 0; overflow: hidden; display: grid; place-items: center; background: var(--navy); border-bottom: 14px solid var(--emas); animation: buka 0.7s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.profilFoto img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.profilFoto span { font-size: 190px; font-weight: 700; }
+.profilIsi { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+.profilIsi h2 { color: var(--emas); font-size: 68px; font-weight: 700; line-height: 1.08; text-wrap: balance; overflow-wrap: anywhere; animation: naik 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.35s both; }
+.profilSuara { font-size: 28px; color: var(--redup); animation: naik 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.5s both; }
+.profilKertas { flex: 1; min-height: 0; margin-top: 10px; display: grid; grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr); gap: 36px; padding: 28px 32px; background: var(--kertas); color: var(--tinta); animation: buka 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.8s both; }
+.profilDua { grid-template-columns: 2fr 3fr; }
+.profilBagian { min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.profilBagian h3 { font-size: 34px; font-weight: 700; border-bottom: 5px double var(--tinta); padding-bottom: 6px; }
+.profilTeks { flex: 1; min-height: 0; overflow-y: auto; white-space: pre-line; overflow-wrap: anywhere; font-size: 30px; line-height: 1.45; scrollbar-width: thin; scrollbar-color: var(--navy) transparent; }
+
+@keyframes buka { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@keyframes naik { from { opacity: 0; transform: translateY(36px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .plano, .baris, .segel { transition: none; }
+  .profilFoto, .profilIsi h2, .profilSuara, .profilKertas { animation: none; }
+}

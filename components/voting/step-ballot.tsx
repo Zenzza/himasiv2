@@ -48,12 +48,7 @@ export default function StepBallot({
             <User className="w-6 h-6" weight="bold" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#00296E] bg-sky-50 px-2.5 py-0.5 rounded-md border border-sky-100 font-poppins">
-                Pemilih Terverifikasi
-              </span>
-              <span className="text-xs sm:text-sm text-slate-500 font-semibold font-poppins">{voter.nim}</span>
-            </div>
+            <span className="block text-xs sm:text-sm text-slate-500 font-semibold font-poppins">{voter.nim}</span>
             <h3 className="text-sm sm:text-base font-bold text-slate-900 font-poppins truncate max-w-xs sm:max-w-md">
               {voter.nama_lengkap}
             </h3>

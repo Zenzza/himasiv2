@@ -46,6 +46,7 @@ import DashboardMetricStrip from "@/components/dashboard/ui/dashboard-metric-str
 import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
 import FilterChipsRow from "@/components/dashboard/ui/filter-chips-row";
 import { DataCard, DataCardList } from "@/components/dashboard/ui/data-card";
+import { FOTO_DEFAULT, pakaiFotoDefault } from "@/lib/utils/foto-default";
 
 interface BeritaManagerProps {
   currentUserRole?: UserRole;
@@ -689,11 +690,11 @@ export default function BeritaManager({
                       <td className="py-3.5 px-4">
                         <div className="flex items-start gap-3">
                           <img
-                            src={item.image_url || "/DSC01203.jpg"}
+                            src={item.image_url || FOTO_DEFAULT}
                             alt={item.title}
                             className="w-12 h-9 object-cover rounded-none shrink-0 border border-slate-200 dark:border-white/10"
                             onError={(e) => {
-                              (e.currentTarget as HTMLImageElement).src = "/DSC01203.jpg";
+                              pakaiFotoDefault(e);
                             }}
                           />
                           <div className="min-w-0">
@@ -819,11 +820,11 @@ export default function BeritaManager({
                   key={item.id}
                   media={
                     <img
-                      src={item.image_url || "/DSC01203.jpg"}
+                      src={item.image_url || FOTO_DEFAULT}
                       alt={item.title}
                       className="w-16 h-12 object-cover rounded-none shrink-0 border border-slate-200 dark:border-white/10"
                       onError={(e) => {
-                        (e.currentTarget as HTMLImageElement).src = "/DSC01203.jpg";
+                        pakaiFotoDefault(e);
                       }}
                     />
                   }
@@ -1094,7 +1095,7 @@ export default function BeritaManager({
                         alt="Preview Sampul Berita"
                         className="w-full h-full object-cover"
                         onError={(e) => {
-                          (e.currentTarget as HTMLImageElement).src = "/DSC01203.jpg";
+                          pakaiFotoDefault(e);
                         }}
                       />
 

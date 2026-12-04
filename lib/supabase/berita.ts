@@ -2,6 +2,7 @@ import { supabase } from "@/lib/supabase/client";
 import { type BeritaItem, FALLBACK_BERITA } from "@/lib/types/berita";
 import { type ContentStatus } from "@/lib/types/auth";
 import { slugify } from "@/lib/utils/slug";
+import { FOTO_DEFAULT } from "@/lib/utils/foto-default";
 
 const LOCAL_STORAGE_KEY = "himasi_berita_local_cache";
 
@@ -61,7 +62,7 @@ export async function getPublishedBerita(): Promise<BeritaItem[]> {
           category_label: item.category_label || "Kegiatan Himpunan",
           author: item.author || "HIMASI Media",
           read_time: item.read_time || "5 min read",
-          image_url: item.image_url || "/DSC01203.jpg",
+          image_url: item.image_url || FOTO_DEFAULT,
           is_published: true,
           status: "published",
           catatan_revisi: item.catatan_revisi || undefined,
@@ -105,7 +106,7 @@ export async function getBeritaBySlug(slug: string): Promise<BeritaItem | null> 
         category_label: data.category_label || "Kegiatan Himpunan",
         author: data.author || "HIMASI Media",
         read_time: data.read_time || "5 min read",
-        image_url: data.image_url || "/DSC01203.jpg",
+        image_url: data.image_url || FOTO_DEFAULT,
         is_published: data.is_published ?? true,
         status: (data.status as ContentStatus) || (data.is_published ? "published" : "draft"),
         catatan_revisi: data.catatan_revisi || undefined,
@@ -132,7 +133,7 @@ export async function getBeritaBySlug(slug: string): Promise<BeritaItem | null> 
           category_label: idData.category_label || "Kegiatan Himpunan",
           author: idData.author || "HIMASI Media",
           read_time: idData.read_time || "5 min read",
-          image_url: idData.image_url || "/DSC01203.jpg",
+          image_url: idData.image_url || FOTO_DEFAULT,
           is_published: idData.is_published ?? true,
           status: (idData.status as ContentStatus) || (idData.is_published ? "published" : "draft"),
           catatan_revisi: idData.catatan_revisi || undefined,
@@ -177,7 +178,7 @@ export async function getAllBeritaAdmin(): Promise<BeritaItem[]> {
         category_label: item.category_label || "Kegiatan Himpunan",
         author: item.author || "HIMASI Media",
         read_time: item.read_time || "5 min read",
-        image_url: item.image_url || "/DSC01203.jpg",
+        image_url: item.image_url || FOTO_DEFAULT,
         is_published: item.is_published ?? true,
         status: (item.status as ContentStatus) || (item.is_published ? "published" : "draft"),
         catatan_revisi: item.catatan_revisi || undefined,

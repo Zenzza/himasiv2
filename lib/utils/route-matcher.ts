@@ -71,6 +71,7 @@ export function isExcludedFromLoadingScreen(pathname?: string | null): boolean {
   return (
     path.startsWith("/dashboard") ||
     path === "/login" ||
+    path === "/voting/reveal" ||
     path.startsWith("/error") ||
     path === "/_not-found" ||
     !isKnownRoute(path)

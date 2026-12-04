@@ -37,6 +37,7 @@ import {
   createVotingSession,
   deleteVotingSession,
   updateVotingSessionStatus,
+  updateVotingSessionClosingTime,
   unlockSessionResults,
   fetchCandidates,
   saveCandidate,
@@ -110,30 +111,11 @@ export default function VotingManager({
   const [syncSuccessMsg, setSyncSuccessMsg] = useState<string | null>(null);
   const [copiedMigrationSQL, setCopiedMigrationSQL] = useState(false);
 
-  const MIGRATION_SQL_SNIPPET = `-- Skrip Izin Akses Tabel E-Voting Supabase (Jalankan di SQL Editor Supabase)
-GRANT ALL ON TABLE public.voting_sesi TO anon, authenticated, service_role;
-GRANT ALL ON TABLE public.voting_kandidat TO anon, authenticated, service_role;
-GRANT ALL ON TABLE public.voting_dpt TO anon, authenticated, service_role;
-GRANT ALL ON TABLE public.voting_suara TO anon, authenticated, service_role;
-
-ALTER TABLE public.voting_sesi DISABLE ROW LEVEL SECURITY;
-ALTER TABLE public.voting_kandidat DISABLE ROW LEVEL SECURITY;
-ALTER TABLE public.voting_dpt DISABLE ROW LEVEL SECURITY;
-ALTER TABLE public.voting_suara DISABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS "voting_sesi_all" ON public.voting_sesi;
-CREATE POLICY "voting_sesi_all" ON public.voting_sesi FOR ALL TO anon, authenticated, service_role USING (true) WITH CHECK (true);
-
-DROP POLICY IF EXISTS "voting_kandidat_all" ON public.voting_kandidat;
-CREATE POLICY "voting_kandidat_all" ON public.voting_kandidat FOR ALL TO anon, authenticated, service_role USING (true) WITH CHECK (true);
-
-DROP POLICY IF EXISTS "voting_dpt_all" ON public.voting_dpt;
-CREATE POLICY "voting_dpt_all" ON public.voting_dpt FOR ALL TO anon, authenticated, service_role USING (true) WITH CHECK (true);
-
-DROP POLICY IF EXISTS "voting_suara_all" ON public.voting_suara;
-CREATE POLICY "voting_suara_all" ON public.voting_suara FOR ALL TO anon, authenticated, service_role USING (true) WITH CHECK (true);
-
-NOTIFY pgrst, 'reload schema';`;
+  const MIGRATION_SQL_SNIPPET = `-- Jangan matikan RLS tabel e-voting dan jangan buat policy terbuka.
+-- Jalankan berkas berikut di SQL Editor Supabase, berurutan:
+--   supabase/migrations/20261203_rbac_kunci_database.sql
+--   supabase/migrations/20261205_evoting_tutup_celah.sql
+-- Bila tetap ditolak, periksa bahwa role akun Anda boleh membuka tab voting.`;
 
   const verifyDbHealth = useCallback(async () => {
     try {
@@ -346,6 +328,31 @@ NOTIFY pgrst, 'reload schema';`;
     }
   };
 
+  const handleUpdateClosingTime = async (closedAt: string | null): Promise<boolean> => {
+    if (!selectedSesi) return false;
+    try {
+      const updated = await updateVotingSessionClosingTime(selectedSesi.id, closedAt);
+      if (!updated) return false;
+      setSelectedSesi(updated);
+
+      await recordAuditLog({
+        pengurus_nama: currentUserName,
+        pengurus_role: currentUserRole,
+        modul: "voting",
+        aksi: closedAt
+          ? `Menjadwalkan penutupan sesi "${updated.judul}" pada ${new Date(closedAt).toLocaleString("id-ID")}`
+          : `Menghapus jadwal penutupan sesi "${updated.judul}"`,
+        status: "berhasil",
+      }).catch(() => {});
+
+      setSessions(await fetchVotingSessions());
+      return true;
+    } catch (err) {
+      console.error("[VotingManager] Gagal menyimpan jadwal tutup:", err);
+      return false;
+    }
+  };
+
   // Unlock results (Blind count reveal)
   const handleUnlockResults = async () => {
     if (!selectedSesi) return;
@@ -525,13 +532,8 @@ NOTIFY pgrst, 'reload schema';`;
     <div className="space-y-5 animate-in fade-in duration-200">
       {/* 1. Header Standar Swiss Grid & Sesi Switcher */}
       <DashboardPageHeader
-        title="Pusat Kendali E-Voting Pemilihan Ketua Himpunan"
-        subtitle="Manajemen sesi pemilihan, profil calon ketua himpunan, verifikasi DPT berbasis NIM & tanggal lahir, dan pencetakan Berita Acara resmi ber-kop surat."
-        badge={
-          <span className="text-[10px] font-mono uppercase tracking-wider font-extrabold px-2 py-0.5 border border-[#00296E]/20 dark:border-white/20 text-[#00296E] dark:text-[#38BDF8] bg-[#00296E]/5 dark:bg-[#38BDF8]/10 rounded-none">
-            E-VOTING ENGINE
-          </span>
-        }
+        title="Kelola E-Voting"
+        subtitle="Sesi, kandidat, DPT, dan berita acara."
         publicUrl="/voting"
         publicLabel="Bilik Suara Publik"
         onRefresh={async () => {
@@ -554,11 +556,11 @@ NOTIFY pgrst, 'reload schema';`;
         refreshLoading={loading}
       >
         {/* Sesi Switcher Dropdown */}
-        <div className="relative">
+        <div className="relative min-w-0 max-md:w-full">
           <select
             value={selectedSesi?.id || ""}
             onChange={(e) => handleSelectSesi(e.target.value)}
-            className="max-lg:min-h-10 appearance-none pl-3 pr-8 py-2 text-xs font-mono font-bold bg-white dark:bg-[#001740] border border-[#00296E]/20 dark:border-white/20 rounded-none focus:outline-none focus:border-[#00296E] text-slate-800 dark:text-slate-200 cursor-pointer"
+            className="max-lg:min-h-10 appearance-none pl-3 pr-8 py-2 max-md:w-full max-md:truncate text-xs font-mono font-bold bg-white dark:bg-[#001740] border border-[#00296E]/20 dark:border-white/20 rounded-none focus:outline-none focus:border-[#00296E] text-slate-800 dark:text-slate-200 cursor-pointer"
           >
             {sessions.length === 0 ? (
               <option value="">(Belum Ada Sesi Pemilihan)</option>
@@ -740,6 +742,7 @@ NOTIFY pgrst, 'reload schema';`;
               loading={loading}
               onRefresh={() => loadSessionData(selectedSesi)}
               onUpdateStatus={handleUpdateStatus}
+              onUpdateClosingTime={handleUpdateClosingTime}
               onUnlockResults={handleUnlockResults}
             />
           )}

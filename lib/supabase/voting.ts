@@ -8,6 +8,7 @@ import type {
   VotingSummaryMetrics,
   BeritaAcaraData,
   SignatoryConfig,
+  BuktiSudahMemilih,
 } from "@/lib/types/voting";
 import {
   normalizeBirthDate,
@@ -162,6 +163,37 @@ export async function deleteVotingSession(sesiId: string): Promise<boolean> {
 }
 
 /**
+ * Jadwal tutup yang direncanakan (countdown pemilih). Tidak menutup bilik suara secara otomatis.
+ */
+export async function updateVotingSessionClosingTime(
+  sesiId: string,
+  closedAt: string | null
+): Promise<VotingSesi | null> {
+  try {
+    if (supabase) {
+      const { data, error } = await supabase
+        .from("voting_sesi")
+        .update({ closed_at: closedAt, updated_at: new Date().toISOString() })
+        .eq("id", sesiId)
+        .eq("status", "open")
+        .select()
+        .single();
+
+      if (!error && data) {
+        return data as VotingSesi;
+      }
+      if (error) {
+        console.error("[Voting] Gagal menyimpan jadwal tutup voting_sesi:", error);
+      }
+    }
+  } catch (err) {
+    console.error("[Voting] Exception updateVotingSessionClosingTime:", err);
+  }
+
+  return null;
+}
+
+/**
  * Update voting session status in Supabase
  */
 export async function updateVotingSessionStatus(
@@ -175,7 +207,9 @@ export async function updateVotingSessionStatus(
   };
 
   if (newStatus === "open") {
+    // "Perpanjang Waktu" harus membuang waktu tutup lama.
     updatePayload.opened_at = now;
+    updatePayload.closed_at = null;
   } else if (newStatus === "closed") {
     updatePayload.closed_at = now;
   }
@@ -823,7 +857,7 @@ export async function verifyDPTVoter(
   sesiId: string,
   nim: string,
   rawBirthDate: string
-): Promise<{ success: boolean; voter?: VotingDPT; error?: string }> {
+): Promise<{ success: boolean; voter?: VotingDPT; error?: string; bukti?: BuktiSudahMemilih }> {
   const cleanNIM = nim.trim();
   const normalizedDate = normalizeBirthDate(rawBirthDate);
 
@@ -851,7 +885,36 @@ export async function verifyDPTVoter(
       return { success: false, error: sessionCheck.error };
     }
 
-    // 2. Verifikasi data DPT langsung terhadap Supabase
+    // 2. Verifikasi di server; tanggal lahir DPT tidak pernah dikirim ke browser
+    const { data: rpcRes, error: rpcErr } = await supabase.rpc("verify_dpt_voter", {
+      p_sesi_id: sesiId,
+      p_nim: cleanNIM,
+      p_tanggal_lahir: normalizedDate,
+    });
+
+    if (!rpcErr) {
+      const res = rpcRes as {
+        success: boolean;
+        voter?: VotingDPT;
+        error?: string;
+        bukti?: BuktiSudahMemilih;
+      } | null;
+      if (!res?.success || !res.voter) {
+        return { success: false, error: res?.error || "Verifikasi gagal. Silakan coba lagi.", bukti: res?.bukti };
+      }
+      // tanggal_lahir = input pemilih yang sudah cocok, dipakai lagi oleh cast_student_vote
+      return { success: true, voter: { ...res.voter, tanggal_lahir: normalizedDate } };
+    }
+
+    if (rpcErr.code !== "PGRST202") {
+      console.warn("[VotingClient] RPC verify_dpt_voter error:", rpcErr.message);
+      return {
+        success: false,
+        error: "Terjadi kesalahan saat memverifikasi data DPT. Silakan coba lagi.",
+      };
+    }
+
+    // Database belum dimigrasi (RPC belum ada): baca DPT langsung
     const { data, error } = await supabase
       .from("voting_dpt")
       .select("*")
@@ -875,18 +938,20 @@ export async function verifyDPTVoter(
     }
 
     const voter = data as VotingDPT;
-    if (voter.sudah_memilih) {
-      return {
-        success: false,
-        error: "Hak suara untuk NIM ini telah digunakan (sudah memilih).",
-      };
-    }
-
+    // Tanggal lahir dicek dulu: bukti memilih tidak boleh terbuka hanya dengan tahu NIM
     const normalizedDbDate = normalizeBirthDate(voter.tanggal_lahir);
     if (normalizedDbDate !== normalizedDate) {
       return {
         success: false,
         error: "Tanggal lahir tidak sesuai dengan data DPT terdaftar.",
+      };
+    }
+
+    if (voter.sudah_memilih) {
+      return {
+        success: false,
+        error: "Hak suara untuk NIM ini telah digunakan (sudah memilih).",
+        bukti: { nama: voter.nama_lengkap, nim: voter.nim, voted_at: voter.voted_at ?? null },
       };
     }
 

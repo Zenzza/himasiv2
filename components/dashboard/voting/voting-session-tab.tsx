@@ -13,6 +13,7 @@ import {
   Stop,
   Archive,
   ChartBar,
+  Presentation,
 } from "@phosphor-icons/react";
 import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
 import type {
@@ -31,6 +32,90 @@ interface VotingSessionTabProps {
   onRefresh: () => void;
   onUpdateStatus: (newStatus: VotingSesi["status"]) => Promise<void>;
   onUnlockResults: () => Promise<void>;
+  onUpdateClosingTime: (closedAt: string | null) => Promise<boolean>;
+}
+
+/** ISO ke nilai input datetime-local (waktu perangkat, bukan UTC). */
+function keNilaiInput(iso?: string | null) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
+function JadwalTutup({
+  closedAt,
+  onSave,
+}: {
+  closedAt?: string | null;
+  onSave: (closedAt: string | null) => Promise<boolean>;
+}) {
+  const [nilai, setNilai] = useState(() => keNilaiInput(closedAt));
+  const [galat, setGalat] = useState("");
+  const [menyimpan, setMenyimpan] = useState(false);
+
+  const kirim = async (target: string) => {
+    if (target && new Date(target).getTime() <= Date.now()) {
+      setGalat("Waktu penutupan harus setelah sekarang.");
+      return;
+    }
+    setGalat("");
+    setMenyimpan(true);
+    const berhasil = await onSave(target ? new Date(target).toISOString() : null);
+    if (!berhasil) setGalat("Gagal menyimpan jadwal. Coba lagi.");
+    setMenyimpan(false);
+  };
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (nilai) void kirim(nilai);
+      }}
+      className="py-4 border-b border-[#00296E]/15 dark:border-white/10"
+    >
+      <label
+        htmlFor="jadwal-tutup"
+        className="block text-xs font-mono uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400 mb-1.5"
+      >
+        Waktu Penutupan
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          id="jadwal-tutup"
+          type="datetime-local"
+          required
+          value={nilai}
+          onChange={(e) => setNilai(e.target.value)}
+          className="px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white bg-white dark:bg-[#001740] dark:[color-scheme:dark] border border-[#00296E]/20 dark:border-white/20 rounded-none max-lg:min-h-10 max-sm:w-full"
+        />
+        <button
+          type="submit"
+          disabled={menyimpan}
+          className="px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white bg-[#00296E] hover:bg-[#001f54] rounded-none transition cursor-pointer disabled:opacity-50 max-lg:min-h-10"
+        >
+          {menyimpan ? "Menyimpan..." : "Simpan Jadwal"}
+        </button>
+        {closedAt && (
+          <button
+            type="button"
+            onClick={() => void kirim("")}
+            disabled={menyimpan}
+            className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200 border border-[#00296E]/20 dark:border-white/20 rounded-none hover:bg-slate-50 dark:hover:bg-white/5 transition cursor-pointer disabled:opacity-50 max-lg:min-h-10"
+          >
+            Hapus Jadwal
+          </button>
+        )}
+      </div>
+      {galat && (
+        <p role="alert" className="mt-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400">
+          {galat}
+        </p>
+      )}
+      <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+        Tampil sebagai hitung mundur di halaman voting. Bilik suara tidak tertutup otomatis.
+      </p>
+    </form>
+  );
 }
 
 export default function VotingSessionTab({
@@ -41,6 +126,7 @@ export default function VotingSessionTab({
   onRefresh,
   onUpdateStatus,
   onUnlockResults,
+  onUpdateClosingTime,
 }: VotingSessionTabProps) {
   const [showUnlockConfirm, setShowUnlockConfirm] = useState(false);
   const [isUnlocking, setIsUnlocking] = useState(false);
@@ -101,7 +187,7 @@ export default function VotingSessionTab({
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono">
               Periode: <span className="font-semibold text-[#00296E] dark:text-[#38BDF8]">{sesi.tahun_periode}</span>
               {sesi.opened_at && ` • Dibuka: ${new Date(sesi.opened_at).toLocaleDateString("id-ID", { hour: "2-digit", minute: "2-digit" })} WIB`}
-              {sesi.closed_at && ` • Ditutup: ${new Date(sesi.closed_at).toLocaleDateString("id-ID", { hour: "2-digit", minute: "2-digit" })} WIB`}
+              {sesi.closed_at && ` • ${sesi.status === "open" ? "Dijadwalkan tutup" : "Ditutup"}: ${new Date(sesi.closed_at).toLocaleDateString("id-ID", { hour: "2-digit", minute: "2-digit" })} WIB`}
             </p>
           </div>
 
@@ -117,6 +203,18 @@ export default function VotingSessionTab({
               <ArrowClockwise className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
               <span className="hidden sm:inline">Refresh</span>
             </button>
+
+            {sesi.is_results_unlocked && (
+              <a
+                href={`/voting/reveal?sesi=${sesi.id}`}
+                target="_blank"
+                rel="noopener"
+                className="inline-flex items-center gap-1.5 px-4 py-2 max-lg:min-h-10 text-xs font-semibold uppercase tracking-wider text-white bg-[#00296E] hover:bg-[#001f54] rounded-none transition cursor-pointer"
+              >
+                <Presentation className="w-3.5 h-3.5" />
+                Layar Pengumuman
+              </a>
+            )}
 
             {sesi.status === "draft" && (
               <button
@@ -168,13 +266,21 @@ export default function VotingSessionTab({
           </div>
         </div>
 
+        {sesi.status === "open" && (
+          <JadwalTutup
+            key={`${sesi.id}-${sesi.closed_at ?? "none"}`}
+            closedAt={sesi.closed_at}
+            onSave={onUpdateClosingTime}
+          />
+        )}
+
         {/* Partisipasi Live Meter */}
         <div className="pt-4">
-          <div className="flex items-center justify-between text-xs mb-1.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs mb-1.5 max-lg:mb-2">
             <span className="font-mono text-slate-500 dark:text-slate-400 uppercase tracking-wider font-semibold">
               Tingkat Partisipasi Mahasiswa (Turnout)
             </span>
-            <span className="font-mono font-bold text-slate-900 dark:text-white">
+            <span className="font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">
               {metrics.suara_masuk} dari {metrics.total_dpt} DPT ({turnoutPct}%)
             </span>
           </div>

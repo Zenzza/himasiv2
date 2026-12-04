@@ -675,3 +675,7 @@ body:has(#himasi-preloader-root) {
   }
 }
 
+/* Foto default berupa logo: jangan dipotong oleh bingkai object-cover */
+img[src="/logo-himasi.png"] {
+  object-fit: contain !important;
+}
