@@ -2628,7 +2628,7 @@ NOTIFY pgrst, 'reload schema';`;
         
         {/* Sidebar Navigasi Dashboard Swiss Minimalist */}
         <aside
-          className={`no-print fixed inset-y-0 left-0 z-40 w-64 max-lg:w-72 min-w-[16rem] shrink-0 bg-white dark:bg-[#001438] text-slate-800 dark:text-slate-200 border-r border-[#00296E]/20 dark:border-white/10 flex flex-col justify-between transition-transform duration-200 ease-in-out lg:translate-x-0 lg:static ${
+          className={`no-print fixed inset-y-0 left-0 z-40 w-64 max-lg:w-72 min-w-[16rem] shrink-0 bg-white dark:bg-[#001438] text-slate-800 dark:text-slate-200 border-r border-[#00296E]/20 dark:border-white/10 flex flex-col justify-between transition-transform duration-200 ease-in-out lg:translate-x-0 lg:static lg:h-[calc(100vh-56px)] ${
             sidebarOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >
@@ -2689,7 +2689,7 @@ NOTIFY pgrst, 'reload schema';`;
           </div>
 
           {/* Menu Navigasi Terkategori Berdasarkan Subbagian Instruksi User */}
-          <div className="flex-1 overflow-y-auto pb-4">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-4">
             {/* OVERVIEW / RINGKASAN DI PALING ATAS */}
             <div className="px-5 pt-4 pb-1.5 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-poppins">
               NAVIGASI UTAMA
