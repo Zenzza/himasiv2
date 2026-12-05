@@ -136,7 +136,7 @@ body {
 /* Hero tiles: white squares close the photo on scroll, bottom row first */
 .hero-tiles {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(12, 1fr);
   pointer-events: none;
 }
 
@@ -147,7 +147,7 @@ body {
 
 @media (min-width: 768px) {
   .hero-tiles {
-    grid-template-columns: repeat(10, 1fr);
+    grid-template-columns: repeat(20, 1fr);
   }
 
   .hero-tile {
