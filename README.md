@@ -292,7 +292,7 @@ Platform ini dikembangkan dan dikelola oleh:
 - **Jordi Venzen**  
   **Himpunan Mahasiswa Sistem Informasi (HIMASI)**  
   **Institut Sains dan Bisnis (ISB) Atma Luhur Pangkalpinang**
-- **Situs Resmi**: [himasi.atmaluhur.ac.id](https://himasi.atmaluhur.ac.id)
+- **Situs Resmi**: [himasi.web.id](https://himasi.web.id)
 - **Instagram**: [@himasi.atmaluhur](https://instagram.com/himasi.atmaluhur)
 - **Email Sekretariat**: `himasi@atmaluhur.ac.id`
 - **Sekretariat**: Ruang Himpunan Mahasiswa ISB Atma Luhur, Jl. Jendral Sudirman, Selindung Baru, Kota Pangkalpinang, Kepulauan Bangka Belitung 33172.

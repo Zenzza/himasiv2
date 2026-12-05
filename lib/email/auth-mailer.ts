@@ -131,7 +131,7 @@ function getActionMeta(actionType: AuthEmailActionType, fullName?: string): Acti
           "Terdapat tindakan autentikasi yang memerlukan konfirmasi Anda. Silakan lanjutkan dengan mengklik tautan resmi di bawah ini.",
         ctaText: "Lanjutkan Tindakan →",
         securityNotice:
-          "Demi keamanan, pastikan Anda hanya membuka tautan resmi yang diterbitkan oleh domain himasi-isb.org.",
+          "Demi keamanan, pastikan tautan diawali https://himasi.web.id atau https://rtbtgmtxyhljbltroyra.supabase.co (layanan akun HIMASI).",
         subject: "[HIMASI] Verifikasi Tindakan Akun",
       };
   }

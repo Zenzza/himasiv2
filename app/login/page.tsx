@@ -391,7 +391,7 @@ function LoginContent() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="pengurus@himasi.atmaluhur.ac.id"
+                    placeholder="pengurus@himasi.web.id"
                     className="w-full pl-10 pr-3 py-2.5 sm:py-3 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00296E] focus:border-transparent transition-all"
                   />
                   <EnvelopeSimple className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />

@@ -21,15 +21,8 @@ export default function PengurusQrCard({ member, onClose, onEdit, onDelete }: Pe
   useEffect(() => {
     const generateQr = async () => {
       try {
-        const qrPayload = JSON.stringify({
-          nim: member.nim,
-          nama: member.nama,
-          divisi: member.divisi,
-          jabatan: member.jabatan,
-          token: member.qrToken,
-        });
-
-        const url = await QRCode.toDataURL(qrPayload, {
+        // Hanya token: kartu cetak tetap berlaku walau jabatan berubah, tanpa data pribadi
+        const url = await QRCode.toDataURL(member.qrToken, {
           width: 320,
           margin: 1.5,
           color: {

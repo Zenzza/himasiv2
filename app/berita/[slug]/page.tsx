@@ -106,7 +106,7 @@ export default function BeritaDetailPage({ params }: PageProps) {
     const currentUrl =
       typeof window !== "undefined"
         ? window.location.href
-        : `https://himasiv2.vercel.app/berita/${article.slug}`;
+        : `https://himasi.web.id/berita/${article.slug}`;
     const text = `${article.title}\n\nBaca artikel selengkapnya di Portal HIMASI:\n${currentUrl}`;
     const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");

@@ -3,7 +3,7 @@ import { getPublishedBerita } from "@/lib/supabase/berita";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl =
-    process.env.NEXT_PUBLIC_SITE_URL || "https://himasi.atmaluhur.ac.id";
+    process.env.NEXT_PUBLIC_SITE_URL || "https://himasi.web.id";
 
   const staticRoutes: MetadataRoute.Sitemap = [
     {

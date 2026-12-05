@@ -155,7 +155,7 @@ export function generateAspirasiEmailHtml(params: SendAspirasiEmailParams): stri
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin: 28px 0 12px 0;">
                 <tr>
                   <td align="center">
-                    <a href="https://himasiv2.vercel.app" style="display: inline-block; background-color: #00296E; color: #FFFFFF; font-size: 13px; font-weight: 700; text-decoration: none; padding: 12px 28px; border-radius: 9999px; box-shadow: 0 4px 15px rgba(0, 41, 110, 0.2);">
+                    <a href="https://himasi.web.id" style="display: inline-block; background-color: #00296E; color: #FFFFFF; font-size: 13px; font-weight: 700; text-decoration: none; padding: 12px 28px; border-radius: 9999px; box-shadow: 0 4px 15px rgba(0, 41, 110, 0.2);">
                       Buka Portal Transparansi HIMASI &rarr;
                     </a>
                   </td>
