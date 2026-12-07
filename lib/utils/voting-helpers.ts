@@ -53,6 +53,18 @@ export function formatDateInput(value: string, prevValue: string = ""): string {
     return `${d}/${m}/${y}`;
   }
 
+  // Pemisah diketik sendiri: lengkapi tanggal/bulan satu digit ("5/12/2002" -> "05/12/2002").
+  // Tanpa ini, pemisah dibuang dan "5/12/2002" menjadi "51/22/002" yang ditolak.
+  // Hanya bila ada bagian satu digit sebelum pemisah; garis miring otomatis memakai alur angka di bawah.
+  const segmen = value.split(/[^0-9]+/);
+  if (segmen.length > 1 && segmen[0].length >= 1 && segmen[0].length <= 2 && segmen.slice(0, -1).some((s) => s.length === 1)) {
+    const dua = (s: string) => (s.length === 1 ? `0${s}` : s.slice(0, 2));
+    let hasil = dua(segmen[0]);
+    hasil += `/${segmen.length > 2 ? dua(segmen[1]) : segmen[1].slice(0, 2)}`;
+    if (segmen.length > 2) hasil += `/${segmen[2].slice(0, 4)}`;
+    return hasil;
+  }
+
   const isDeleting = prevValue.length > value.length;
   const digits = value.replace(/\D/g, "").slice(0, 8);
   if (!digits) return "";
