@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
-import { Check, ArrowClockwise, Image as ImageIcon } from "@phosphor-icons/react";
+import React, { useRef, useState } from "react";
+import { Check, ArrowClockwise, Image as ImageIcon, UploadSimple, Trash } from "@phosphor-icons/react";
+import { unggahFotoKandidat } from "@/lib/supabase/foto-kandidat";
 import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
 import type { VotingKandidat } from "@/lib/types/voting";
 
@@ -27,9 +28,26 @@ export default function CandidateModal({
   const [misi, setMisi] = useState<string>(candidateToEdit?.misi || "");
   const [programKerja, setProgramKerja] = useState<string>(candidateToEdit?.program_kerja || "");
   const [isSaving, setIsSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   if (!isOpen) return null;
+
+  const handlePilihFoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // agar berkas yang sama bisa dipilih lagi
+    if (!file) return;
+    setUploading(true);
+    setErrorMsg(null);
+    try {
+      setFotoUrl(await unggahFotoKandidat(sesiId, file));
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal mengunggah foto.");
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -64,7 +82,7 @@ export default function CandidateModal({
       open
       onClose={onClose}
       size="xl"
-      busy={isSaving}
+      busy={isSaving || uploading}
       title={candidateToEdit ? "Edit Profil Kandidat" : "Tambah Kandidat Pemilihan"}
       subtitle="Formulir identitas, foto resmi, visi-misi calon ketua himpunan"
       footer={
@@ -80,7 +98,7 @@ export default function CandidateModal({
           <button
             type="submit"
             form="voting-candidate-form"
-            disabled={isSaving}
+            disabled={isSaving || uploading}
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white bg-[#00296E] hover:bg-[#001f54] rounded-none shadow-none transition cursor-pointer disabled:opacity-50"
           >
             {isSaving ? (
@@ -133,7 +151,53 @@ export default function CandidateModal({
 
           <div>
             <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1">
-              URL Foto Resmi (Opsional)
+              Foto Resmi (Opsional)
+            </label>
+            <div className="flex items-center gap-3 mb-2">
+              <div className="w-20 h-20 shrink-0 bg-slate-100 dark:bg-white/5 border border-[#00296E]/20 dark:border-white/20 flex items-center justify-center overflow-hidden">
+                {fotoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={fotoUrl} alt="Pratinjau foto kandidat" className="w-full h-full object-cover object-top" />
+                ) : (
+                  <ImageIcon className="w-6 h-6 text-slate-400" />
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handlePilihFoto}
+                  className="sr-only"
+                  aria-label="Pilih berkas foto kandidat"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => fileRef.current?.click()}
+                    disabled={uploading || isSaving}
+                    className="inline-flex items-center gap-1.5 max-lg:min-h-10 px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-[#00296E] dark:text-[#38BDF8] border border-[#00296E]/30 dark:border-white/20 hover:bg-slate-100 dark:hover:bg-white/5 rounded-none transition cursor-pointer disabled:opacity-50"
+                  >
+                    {uploading ? <ArrowClockwise className="w-3.5 h-3.5 animate-spin" /> : <UploadSimple className="w-3.5 h-3.5" />}
+                    {uploading ? "Mengunggah..." : fotoUrl ? "Ganti Foto" : "Unggah Foto"}
+                  </button>
+                  {fotoUrl && !uploading && (
+                    <button
+                      type="button"
+                      onClick={() => setFotoUrl("")}
+                      disabled={isSaving}
+                      className="inline-flex items-center gap-1.5 max-lg:min-h-10 px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-400 border border-rose-300 dark:border-rose-900/40 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-none transition cursor-pointer disabled:opacity-50"
+                    >
+                      <Trash className="w-3.5 h-3.5" />
+                      Hapus
+                    </button>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">JPG, PNG, atau WEBP, maksimal 5 MB. Foto dikecilkan otomatis.</p>
+              </div>
+            </div>
+            <label className="block text-[11px] font-mono text-slate-500 dark:text-slate-400 mb-1">
+              atau tempel URL foto
             </label>
             <div className="flex items-center gap-2">
               <div className="relative flex-1">

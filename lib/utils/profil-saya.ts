@@ -2,13 +2,17 @@
 const TIPE_FOTO = ["image/jpeg", "image/png", "image/webp"];
 const MAKS_FOTO = 5 * 1024 * 1024;
 
+export function validasiFoto(foto: { type: string; size: number }): string | null {
+  if (!TIPE_FOTO.includes(foto.type)) return "Foto harus JPG, PNG, atau WEBP.";
+  if (foto.size > MAKS_FOTO) return "Ukuran foto maksimal 5 MB.";
+  return null;
+}
+
 export function validasiProfilSaya({ nama, foto }: { nama: string; foto?: { type: string; size: number } | null }): string | null {
   const bersih = nama.trim();
   if (bersih.length < 2) return "Nama minimal 2 karakter.";
   if (bersih.length > 100) return "Nama maksimal 100 karakter.";
-  if (foto && !TIPE_FOTO.includes(foto.type)) return "Foto harus JPG, PNG, atau WEBP.";
-  if (foto && foto.size > MAKS_FOTO) return "Ukuran foto maksimal 5 MB.";
-  return null;
+  return foto ? validasiFoto(foto) : null;
 }
 
 // Policy storage hanya mengizinkan folder profil/<id akun>/
@@ -23,7 +27,12 @@ export async function kompresFotoProfil(file: File, sisiMaks = 600): Promise<Blo
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(gambar.width * skala);
   canvas.height = Math.round(gambar.height * skala);
-  canvas.getContext("2d")?.drawImage(gambar, 0, 0, canvas.width, canvas.height);
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(gambar, 0, 0, canvas.width, canvas.height);
+  }
   gambar.close();
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.82));
   return blob ?? file;
