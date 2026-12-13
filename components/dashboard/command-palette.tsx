@@ -25,6 +25,7 @@ import {
   TrendUp,
   X,
   Compass,
+  Certificate,
 } from "@phosphor-icons/react";
 import {
   type DashboardTabKey,
@@ -214,6 +215,16 @@ export default function CommandPalette({
         tabKey: "shortlink",
         keywords: ["shortlink", "link", "url", "tautan", "redirect"],
         onExecute: () => onNavigateTab("shortlink"),
+      },
+      {
+        id: "nav-sertifikat",
+        title: "Sertifikat",
+        subtitle: "Data sertifikat yang bisa dicek keasliannya",
+        category: "Navigasi Modul",
+        icon: <Certificate className="w-4 h-4 text-sky-600" />,
+        tabKey: "sertifikat",
+        keywords: ["sertifikat", "certificate", "prestasi", "verifikasi", "keaslian"],
+        onExecute: () => onNavigateTab("sertifikat"),
       },
       {
         id: "nav-banner",

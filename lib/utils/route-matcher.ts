@@ -8,6 +8,7 @@
 export const VALID_ROUTE_PREFIXES = [
   "/apresiasi",
   "/berita",
+  "/sertifikat",
   "/dashboard",
   "/error",
   "/informasi",
