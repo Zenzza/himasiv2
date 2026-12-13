@@ -264,7 +264,7 @@ export default function LoadingScreen({ children, forceShow = false, onComplete 
         aria-label="Memuat Portal HIMASI"
         role="status"
         aria-live="polite"
-        className="w-full h-screen supports-[height:100dvh]:h-dvh relative flex flex-col justify-between overflow-hidden select-none bg-[#00296E] shrink-0"
+        className="w-full h-screen supports-[height:100dvh]:h-dvh relative z-[60] flex flex-col justify-between overflow-hidden select-none bg-[#00296E] shrink-0"
       >
         {/* Subtle Ambient Vertical Rays (GPU Accelerated) */}
         <div className="absolute inset-0 pointer-events-none overflow-hidden">

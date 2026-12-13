@@ -132,6 +132,12 @@ export default function Footer() {
               >
                 Kalender Kegiatan
               </Link>
+              <Link
+                href="/sertifikat"
+                className="text-base sm:text-lg font-bold text-slate-800 hover:text-[#00296E] transition-colors"
+              >
+                Cek Sertifikat
+              </Link>
             </nav>
           </div>
 

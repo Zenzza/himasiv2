@@ -98,7 +98,7 @@ import FilterChipsRow from "@/components/dashboard/ui/filter-chips-row";
 // Kelompok navigasi: sumber tunggal untuk tab atas dan judul kategori sidebar
 const KELOMPOK_TAB = {
   berita: ["berita", "apresiasi", "aspirasi"],
-  organisasi: ["kartu-qr", "kalender", "dokumen", "persuratan", "voting", "content-planner", "shortlink"],
+  organisasi: ["kartu-qr", "kalender", "dokumen", "persuratan", "voting", "content-planner", "shortlink", "sertifikat"],
   presensi: ["absensi", "rekap-absensi"],
   sistem: ["banner", "database", "users", "audit-log"],
 } as const;
@@ -140,6 +140,9 @@ const AuditLogManager = dynamic(() => import("@/components/dashboard/audit-log-m
   loading: TabLoadingFallback,
 });
 const ShortlinkManager = dynamic(() => import("@/components/dashboard/shortlink-manager"), {
+  loading: TabLoadingFallback,
+});
+const SertifikatManager = dynamic(() => import("@/components/dashboard/sertifikat-manager"), {
   loading: TabLoadingFallback,
 });
 const PopupManager = dynamic(() => import("@/components/dashboard/popup-manager"), {
@@ -257,6 +260,7 @@ const TAB_TITLES: Record<string, { label: string; code: string }> = {
   database: { label: "Basis Data Supabase", code: "15. DBS" },
   users: { label: "Manajemen Pengguna", code: "16. USR" },
   "audit-log": { label: "Audit Log Aktivitas", code: "17. LOG" },
+  sertifikat: { label: "Sertifikat", code: "18. SRF" },
 };
 
 const FITUR_LOAD_ERROR =
@@ -2552,6 +2556,22 @@ export default function DashboardPage() {
                     {activeTab === "shortlink" && <span className="font-mono text-sm leading-none">&rarr;</span>}
                   </button>
                 )}
+
+                {/* Sertifikat */}
+                {canAccessTab(currentUserRole, "sertifikat") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("sertifikat")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "sertifikat"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Sertifikat</span>
+                    {activeTab === "sertifikat" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
               </nav>
               </>
             )}
@@ -3317,6 +3337,12 @@ export default function DashboardPage() {
             {activeTab === "shortlink" && canAccessTab(currentUserRole, "shortlink") && (
               <div className="space-y-5 animate-in fade-in duration-200">
                 <ShortlinkManager currentUserName={currentUserName} currentUserRole={currentUserRole} />
+              </div>
+            )}
+
+            {activeTab === "sertifikat" && canAccessTab(currentUserRole, "sertifikat") && (
+              <div className="space-y-5 animate-in fade-in duration-200">
+                <SertifikatManager currentUserName={currentUserName} currentUserRole={currentUserRole} />
               </div>
             )}
 
