@@ -8,6 +8,7 @@ import type { KegiatanItem } from "@/components/absensi/rekap-absensi-view";
 import type { AbsensiRecord } from "@/components/absensi/admin-qr-scanner";
 import type { PengurusMember } from "@/lib/data/pengurus";
 import type { AuditLogItem } from "@/lib/types/audit-log";
+import IuranSaya from "@/components/dashboard/overview/iuran-saya";
 import PersonalBlock from "@/components/dashboard/overview/personal-block";
 import PresensiSection from "@/components/dashboard/overview/presensi-section";
 import AuditLogSection from "@/components/dashboard/overview/audit-log-section";
@@ -53,11 +54,11 @@ export interface OverviewManagerProps {
   currentUserName: string;
   formatTanggalIndo: (dateStr: string) => string;
   onRefresh?: () => void;
-  // Dipanggil setelah pengurus mengubah nama/foto sendiri agar daftar pengurus di page ikut berubah
+  // Agar daftar pengurus di page ikut berubah setelah nama/foto diubah
   onPengurusDiubah?: (id: string, perubahan: { nama: string; image?: string }) => void;
 }
 
-// Section yang lebar (tabel) memenuhi satu baris; section daftar berbagi dua kolom
+// Section tabel selebar baris; section daftar berbagi dua kolom
 const SECTION_LEBAR: OverviewSectionKey[] = ["presensi_kegiatan", "audit_log"];
 
 export default function OverviewManager({
@@ -88,7 +89,6 @@ export default function OverviewManager({
     [studentPengurusList, currentUserEmail]
   );
 
-  // Selalu pastikan posisi tampilan Overview berada di paling atas saat komponen mount
   useEffect(() => {
     const mainEl = document.querySelector("main");
     if (mainEl) mainEl.scrollTop = 0;
@@ -177,6 +177,8 @@ export default function OverviewManager({
             : undefined
         }
       />
+
+      <IuranSaya />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 xl:gap-6">
         {sections.map((key) => (

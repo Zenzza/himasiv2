@@ -1,7 +1,4 @@
-/**
- * Tipe Data & Kontrak Fitur Audit Log Aktivitas HIMASI ISB Atma Luhur
- * Sesuai Spesifikasi Teknis: docs/superpowers/specs/2026-11-09-audit-log-aktivitas-design.md
- */
+/** Spesifikasi: docs/superpowers/specs/2026-11-09-audit-log-aktivitas-design.md */
 
 export type AuditLogModul =
   | "berita"
@@ -19,7 +16,8 @@ export type AuditLogModul =
   | "auth"
   | "tautan"
   | "voting"
-  | "sertifikat";
+  | "sertifikat"
+  | "kas";
 
 export type AuditLogStatus = "berhasil" | "gagal" | "peringatan";
 
@@ -61,6 +59,7 @@ export const AUDIT_LOG_MODULS: readonly AuditLogModul[] = [
   "tautan",
   "voting",
   "sertifikat",
+  "kas",
 ] as const;
 
 export const AUDIT_LOG_STATUSES: readonly AuditLogStatus[] = [
@@ -86,6 +85,7 @@ export const AUDIT_LOG_MODUL_LABELS: Record<AuditLogModul, string> = {
   tautan: "Tautan & QR",
   voting: "E-Voting Pemilihan",
   sertifikat: "Sertifikat",
+  kas: "Kas Organisasi",
 };
 
 export const AUDIT_LOG_STATUS_LABELS: Record<AuditLogStatus, string> = {
@@ -97,9 +97,7 @@ export const AUDIT_LOG_STATUS_LABELS: Record<AuditLogStatus, string> = {
 export const AUDIT_MODUL_LABELS = AUDIT_LOG_MODUL_LABELS;
 export const AUDIT_STATUS_LABELS = AUDIT_LOG_STATUS_LABELS;
 
-/**
- * Data mock/fallback awal saat koneksi database belum terpasang atau tabel masih kosong.
- */
+/** Data cadangan saat database belum terpasang atau tabel kosong. */
 export const DEFAULT_AUDIT_LOGS: AuditLogItem[] = [
   {
     id: "audit-seed-01",

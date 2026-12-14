@@ -21,6 +21,8 @@ export interface DashboardPageHeaderProps {
   publicUrl?: string;
   publicLabel?: string;
   primaryAction?: DashboardPageHeaderAction;
+  /** Tombol tambahan di kiri secondaryAction. */
+  extraAction?: DashboardPageHeaderAction;
   secondaryAction?: DashboardPageHeaderAction;
   children?: React.ReactNode;
 }
@@ -35,6 +37,7 @@ export default function DashboardPageHeader({
   publicLabel = "Lihat Halaman Publik",
   primaryAction,
   secondaryAction,
+  extraAction,
   children,
 }: DashboardPageHeaderProps) {
   return (
@@ -75,6 +78,18 @@ export default function DashboardPageHeader({
             <ArrowSquareOut className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
             <span>{publicLabel}</span>
           </Link>
+        )}
+
+        {extraAction && (
+          <button
+            type="button"
+            onClick={extraAction.onClick}
+            disabled={extraAction.disabled}
+            className="px-3 py-2 max-lg:min-h-10 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          >
+            {extraAction.icon}
+            <span>{extraAction.label}</span>
+          </button>
         )}
 
         {secondaryAction && (
