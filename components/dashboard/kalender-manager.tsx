@@ -290,41 +290,19 @@ export default function KalenderManager({
         status: isApprover ? editingAgenda.status : "pending_review",
       });
 
-      if (updated) {
-        setAgendaList((prev) =>
-          prev.map((a) => (a.id === editingAgenda.id ? updated : a))
-        );
-        showToast(
-          isApprover
-            ? `Agenda "${formAgendaJudul}" berhasil diperbarui di Supabase!`
-            : `Agenda "${formAgendaJudul}" diperbarui dan diajukan ulang ke Medkominfo!`
-        );
-      } else {
-        setAgendaList((prev) =>
-          prev.map((a) =>
-            a.id === editingAgenda.id
-              ? {
-                  ...a,
-                  tanggal_mulai: formAgendaTanggalMulai,
-                  tanggal_selesai: finalTanggalSelesai,
-                  judul: formAgendaJudul,
-                  kategori: formAgendaKategori,
-                  waktu: formAgendaWaktu,
-                  lokasi: formAgendaLokasi,
-                  deskripsi: formAgendaDeskripsi,
-                }
-              : a
-          )
-        );
-        showToast("Peringatan: Gagal sinkron ke database Supabase! Pastikan tabel 'agenda_kalender' telah dibuat.");
-      }
+      setAgendaList((prev) => prev.map((a) => (a.id === editingAgenda.id ? updated : a)));
+      showToast(
+        isApprover
+          ? `Agenda "${formAgendaJudul}" berhasil diperbarui!`
+          : `Agenda "${formAgendaJudul}" diperbarui dan diajukan ulang ke Medkominfo!`
+      );
 
       recordAuditLog({
         modul: "kalender",
         aksi: `Memperbarui agenda kegiatan: "${formAgendaJudul}"`,
         pengurus_nama: currentUserName,
         pengurus_role: currentUserRole,
-        status: updated ? "berhasil" : "gagal",
+        status: "berhasil",
         detail: `Tanggal: ${formAgendaTanggalMulai}${finalTanggalSelesai ? ` s.d ${finalTanggalSelesai}` : ""}, Kategori: ${formAgendaKategori}`,
       }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log update agenda:", err));
     } else {
@@ -339,35 +317,19 @@ export default function KalenderManager({
         status: targetStatus,
       });
 
-      if (created) {
-        setAgendaList((prev) => [...prev, created]);
-        showToast(
-          isApprover
-            ? `Agenda "${formAgendaJudul}" berhasil disimpan ke database Supabase!`
-            : `Agenda "${formAgendaJudul}" diajukan & menunggu kurasi Medkominfo!`
-        );
-      } else {
-        const localItem: AgendaKalender = {
-          id: `evt-${Date.now()}`,
-          tanggal_mulai: formAgendaTanggalMulai,
-          tanggal_selesai: finalTanggalSelesai,
-          judul: formAgendaJudul,
-          kategori: formAgendaKategori,
-          waktu: formAgendaWaktu,
-          lokasi: formAgendaLokasi,
-          deskripsi: formAgendaDeskripsi,
-          status: targetStatus,
-        };
-        setAgendaList((prev) => [...prev, localItem]);
-        showToast("Peringatan: Tersimpan lokal di browser. Tabel 'agenda_kalender' belum dibuat di Supabase!");
-      }
+      setAgendaList((prev) => [...prev, created]);
+      showToast(
+        isApprover
+          ? `Agenda "${formAgendaJudul}" berhasil disimpan!`
+          : `Agenda "${formAgendaJudul}" diajukan & menunggu kurasi Medkominfo!`
+      );
 
       recordAuditLog({
         modul: "kalender",
         aksi: `Menambahkan agenda kegiatan: "${formAgendaJudul}"`,
         pengurus_nama: currentUserName,
         pengurus_role: currentUserRole,
-        status: created ? "berhasil" : "gagal",
+        status: "berhasil",
         detail: `Tanggal: ${formAgendaTanggalMulai}, Kategori: ${formAgendaKategori}, Status: ${targetStatus}`,
       }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log create agenda:", err));
     }
@@ -382,7 +344,8 @@ export default function KalenderManager({
       await simpanAgenda(e);
     } catch (err) {
       console.error("Save agenda error:", err);
-      showToast("Gagal menyimpan agenda.");
+      showToast(`Gagal menyimpan agenda: ${err instanceof Error ? err.message : "kesalahan tidak dikenal"}`);
+      return;
     } finally {
       setSavingAgenda(false);
     }
@@ -391,25 +354,23 @@ export default function KalenderManager({
   // Setujui & Terbitkan Agenda
   const handleApproveAgenda = async (agenda: AgendaKalender) => {
     try {
-      const updated = await updateAgendaStatus(agenda.id, "published");
-      if (updated) {
-        setAgendaList((prev) =>
-          prev.map((a) => (a.id === agenda.id ? { ...a, status: "published" } : a))
-        );
-        showToast(`Agenda "${agenda.judul}" disetujui & dipublikasikan ke kalender publik!`);
+      await updateAgendaStatus(agenda.id, "published");
+      setAgendaList((prev) =>
+        prev.map((a) => (a.id === agenda.id ? { ...a, status: "published" } : a))
+      );
+      showToast(`Agenda "${agenda.judul}" disetujui & dipublikasikan ke kalender publik!`);
 
-        recordAuditLog({
-          modul: "kalender",
-          aksi: `Menyetujui & mempublikasikan agenda kegiatan: "${agenda.judul}"`,
-          pengurus_nama: currentUserName,
-          pengurus_role: currentUserRole,
-          status: "berhasil",
-          detail: `ID: ${agenda.id}, Tanggal: ${agenda.tanggal_mulai}`,
-        }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log approve agenda:", err));
-      }
+      recordAuditLog({
+        modul: "kalender",
+        aksi: `Menyetujui & mempublikasikan agenda kegiatan: "${agenda.judul}"`,
+        pengurus_nama: currentUserName,
+        pengurus_role: currentUserRole,
+        status: "berhasil",
+        detail: `ID: ${agenda.id}, Tanggal: ${agenda.tanggal_mulai}`,
+      }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log approve agenda:", err));
     } catch (err) {
       console.error("Approve agenda error:", err);
-      showToast("Gagal menyetujui agenda.");
+      showToast(`Gagal menyetujui agenda: ${err instanceof Error ? err.message : "kesalahan tidak dikenal"}`);
     }
   };
 
@@ -423,19 +384,15 @@ export default function KalenderManager({
     }
     setDeletingAgenda(true);
 
-    const deleted = await deleteAgenda(agendaToDelete.id);
-    if (!deleted) {
-      showToast("Peringatan: Gagal menghapus dari Supabase! Pastikan tabel telah dibuat di SQL Editor.");
-    } else {
-      showToast(`Agenda "${agendaToDelete.judul}" berhasil dihapus dari Supabase.`);
-    }
+    await deleteAgenda(agendaToDelete.id);
+    showToast(`Agenda "${agendaToDelete.judul}" berhasil dihapus.`);
 
     recordAuditLog({
       modul: "kalender",
       aksi: `Menghapus agenda kegiatan: "${agendaToDelete.judul}"`,
       pengurus_nama: currentUserName,
       pengurus_role: currentUserRole,
-      status: deleted ? "berhasil" : "gagal",
+      status: "berhasil",
       detail: `ID: ${agendaToDelete.id}, Tanggal: ${agendaToDelete.tanggal_mulai}`,
     }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log delete agenda:", err));
 
@@ -450,7 +407,7 @@ export default function KalenderManager({
       await hapusAgenda();
     } catch (err) {
       console.error("Delete agenda error:", err);
-      showToast("Gagal menghapus agenda.");
+      showToast(`Gagal menghapus agenda: ${err instanceof Error ? err.message : "kesalahan tidak dikenal"}`);
     } finally {
       setDeletingAgenda(false);
     }

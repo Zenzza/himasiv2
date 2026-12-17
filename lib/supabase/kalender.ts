@@ -55,7 +55,7 @@ export async function getAgendaKalender(includeAllStatuses: boolean = false): Pr
  */
 export async function createAgenda(
   agenda: Omit<AgendaKalender, "id" | "created_at" | "updated_at">
-): Promise<AgendaKalender | null> {
+): Promise<AgendaKalender> {
   try {
     const payload = {
       tanggal_mulai: agenda.tanggal_mulai,
@@ -76,10 +76,7 @@ export async function createAgenda(
       .select()
       .single();
 
-    if (error) {
-      console.error("Gagal membuat agenda di Supabase:", error);
-      return null;
-    }
+    if (error) throw new Error(error.message);
 
     return {
       id: String(data.id),
@@ -97,7 +94,7 @@ export async function createAgenda(
     };
   } catch (err) {
     console.error("Exception createAgenda:", err);
-    return null;
+    throw err;
   }
 }
 
@@ -107,7 +104,7 @@ export async function createAgenda(
 export async function updateAgenda(
   id: string,
   agenda: Partial<Omit<AgendaKalender, "id" | "created_at" | "updated_at">>
-): Promise<AgendaKalender | null> {
+): Promise<AgendaKalender> {
   try {
     const payload: Record<string, any> = {
       updated_at: new Date().toISOString(),
@@ -130,10 +127,7 @@ export async function updateAgenda(
       .select()
       .single();
 
-    if (error) {
-      console.error("Gagal update agenda di Supabase:", error);
-      return null;
-    }
+    if (error) throw new Error(error.message);
 
     return {
       id: String(data.id),
@@ -151,7 +145,7 @@ export async function updateAgenda(
     };
   } catch (err) {
     console.error("Exception updateAgenda:", err);
-    return null;
+    throw err;
   }
 }
 
@@ -162,7 +156,7 @@ export async function updateAgendaStatus(
   id: string,
   status: ContentStatus,
   catatanRevisi?: string
-): Promise<AgendaKalender | null> {
+): Promise<AgendaKalender> {
   return updateAgenda(id, {
     status,
     catatan_revisi: catatanRevisi || undefined,
@@ -180,15 +174,11 @@ export async function deleteAgenda(id: string): Promise<boolean> {
       .delete()
       .eq("id", id);
 
-    if (error) {
-      console.error("Gagal menghapus agenda dari Supabase:", error);
-      return false;
-    }
-
+    if (error) throw new Error(error.message);
     return true;
   } catch (err) {
     console.error("Exception deleteAgenda:", err);
-    return false;
+    throw err;
   }
 }
 
