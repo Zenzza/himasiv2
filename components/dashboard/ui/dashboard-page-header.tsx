@@ -52,13 +52,14 @@ export default function DashboardPageHeader({
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
+      {/* Ponsel: semua tombol satu baris, sama lebar dan sama tinggi; `children` (mis. pilihan tampilan) di baris sendiri */}
+      <div className="flex flex-wrap items-center gap-2 shrink-0 max-lg:w-full max-lg:items-stretch max-lg:[&>*]:flex-1 max-lg:[&>*]:basis-0 max-lg:[&>*]:min-w-0 max-lg:[&>*]:justify-center max-lg:[&>*]:text-center max-lg:[&>:not(div)]:px-1.5! max-lg:[&>:not(div)]:text-[11px]! max-lg:[&>:not(div)]:tracking-normal! max-lg:[&:has(>:nth-child(4))>:not(div)]:text-[10px]!">
         {onRefresh && (
           <button
             type="button"
             onClick={onRefresh}
             disabled={refreshLoading}
-            className="p-2 max-lg:min-w-10 max-lg:min-h-10 flex items-center justify-center rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50 transition-colors"
+            className="p-2 max-lg:min-w-10 max-lg:min-h-10 flex items-center justify-center rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50 transition-colors max-lg:flex-none! max-lg:basis-auto! max-lg:w-11"
             title="Segarkan data dari database"
           >
             <ArrowsClockwise
@@ -136,7 +137,9 @@ export default function DashboardPageHeader({
           )
         )}
 
-        {children}
+        {children && (
+          <div className="contents max-lg:flex max-lg:basis-full! max-lg:gap-2 max-lg:[&>*]:flex-1 max-lg:[&_button]:flex-1 max-lg:[&_button]:justify-center">{children}</div>
+        )}
       </div>
     </div>
   );

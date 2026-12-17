@@ -49,18 +49,18 @@ export default function PresensiSection({
   return (
     <div className="bg-white dark:bg-[#001438] border border-[#00296E]/20 dark:border-white/10 overflow-hidden shadow-none">
       <div className="p-4 sm:p-5 border-b border-[#00296E]/15 dark:border-white/10 bg-[#FAFBFC] dark:bg-[#001233] flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-[#00296E]/5 dark:bg-white/5 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0 max-lg:grid max-lg:grid-cols-[2.5rem_minmax(0,1fr)] max-lg:gap-y-1">
+          <div className="w-8 h-8 max-lg:w-10 max-lg:h-10 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-[#00296E]/5 dark:bg-white/5 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center shrink-0">
             <CalendarBlank className="w-4 h-4 text-[#00296E] dark:text-[#38BDF8]" />
           </div>
-          <div>
-            <h3 className="font-semibold text-sm text-[#00296E] dark:text-white uppercase tracking-wider font-poppins">
+          <div className="max-lg:contents">
+            <h3 className="font-semibold text-sm text-[#00296E] dark:text-white uppercase tracking-wider font-poppins max-lg:col-start-2">
               Daftar Agenda Kegiatan Presensi <span className="font-mono text-xs text-slate-400">({kegiatanList.length})</span>
             </h3>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 max-lg:col-span-2">
               Kelola sesi kegiatan acara, status kehadiran, scan QR, dan cetak lembar rekap presensi.
             </p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 max-lg:col-span-2">
               Rasio presensi kabinet:{" "}
               <span className="font-mono font-bold text-[#00296E] dark:text-[#38BDF8]">
                 {rasioKabinet === null ? "—" : `${rasioKabinet}%`}
@@ -69,14 +69,14 @@ export default function PresensiSection({
           </div>
         </div>
 
-        <div className="flex flex-wrap lg:flex-nowrap items-center gap-2 shrink-0">
-          <div className="relative">
+        <div className="flex flex-wrap lg:flex-nowrap items-center gap-2 shrink-0 max-lg:grid max-lg:grid-cols-3 max-lg:items-stretch max-lg:w-full">
+          <div className="relative max-lg:col-span-3">
             <input
               type="text"
               placeholder="Cari kegiatan..."
               value={searchKegiatan}
               onChange={(e) => setSearchKegiatan(e.target.value)}
-              className="w-40 sm:w-56 pl-8 pr-3 py-1.5 text-xs rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8]"
+              className="w-40 sm:w-56 max-lg:w-full max-lg:min-h-10 pl-8 pr-3 py-1.5 text-xs rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8]"
             />
             <MagnifyingGlass className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
           </div>
@@ -84,16 +84,16 @@ export default function PresensiSection({
           <button
             type="button"
             onClick={onOpenTambahKegiatan}
-            className="max-lg:min-h-10 px-3.5 py-1.5 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold tracking-wider uppercase transition-colors flex items-center gap-1.5 cursor-pointer"
+            className="max-lg:min-h-10 max-lg:justify-center max-lg:px-1.5 max-lg:text-[11px] max-lg:whitespace-nowrap px-3.5 py-1.5 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold tracking-wider uppercase transition-colors flex items-center gap-1.5 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5 text-sky-300" />
-            <span>+ Tambah</span>
+            <span>Tambah</span>
           </button>
 
           <button
             type="button"
             onClick={() => onNavigateTab("absensi")}
-            className="max-lg:min-h-10 px-3.5 py-1.5 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-xs font-semibold tracking-wider uppercase transition-colors flex items-center gap-1.5 cursor-pointer"
+            className="max-lg:min-h-10 max-lg:justify-center max-lg:px-1.5 max-lg:text-[11px] max-lg:whitespace-nowrap px-3.5 py-1.5 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-xs font-semibold tracking-wider uppercase transition-colors flex items-center gap-1.5 cursor-pointer"
           >
             <Scan className="w-3.5 h-3.5" />
             <span>Scan QR</span>
@@ -102,7 +102,7 @@ export default function PresensiSection({
           <button
             type="button"
             onClick={() => onNavigateTab("rekap-absensi")}
-            className="max-lg:min-h-10 px-3.5 py-1.5 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-xs font-semibold tracking-wider uppercase transition-colors cursor-pointer"
+            className="max-lg:min-h-10 max-lg:justify-center max-lg:px-1.5 max-lg:text-[11px] max-lg:whitespace-nowrap px-3.5 py-1.5 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-xs font-semibold tracking-wider uppercase transition-colors cursor-pointer"
           >
             Rekap PDF
           </button>

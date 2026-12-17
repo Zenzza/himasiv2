@@ -6,6 +6,7 @@ import {
   MagnifyingGlass,
   FileText,
   Plus,
+  PencilSimple,
   Trash,
   CalendarBlank,
   ArrowCounterClockwise,
@@ -14,11 +15,144 @@ import {
   Clock,
   UserCheck,
 } from "@phosphor-icons/react";
+import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
 import DashboardPageHeader from "@/components/dashboard/ui/dashboard-page-header";
 import DashboardMetricStrip, { type MetricItem } from "@/components/dashboard/ui/dashboard-metric-strip";
 import { DataCard, DataCardList } from "@/components/dashboard/ui/data-card";
 import type { AbsensiRecord } from "@/components/absensi/admin-qr-scanner";
 import { DAFTAR_PENGURUS_HIMASI, type PengurusMember } from "@/lib/data/pengurus";
+
+export type StatusManual = "Hadir" | "Terlambat" | "Izin" | "Sakit" | "Belum Hadir";
+
+const KELAS_LENCANA = "inline-block px-2.5 py-0.5 rounded-none font-bold text-[10px] uppercase font-mono border";
+const WARNA_STATUS: Record<string, string> = {
+  Hadir: "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-600/40",
+  Terlambat: "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-600/40",
+  Izin: "bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border-sky-300 dark:border-sky-600/40",
+  Sakit: "bg-orange-100 dark:bg-orange-950/60 text-orange-800 dark:text-orange-300 border-orange-300 dark:border-orange-600/40",
+};
+const kelasStatus = (status: string) =>
+  `${KELAS_LENCANA} ${WARNA_STATUS[status] ?? "bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-white/10"}`;
+
+const PILIHAN_STATUS: [StatusManual, string, string][] = [
+  ["Hadir", "Hadir tepat waktu", "Dihitung hadir."],
+  ["Terlambat", "Terlambat", "Dihitung hadir dan ditandai terlambat."],
+  ["Izin", "Izin", "Tidak dihitung hadir."],
+  ["Sakit", "Sakit", "Tidak dihitung hadir."],
+  ["Belum Hadir", "Belum hadir", "Menghapus catatan presensi kegiatan ini."],
+];
+
+interface AnggotaRekap {
+  id: string;
+  nim: string;
+  nama: string;
+  jabatan: string;
+  divisi: string;
+  image: string;
+  status: string;
+}
+
+const KELAS_TOMBOL_MODAL =
+  "inline-flex items-center justify-center gap-1.5 px-3 py-2 max-lg:min-h-10 text-xs font-semibold uppercase tracking-wider border border-[#00296E]/20 dark:border-white/20 text-[#00296E] dark:text-[#38BDF8] hover:bg-slate-100 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50";
+
+/** Koreksi presensi bila scanner bermasalah. Perubahan tercatat bersama nama pengubahnya. */
+function UbahPresensiModal({
+  item,
+  kegiatan,
+  onClose,
+  onSimpan,
+}: {
+  item: AnggotaRekap;
+  kegiatan: string;
+  onClose: () => void;
+  onSimpan: (status: StatusManual, catatan: string) => Promise<void>;
+}) {
+  const [status, setStatus] = useState<StatusManual>(item.status as StatusManual);
+  const [catatan, setCatatan] = useState("");
+  const [menyimpan, setMenyimpan] = useState(false);
+  const [galat, setGalat] = useState<string | null>(null);
+
+  const simpan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMenyimpan(true);
+    setGalat(null);
+    try {
+      await onSimpan(status, catatan);
+      onClose();
+    } catch (err) {
+      setGalat((err as Error).message);
+    } finally {
+      setMenyimpan(false);
+    }
+  };
+
+  return (
+    <DashboardModal
+      open
+      onClose={onClose}
+      title="Ubah presensi"
+      subtitle={`${item.nama} · ${kegiatan}`}
+      size="md"
+      busy={menyimpan}
+      footer={
+        <>
+          <button type="button" onClick={onClose} disabled={menyimpan} className={KELAS_TOMBOL_MODAL}>
+            Batal
+          </button>
+          <button
+            type="submit"
+            form="ubah-presensi-form"
+            disabled={menyimpan || status === item.status}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 max-lg:min-h-10 text-xs font-semibold uppercase tracking-wider text-white bg-[#00296E] hover:bg-[#001f54] cursor-pointer disabled:opacity-50"
+          >
+            {menyimpan ? "Menyimpan..." : "Simpan"}
+          </button>
+        </>
+      }
+    >
+      <form id="ubah-presensi-form" onSubmit={simpan} className="space-y-4">
+        {galat && (
+          <p role="alert" className="p-3 text-xs border bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/40 text-rose-700 dark:text-rose-300">
+            {galat}
+          </p>
+        )}
+        <fieldset>
+          <legend className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Status presensi</legend>
+          <div className="space-y-1.5">
+            {PILIHAN_STATUS.map(([nilai, judul, keterangan]) => (
+              <label
+                key={nilai}
+                className="flex items-start gap-2 p-2.5 max-lg:min-h-10 border border-slate-200 dark:border-white/10 cursor-pointer has-[:checked]:border-[#00296E] dark:has-[:checked]:border-[#38BDF8] has-[:checked]:bg-[#00296E]/5"
+              >
+                <input type="radio" name="status-presensi" value={nilai} checked={status === nilai} onChange={() => setStatus(nilai)} className="mt-0.5" />
+                <span>
+                  <span className="block text-xs font-semibold text-slate-800 dark:text-slate-100">{judul}</span>
+                  <span className="block text-[11px] text-slate-500 dark:text-slate-400">{keterangan}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        {status !== "Belum Hadir" && (
+          <div>
+            <label htmlFor="catatan-presensi" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Catatan (opsional)
+            </label>
+            <input
+              id="catatan-presensi"
+              maxLength={200}
+              value={catatan}
+              onChange={(e) => setCatatan(e.target.value)}
+              placeholder="Mis. scanner error, kamera rusak"
+              className="w-full px-3 py-2 max-lg:min-h-10 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#00296E] dark:focus:border-blue-400"
+            />
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Tersimpan bersama nama Anda sebagai presensi manual.</p>
+          </div>
+        )}
+      </form>
+    </DashboardModal>
+  );
+}
 
 export interface KegiatanItem {
   id: string;
@@ -67,6 +201,12 @@ interface RekapAbsensiViewProps {
   onOpenTambahModal: () => void;
   onDeleteKegiatan?: (id: string) => void;
   onDeleteAbsensiLog?: (nim: string, kegiatanNama: string) => void;
+  onSimpanAbsensiManual?: (
+    anggota: Omit<AnggotaRekap, "status">,
+    kegiatanNama: string,
+    status: StatusManual,
+    catatan: string
+  ) => Promise<void>;
   onResetAllAbsensiLogs?: (kegiatanNama: string) => void;
   pengurusList?: PengurusMember[];
 }
@@ -79,9 +219,11 @@ export default function RekapAbsensiView({
   onOpenTambahModal,
   onDeleteKegiatan,
   onDeleteAbsensiLog,
+  onSimpanAbsensiManual,
   onResetAllAbsensiLogs,
   pengurusList,
 }: RekapAbsensiViewProps) {
+  const [ubah, setUbah] = useState<AnggotaRekap | null>(null);
   const [selectedDivisi, setSelectedDivisi] = useState<string>("SEMUA");
   const [searchQuery, setSearchQuery] = useState("");
   const [previewMode, setPreviewMode] = useState<"table" | "pdf">("table");
@@ -111,9 +253,15 @@ export default function RekapAbsensiView({
     );
   }, [logs, activeKegiatan]);
 
+  // Demisioner hanya ikut bila tercatat hadir di kegiatan ini
+  const masterAktif = useMemo(
+    () => masterPengurus.filter((p) => p.aktif !== false || logsForKegiatan.some((l) => l.nim === p.nim || l.pengurusId === p.id)),
+    [masterPengurus, logsForKegiatan]
+  );
+
   // Gabungkan dengan seluruh pengurus untuk mengetahui siapa yang belum hadir
   const fullAttendanceList = useMemo(() => {
-    return masterPengurus.map((pengurus) => {
+    return masterAktif.map((pengurus) => {
       const matchLog = logsForKegiatan.find((l) => l.nim === pengurus.nim || l.pengurusId === pengurus.id);
       return {
         id: pengurus.id,
@@ -124,9 +272,11 @@ export default function RekapAbsensiView({
         image: pengurus.image,
         waktu: matchLog ? matchLog.waktu : "-",
         status: matchLog ? matchLog.status : ("Belum Hadir" as const),
+        manual: !!matchLog?.catatan?.startsWith("Manual"),
+        catatan: matchLog?.catatan,
       };
     });
-  }, [logsForKegiatan, masterPengurus]);
+  }, [logsForKegiatan, masterAktif]);
 
   // Filter Berdasarkan Divisi & Pencarian
   const filteredList = useMemo(() => {
@@ -144,8 +294,10 @@ export default function RekapAbsensiView({
   // Statistik
   const countHadir = logsForKegiatan.filter((l) => l.status === "Hadir").length;
   const countTerlambat = logsForKegiatan.filter((l) => l.status === "Terlambat").length;
+  const countIzin = logsForKegiatan.filter((l) => l.status === "Izin").length;
+  const countSakit = logsForKegiatan.filter((l) => l.status === "Sakit").length;
   const totalPresensi = countHadir + countTerlambat;
-  const totalPengurus = masterPengurus.length;
+  const totalPengurus = masterAktif.length;
   const persentase = totalPengurus > 0 ? Math.round((totalPresensi / totalPengurus) * 100) : 0;
 
   // Trigger Print Browser untuk Simpan PDF
@@ -425,16 +577,26 @@ export default function RekapAbsensiView({
                     <td className="py-3 px-4 text-center">
                       <div className="flex items-center justify-center gap-1.5">
                         <span
-                          className={`inline-block px-2.5 py-0.5 rounded-none font-bold text-[10px] uppercase font-mono ${
-                            item.status === "Hadir"
-                              ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-600/40"
-                              : item.status === "Terlambat"
-                              ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-600/40"
-                              : "bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-white/10"
-                          }`}
+                          className={kelasStatus(item.status)}
                         >
                           {item.status}
                         </span>
+                        {item.manual && (
+                          <span title={item.catatan} className="text-[10px] text-slate-400 dark:text-slate-500">
+                            Manual
+                          </span>
+                        )}
+                        {onSimpanAbsensiManual && (
+                          <button
+                            type="button"
+                            onClick={() => setUbah(item)}
+                            className="p-1 rounded-none text-slate-400 hover:text-[#00296E] dark:hover:text-[#38BDF8] hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                            title={`Ubah presensi ${item.nama}`}
+                            aria-label={`Ubah presensi ${item.nama}`}
+                          >
+                            <PencilSimple className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                         {onDeleteAbsensiLog && item.status !== "Belum Hadir" && (
                           <button
                             type="button"
@@ -467,13 +629,7 @@ export default function RekapAbsensiView({
                 }
                 badges={
                   <span
-                    className={`inline-block px-2.5 py-0.5 rounded-none font-bold text-[10px] uppercase font-mono ${
-                      item.status === "Hadir"
-                        ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-600/40"
-                        : item.status === "Terlambat"
-                        ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-600/40"
-                        : "bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-white/10"
-                    }`}
+                    className={kelasStatus(item.status)}
                   >
                     {item.status}
                   </span>
@@ -486,7 +642,18 @@ export default function RekapAbsensiView({
                   { label: "Waktu Presensi", value: item.waktu !== "-" ? `${item.waktu} WIB` : "-" },
                 ]}
                 actions={
-                  onDeleteAbsensiLog && item.status !== "Belum Hadir" ? (
+                  <>
+                    {onSimpanAbsensiManual && (
+                      <button
+                        type="button"
+                        onClick={() => setUbah(item)}
+                        className="max-lg:min-h-10 px-3 rounded-none text-xs font-semibold text-[#00296E] dark:text-[#38BDF8] border border-[#00296E]/30 dark:border-white/20 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                      >
+                        <PencilSimple className="w-3.5 h-3.5" />
+                        <span>Ubah Status</span>
+                      </button>
+                    )}
+                    {onDeleteAbsensiLog && item.status !== "Belum Hadir" && (
                     <button
                       type="button"
                       onClick={() => onDeleteAbsensiLog(item.nim, activeKegiatan.nama)}
@@ -496,7 +663,8 @@ export default function RekapAbsensiView({
                       <Trash className="w-3.5 h-3.5" />
                       <span>Hapus Kehadiran</span>
                     </button>
-                  ) : undefined
+                    )}
+                  </>
                 }
               />
             ))}
@@ -553,7 +721,7 @@ export default function RekapAbsensiView({
                 <td className="font-bold py-1">Total Kehadiran</td>
                 <td>:</td>
                 <td className="py-1">
-                  <strong>{totalPresensi}</strong> Pengurus Hadir ({countHadir} Tepat Waktu, {countTerlambat} Terlambat) dari total {totalPengurus} Pengurus ({persentase}%)
+                  <strong>{totalPresensi}</strong> Pengurus Hadir ({countHadir} Tepat Waktu, {countTerlambat} Terlambat{countIzin > 0 ? `, ${countIzin} Izin` : ""}{countSakit > 0 ? `, ${countSakit} Sakit` : ""}) dari total {totalPengurus} Pengurus ({persentase}%)
                 </td>
               </tr>
             </tbody>
@@ -596,6 +764,8 @@ export default function RekapAbsensiView({
                     {item.status === "Terlambat" && (
                       <span className="font-bold text-amber-700">TERLAMBAT</span>
                     )}
+                    {item.status === "Izin" && <span className="font-bold text-sky-700">IZIN</span>}
+                    {item.status === "Sakit" && <span className="font-bold text-orange-700">SAKIT</span>}
                     {item.status === "Belum Hadir" && (
                       <span className="text-slate-500 italic">Alpa/Belum</span>
                     )}
@@ -610,6 +780,14 @@ export default function RekapAbsensiView({
         </>
       )}
 
+      {ubah && activeKegiatan && onSimpanAbsensiManual && (
+        <UbahPresensiModal
+          item={ubah}
+          kegiatan={activeKegiatan.nama}
+          onClose={() => setUbah(null)}
+          onSimpan={(status, catatan) => onSimpanAbsensiManual(ubah, activeKegiatan.nama, status, catatan)}
+        />
+      )}
     </div>
   );
 }

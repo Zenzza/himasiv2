@@ -1160,6 +1160,79 @@ export default function DashboardPage() {
     showToast(`Presensi ${record.nama} (${record.status}) berhasil disimpan ke Supabase!`);
   };
 
+  /** Koreksi manual dari Rekap bila scanner bermasalah. Tidak optimistis: galat dilempar agar modal menampilkannya. */
+  const handleSimpanAbsensiManual = async (
+    anggota: { id: string; nim: string; nama: string; divisi: string; jabatan: string; image: string },
+    namaKegiatan: string,
+    status: "Hadir" | "Terlambat" | "Izin" | "Sakit" | "Belum Hadir",
+    catatan: string
+  ) => {
+    const kunci = namaKegiatan.trim().toLowerCase();
+    const ada = absensiLogs.find((l) => l.nim === anggota.nim && l.kegiatan.trim().toLowerCase() === kunci);
+    const namaDb = ada?.kegiatan ?? namaKegiatan.trim();
+
+    if (status === "Belum Hadir") {
+      if (ada) {
+        const { error } = await supabase.from("absensi_log").delete().eq("nim", anggota.nim).eq("nama_kegiatan", namaDb);
+        if (error) throw new Error(error.message);
+        setAbsensiLogs((prev) => prev.filter((l) => l !== ada));
+      }
+    } else {
+      const catatanFinal = `Manual oleh ${currentUserName}${catatan.trim() ? `: ${catatan.trim()}` : ""}`.slice(0, 300);
+      if (ada) {
+        const { error } = await supabase
+          .from("absensi_log")
+          .update({ status, catatan: catatanFinal })
+          .eq("nim", anggota.nim)
+          .eq("nama_kegiatan", namaDb);
+        if (error) throw new Error(error.message);
+        setAbsensiLogs((prev) => prev.map((l) => (l === ada ? { ...l, status, catatan: catatanFinal } : l)));
+      } else {
+        const sekarang = new Date();
+        const { data, error } = await supabase
+          .from("absensi_log")
+          .insert([
+            {
+              nama_pengurus: anggota.nama,
+              nim: anggota.nim,
+              divisi: anggota.divisi,
+              nama_kegiatan: namaDb,
+              status,
+              waktu_scan: sekarang.toISOString(),
+              catatan: catatanFinal,
+            },
+          ])
+          .select("id")
+          .single();
+        if (error) throw new Error(error.message);
+        const record: AbsensiRecord = {
+          id: String(data?.id ?? `manual-${Date.now()}`),
+          pengurusId: anggota.id,
+          nama: anggota.nama,
+          nim: anggota.nim,
+          divisi: anggota.divisi,
+          jabatan: anggota.jabatan,
+          image: anggota.image,
+          kegiatan: namaDb,
+          waktu: sekarang.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+          status,
+          catatan: catatanFinal,
+        };
+        setAbsensiLogs((prev) => [record, ...prev]);
+      }
+    }
+
+    recordAuditLog({
+      modul: "absensi",
+      aksi: `Mengubah presensi secara manual: ${anggota.nama} (${anggota.nim})`,
+      pengurus_nama: currentUserName,
+      pengurus_role: currentUserRole,
+      status: "berhasil",
+      detail: `Kegiatan: ${namaDb}, Status: ${ada?.status ?? "Belum Hadir"} menjadi ${status}${catatan.trim() ? `, Catatan: ${catatan.trim()}` : ""}`,
+    }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log presensi manual:", err));
+    showToast(`Presensi ${anggota.nama} diubah menjadi ${status}.`);
+  };
+
   const handleSimpanKegiatan = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formNamaKegiatan.trim()) return;
@@ -2073,6 +2146,43 @@ export default function DashboardPage() {
   const totalHadir = currentLogs.filter((l) => l.status === "Hadir").length;
   const totalTerlambat = currentLogs.filter((l) => l.status === "Terlambat").length;
 
+  // sisi = tampil di kolom kanan scanner (desktop): tersusun ke bawah dan tombol selebar kolom
+  const ringkasanPresensi = (sisi: boolean) => (
+    <div
+      className={`bg-white dark:bg-[#001438] border border-[#00296E]/15 dark:border-white/10 flex flex-col gap-3 text-xs shadow-none ${
+        sisi ? "p-3" : "p-4 sm:flex-row items-center justify-between"
+      }`}
+    >
+      <div className="flex items-center gap-2.5">
+        <div className="w-8 h-8 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-[#00296E]/5 dark:bg-white/5 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center shrink-0">
+          <FileXls className="w-4 h-4" />
+        </div>
+        <div>
+          <h4 className="font-semibold text-xs text-[#00296E] dark:text-white uppercase tracking-wider">
+            Presensi Terdata: <span className="font-mono text-emerald-600 dark:text-emerald-400">{totalHadir} Hadir</span>
+            {totalTerlambat > 0 && <span className="font-mono text-amber-600 dark:text-amber-400">, {totalTerlambat} Terlambat</span>}
+          </h4>
+          <p className="text-slate-500 dark:text-slate-400 text-[11px] mt-0.5">
+            {sisi
+              ? "Tabel lengkap dan cetak PDF ada di Rekap Absensi."
+              : "Tabel rekapitulasi kehadiran lengkap dan tombol cetak PDF resmi format kop surat dapat dibuka di Rekap Absensi."}
+          </p>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => handleTabChange("rekap-absensi")}
+        className={`max-lg:min-h-10 px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white font-semibold text-xs uppercase tracking-wider transition-colors flex items-center gap-1 cursor-pointer ${
+          sisi ? "w-full justify-center" : "shrink-0"
+        }`}
+      >
+        <span>Buka Rekap Absensi</span>
+        <CaretRight className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
+
   if (authLoading || !user || !profileLoaded) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-[#00173d] via-[#00296E] to-[#00173d] flex flex-col items-center justify-center p-4 text-white">
@@ -2816,16 +2926,16 @@ export default function DashboardPage() {
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0 max-lg:grid max-lg:grid-cols-2 max-lg:w-full">
                     {kegiatanList.length > 0 && activeKegiatan && (
-                      <div className="relative">
+                      <div className="relative max-lg:col-span-2">
                         <select
                           value={activeKegiatan.id}
                           onChange={(e) => {
                             const found = kegiatanList.find((k) => k.id === e.target.value);
                             if (found) setActiveKegiatan(found);
                           }}
-                          className="max-lg:min-h-10 pl-3 pr-8 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-[#001740] rounded-none border border-[#00296E]/20 dark:border-white/20 cursor-pointer focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8]"
+                          className="max-lg:min-h-11 max-lg:w-full pl-3 pr-8 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-[#001740] rounded-none border border-[#00296E]/20 dark:border-white/20 cursor-pointer focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8]"
                         >
                           {kegiatanList.map((kegiatan) => (
                             <option key={kegiatan.id} value={kegiatan.id}>
@@ -2839,7 +2949,7 @@ export default function DashboardPage() {
                     <button
                       type="button"
                       onClick={() => setIsTambahKegiatanModalOpen(true)}
-                      className="max-lg:min-h-10 px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                      className={`max-lg:min-h-11 max-lg:justify-center px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${activeKegiatan ? "" : "max-lg:col-span-2"}`}
                     >
                       <Plus className="w-3.5 h-3.5 text-sky-300" />
                       <span>Tambah Kegiatan</span>
@@ -2849,7 +2959,7 @@ export default function DashboardPage() {
                       <button
                         type="button"
                         onClick={() => handleRequestDeleteKegiatan(activeKegiatan.id)}
-                        className="max-lg:min-h-10 px-3 py-2 rounded-none border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                        className="max-lg:min-h-11 max-lg:justify-center px-3 py-2 rounded-none border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
                         title={`Hapus kegiatan "${activeKegiatan.nama}"`}
                       >
                         <Trash className="w-3.5 h-3.5" />
@@ -2907,6 +3017,7 @@ export default function DashboardPage() {
                     </div>
 
                     <AdminQrScanner
+                      ringkasan={ringkasanPresensi(true)}
                       kegiatanAktif={activeKegiatan.nama}
                       kegiatanTanggal={formatTanggalIndo(activeKegiatan.tanggal)}
                       kegiatanJam={activeKegiatan.jam}
@@ -2918,30 +3029,8 @@ export default function DashboardPage() {
                   </>
                 )}
 
-                <div className="bg-white dark:bg-[#001438] border border-[#00296E]/15 dark:border-white/10 p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs shadow-none">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-[#00296E]/5 dark:bg-white/5 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center shrink-0">
-                      <FileXls className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h4 className="font-semibold text-xs text-[#00296E] dark:text-white uppercase tracking-wider">
-                        Presensi Terdata: <span className="font-mono text-emerald-600 dark:text-emerald-400">{currentLogs.length} Kehadiran</span>
-                      </h4>
-                      <p className="text-slate-500 dark:text-slate-400 text-[11px] mt-0.5">
-                        Tabel rekapitulasi kehadiran lengkap dan tombol cetak PDF resmi format kop surat dapat dibuka di Rekap Absensi.
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => handleTabChange("rekap-absensi")}
-                    className="max-lg:min-h-10 px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white font-semibold text-xs uppercase tracking-wider shrink-0 transition-colors flex items-center gap-1 cursor-pointer"
-                  >
-                    <span>Buka Rekap Absensi</span>
-                    <CaretRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                {/* di desktop ringkasan pindah ke kolom kanan scanner, selama scanner tampil */}
+                <div className={activeKegiatan && kegiatanList.length > 0 ? "lg:hidden" : undefined}>{ringkasanPresensi(false)}</div>
 
               </div>
             )}
@@ -2956,6 +3045,7 @@ export default function DashboardPage() {
                   onOpenTambahModal={() => setIsTambahKegiatanModalOpen(true)}
                   onDeleteKegiatan={handleDeleteKegiatan}
                   onDeleteAbsensiLog={handleDeleteSingleAbsensiLog}
+                  onSimpanAbsensiManual={handleSimpanAbsensiManual}
                   onResetAllAbsensiLogs={handleResetAllAbsensiLogs}
                   pengurusList={studentPengurusList}
                 />
@@ -2975,8 +3065,8 @@ export default function DashboardPage() {
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-mono text-slate-700 dark:text-slate-300 bg-[#00296E]/5 dark:bg-white/5 px-2.5 py-1.5 border border-[#00296E]/15 dark:border-white/10">
+                  <div className="flex flex-wrap items-center gap-2 max-lg:grid max-lg:grid-cols-[2.75rem_minmax(0,1fr)] max-lg:w-full">
+                    <span className="text-xs font-mono text-slate-700 dark:text-slate-300 bg-[#00296E]/5 dark:bg-white/5 px-2.5 py-1.5 border border-[#00296E]/15 dark:border-white/10 max-lg:col-span-2 max-lg:text-center">
                       TOTAL: <strong className="text-[#00296E] dark:text-white">{pengurusList.length} ANGGOTA</strong>
                     </span>
 
@@ -2997,7 +3087,7 @@ export default function DashboardPage() {
                     <button
                       type="button"
                       onClick={handleOpenTambahPengurus}
-                      className="max-lg:min-h-10 px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer"
+                      className="max-lg:min-h-10 max-lg:justify-center px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer"
                     >
                       <UserPlus className="w-3.5 h-3.5 text-sky-300" />
                       <span>+ Tambah Anggota</span>
