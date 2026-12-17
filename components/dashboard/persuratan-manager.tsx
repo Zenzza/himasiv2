@@ -81,7 +81,7 @@ export default function PersuratanManager({
   const [isLoading, setIsLoading] = useState(true);
   const [nextNomorData, setNextNomorData] = useState<{ nomor_urut: number; nomor_surat: string }>({
     nomor_urut: 15,
-    nomor_surat: "015/UND/HIMASI/XI/2026",
+    nomor_surat: "015/SU/HIMASI/XI/2026",
   });
 
   // Tab & Filter
@@ -97,7 +97,7 @@ export default function PersuratanManager({
   const [suratToDelete, setSuratToDelete] = useState<SuratArsipItem | null>(null);
 
   // Form State: Buat Surat Keluar
-  const [keluarKodeJenis, setKeluarKodeJenis] = useState<KodeJenisSurat>("UND");
+  const [keluarKodeJenis, setKeluarKodeJenis] = useState<KodeJenisSurat>("SU");
   const [keluarPerihal, setKeluarPerihal] = useState("");
   const [keluarTujuan, setKeluarTujuan] = useState("");
   const [keluarTanggal, setKeluarTanggal] = useState(new Date().toISOString().slice(0, 10));
@@ -108,7 +108,7 @@ export default function PersuratanManager({
   const [masukPengirim, setMasukPengirim] = useState("");
   const [masukNomorAsal, setMasukNomorAsal] = useState("");
   const [masukPerihal, setMasukPerihal] = useState("");
-  const [masukKodeJenis, setMasukKodeJenis] = useState<KodeJenisSurat>("UND");
+  const [masukKodeJenis, setMasukKodeJenis] = useState<KodeJenisSurat>("SU");
   const [masukTanggalSurat, setMasukTanggalSurat] = useState(new Date().toISOString().slice(0, 10));
   const [masukTanggalDiterima, setMasukTanggalDiterima] = useState(new Date().toISOString().slice(0, 10));
   const [masukStatus, setMasukStatus] = useState<StatusSuratMasuk>("belum_disposisi");
@@ -145,7 +145,7 @@ export default function PersuratanManager({
       const items = await getDaftarSurat();
       setSuratList(items);
 
-      const next = await getNextNomorUrut("UND", new Date().toISOString());
+      const next = await getNextNomorUrut("SU", new Date().toISOString());
       setNextNomorData(next);
     } catch (err) {
       console.error("[persuratan] Gagal memuat data persuratan:", err);

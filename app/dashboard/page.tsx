@@ -174,6 +174,7 @@ const RekapAbsensiView = dynamic(() => import("@/components/absensi/rekap-absens
   loading: TabLoadingFallback,
 });
 import { getAuditLogs, recordAuditLog } from "@/lib/supabase/audit-log";
+import { labelBulan, mulaiIuranBaru } from "@/lib/utils/kas";
 import type { AuditLogItem } from "@/lib/types/audit-log";
 import {
   type UserRole,
@@ -734,6 +735,9 @@ export default function DashboardPage() {
   const [formPengurusImage, setFormPengurusImage] = useState<string>(FOTO_DEFAULT);
   const [formPengurusToken, setFormPengurusToken] = useState("");
   const [formPengurusUrutan, setFormPengurusUrutan] = useState<number>(0);
+  const [formPengurusKeanggotaan, setFormPengurusKeanggotaan] = useState<"" | "lama" | "baru">("");
+  const [pengurusToToggle, setPengurusToToggle] = useState<PengurusMember | null>(null);
+  const [tampilkanDemisioner, setTampilkanDemisioner] = useState(false);
   const [savingPengurus, setSavingPengurus] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -1037,6 +1041,8 @@ export default function DashboardPage() {
           image: row.foto_url || row.image || FOTO_DEFAULT,
           email: row.email || `${row.nim}@mahasiswa.atmaluhur.ac.id`,
           urutan: row.urutan != null ? Number(row.urutan) : undefined,
+          keanggotaan: row.keanggotaan === "baru" ? ("baru" as const) : ("lama" as const),
+          aktif: row.is_active !== false,
         }));
       } else if (!error && (!data || data.length === 0)) {
         // Menulis data pengurus bawaan ke database bila tabel kosong
@@ -1446,6 +1452,7 @@ export default function DashboardPage() {
     setFormPengurusImage(FOTO_DEFAULT);
     setFormPengurusToken("");
     setFormPengurusUrutan(0);
+    setFormPengurusKeanggotaan("");
     setIsPengurusModalOpen(true);
   };
 
@@ -1459,6 +1466,7 @@ export default function DashboardPage() {
     setFormPengurusImage(member.image || FOTO_DEFAULT);
     setFormPengurusToken(member.qrToken || generateQrToken(member.nim));
     setFormPengurusUrutan(member.urutan != null ? member.urutan : 0);
+    setFormPengurusKeanggotaan(member.keanggotaan ?? "lama");
     setIsPengurusModalOpen(true);
   };
 
@@ -1578,6 +1586,11 @@ export default function DashboardPage() {
     const cleanImage = formPengurusImage.trim() || FOTO_DEFAULT;
     const cleanToken = formPengurusToken.trim() || generateQrToken(cleanNim);
     const cleanUrutan = formPengurusUrutan > 0 ? formPengurusUrutan : undefined;
+    const pilihStatus = cleanDivisi === "PEMBINA" ? "lama" : formPengurusKeanggotaan;
+    if (!pilihStatus) {
+      showToast("Pilih status keanggotaan: anggota lama atau anggota baru.");
+      return;
+    }
 
     const duplicate = pengurusList.some(
       (p) =>
@@ -1602,6 +1615,7 @@ export default function DashboardPage() {
         image: cleanImage,
         qrToken: cleanToken,
         urutan: cleanUrutan,
+        keanggotaan: pilihStatus,
       };
 
       const updatedList = sortPengurusMembers(
@@ -1627,6 +1641,10 @@ export default function DashboardPage() {
         };
         if (cleanUrutan !== undefined) {
           updatePayload.urutan = cleanUrutan;
+        }
+        // hanya dikirim bila berubah: database menolak anggota lama dijadikan baru
+        if (pilihStatus !== (editingPengurus.keanggotaan ?? "lama")) {
+          updatePayload.keanggotaan = pilihStatus;
         }
 
         const query = isUuid
@@ -1674,6 +1692,7 @@ export default function DashboardPage() {
           email: cleanEmail,
           foto_url: cleanImage,
           qr_token: cleanToken,
+          keanggotaan: pilihStatus,
         };
         if (cleanUrutan !== undefined) {
           insertPayload.urutan = cleanUrutan;
@@ -1700,6 +1719,11 @@ export default function DashboardPage() {
         } else if (error) {
           console.warn("Supabase insert pengurus error:", error);
           showToast(`Error database: ${error.message}`);
+          // tanpa SQL 20261217 anggota tidak tersimpan; jangan tampilkan seolah berhasil
+          if (error.message?.includes("keanggotaan")) {
+            setSavingPengurus(false);
+            return;
+          }
         }
       } catch (err) {
         console.warn("Supabase insert pengurus error:", err);
@@ -1715,6 +1739,8 @@ export default function DashboardPage() {
         image: cleanImage,
         qrToken: cleanToken,
         urutan: cleanUrutan,
+        keanggotaan: pilihStatus,
+        aktif: true,
       };
 
       setPengurusList(sortPengurusMembers([newMember, ...pengurusList]));
@@ -1725,7 +1751,7 @@ export default function DashboardPage() {
         pengurus_nama: currentUserName,
         pengurus_role: currentUserRole,
         status: "berhasil",
-        detail: `Jabatan: ${cleanJabatan}, Divisi: ${cleanDivisi}, Email: ${cleanEmail}`,
+        detail: `Jabatan: ${cleanJabatan}, Divisi: ${cleanDivisi}, Email: ${cleanEmail}, Status: ${pilihStatus}`,
       }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log create pengurus:", err));
 
       if (isDbSaved) {
@@ -1737,6 +1763,30 @@ export default function DashboardPage() {
 
     setSavingPengurus(false);
     setIsPengurusModalOpen(false);
+  };
+
+  const handleKonfirmasiToggleAktif = async () => {
+    const member = pengurusToToggle;
+    if (!member) return;
+    const aktifBaru = member.aktif === false;
+    setSavingPengurus(true);
+    const { error } = await supabase.from("pengurus").update({ is_active: aktifBaru }).eq("id", member.id);
+    setSavingPengurus(false);
+    if (error) {
+      showToast(`Gagal ${aktifBaru ? "mengaktifkan" : "menonaktifkan"} anggota: ${error.message}`);
+      return;
+    }
+    setPengurusList((daftar) => daftar.map((p) => (p.id === member.id ? { ...p, aktif: aktifBaru } : p)));
+    setPengurusToToggle(null);
+    showToast(`${member.nama} ${aktifBaru ? "diaktifkan kembali" : "dinonaktifkan (demisioner)"}.`);
+    recordAuditLog({
+      modul: "kartu-qr",
+      aksi: `${aktifBaru ? "Mengaktifkan kembali" : "Menonaktifkan (demisioner)"} anggota: ${member.nama} (${member.nim})`,
+      pengurus_nama: currentUserName,
+      pengurus_role: currentUserRole,
+      status: "berhasil",
+      detail: `Divisi: ${member.divisi}, Jabatan: ${member.jabatan}`,
+    }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log status anggota:", err));
   };
 
   const handleRequestDeletePengurus = (member: PengurusMember) => {
@@ -1997,9 +2047,12 @@ export default function DashboardPage() {
     [pengurusList]
   );
 
+  const scanPengurusList = useMemo(() => studentPengurusList.filter((p) => p.aktif !== false), [studentPengurusList]);
+
   const filteredPengurusCards = useMemo(() => {
     return sortPengurusMembers(
       pengurusList.filter((p) => {
+        if (p.aktif === false && !tampilkanDemisioner) return false;
         const matchDivisi =
           divisiFilterCard === "SEMUA" || p.divisi === divisiFilterCard;
         const matchSearch =
@@ -2009,7 +2062,7 @@ export default function DashboardPage() {
         return matchDivisi && matchSearch;
       })
     );
-  }, [pengurusList, divisiFilterCard, searchPengurus]);
+  }, [pengurusList, divisiFilterCard, searchPengurus, tampilkanDemisioner]);
 
   const countBaru = aspirasiList.filter((a) => a.status === "baru").length;
   const currentLogs = activeKegiatan
@@ -2858,7 +2911,7 @@ export default function DashboardPage() {
                       kegiatanTanggal={formatTanggalIndo(activeKegiatan.tanggal)}
                       kegiatanJam={activeKegiatan.jam}
                       onAttendanceSuccess={handleAttendanceSuccess}
-                      pengurusList={pengurusDariDatabase ? studentPengurusList : []}
+                      pengurusList={pengurusDariDatabase ? scanPengurusList : []}
                       currentUserName={currentUserName}
                       currentUserRole={currentUserRole}
                     />
@@ -2981,6 +3034,11 @@ export default function DashboardPage() {
                       </button>
                     ))}
                   </FilterChipsRow>
+
+                  <label className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer max-lg:min-h-10">
+                    <input type="checkbox" checked={tampilkanDemisioner} onChange={(e) => setTampilkanDemisioner(e.target.checked)} />
+                    Tampilkan demisioner
+                  </label>
                 </div>
 
                 {filteredPengurusCards.length === 0 ? (
@@ -3004,7 +3062,7 @@ export default function DashboardPage() {
                     {filteredPengurusCards.map((member) => (
                       <div
                         key={member.id}
-                        className="bg-white dark:bg-[#001438] border border-[#00296E]/15 dark:border-white/10 p-4 shadow-none hover:border-[#00296E] dark:hover:border-[#38BDF8] transition-all flex flex-col justify-between group rounded-none"
+                        className={`bg-white dark:bg-[#001438] border border-[#00296E]/15 dark:border-white/10 p-4 shadow-none hover:border-[#00296E] dark:hover:border-[#38BDF8] transition-all flex flex-col justify-between group rounded-none ${member.aktif === false ? "opacity-70" : ""}`}
                       >
                         <div>
                           <div className="flex items-center gap-3">
@@ -3022,6 +3080,12 @@ export default function DashboardPage() {
                               <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-[#00296E]/5 dark:bg-white/5 text-[#00296E] dark:text-[#38BDF8]">
                                 {member.divisi}
                               </span>
+                              {member.keanggotaan === "baru" && (
+                                <span className="ml-1 text-[10px] font-semibold px-1.5 py-0.5 border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300">Baru</span>
+                              )}
+                              {member.aktif === false && (
+                                <span className="ml-1 text-[10px] font-semibold px-1.5 py-0.5 border border-slate-400/40 bg-slate-500/10 text-slate-600 dark:text-slate-300">Demisioner</span>
+                              )}
                               <h4 className="text-xs font-semibold text-slate-900 dark:text-white truncate mt-1">
                                 {member.nama}
                               </h4>
@@ -3055,6 +3119,16 @@ export default function DashboardPage() {
                               <NotePencil className="w-3 h-3 text-slate-500 dark:text-slate-400" />
                               <span>Edit</span>
                             </button>
+
+                            {member.divisi !== "PEMBINA" && (
+                              <button
+                                type="button"
+                                onClick={() => setPengurusToToggle(member)}
+                                className="max-lg:min-h-10 py-1.5 px-2 rounded-none bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-[11px] font-semibold uppercase tracking-wider transition-colors flex items-center justify-center cursor-pointer border border-[#00296E]/20 dark:border-white/20"
+                              >
+                                {member.aktif === false ? "Aktifkan" : "Nonaktifkan"}
+                              </button>
+                            )}
 
                             <button
                               type="button"
@@ -3909,6 +3983,49 @@ export default function DashboardPage() {
       </DashboardModal>
 
       <DashboardModal
+        open={pengurusToToggle !== null}
+        onClose={() => setPengurusToToggle(null)}
+        title={pengurusToToggle?.aktif === false ? "Aktifkan anggota ini?" : "Nonaktifkan anggota ini?"}
+        variant="konfirmasi"
+        size="md"
+        busy={savingPengurus}
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setPengurusToToggle(null)}
+              disabled={savingPengurus}
+              className="px-3 py-2 text-xs font-semibold uppercase tracking-wider border border-[#00296E]/20 dark:border-white/20 text-[#00296E] dark:text-[#38BDF8] hover:bg-slate-100 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={handleKonfirmasiToggleAktif}
+              disabled={savingPengurus}
+              className="px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white bg-[#00296E] hover:bg-[#001f54] cursor-pointer disabled:opacity-50"
+            >
+              {pengurusToToggle?.aktif === false ? "Ya, aktifkan" : "Ya, nonaktifkan"}
+            </button>
+          </>
+        }
+      >
+        {pengurusToToggle && (
+          <div className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed space-y-2">
+            <p className="font-semibold text-slate-800 dark:text-slate-100">{pengurusToToggle.nama}</p>
+            {pengurusToToggle.aktif === false ? (
+              <p>Anggota kembali bisa discan untuk presensi dan iuran ditagih lagi. Anggota lama tampil lagi di Profil publik.</p>
+            ) : (
+              <p>
+                Anggota tidak tampil di Profil publik dan tidak bisa discan untuk presensi. Tagihan iuran berhenti sejak bulan ini,
+                tunggakan sebelumnya tetap dan masih bisa dilunasi. Data presensi dan pembayaran tidak dihapus.
+              </p>
+            )}
+          </div>
+        )}
+      </DashboardModal>
+
+      <DashboardModal
         open={isPengurusModalOpen}
         onClose={() => setIsPengurusModalOpen(false)}
         busy={savingPengurus}
@@ -4045,6 +4162,48 @@ export default function DashboardPage() {
                   />
                 </div>
               </div>
+
+              {formPengurusDivisi !== "PEMBINA" && (
+                <fieldset>
+                  <legend className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                    Status keanggotaan <span className="text-rose-500">*</span>
+                  </legend>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {(
+                      [
+                        ["lama", "Anggota lama", "Tampil di Profil publik. Iuran ditagih sejak awal periode."],
+                        [
+                          "baru",
+                          "Anggota baru",
+                          editingPengurus
+                            ? "Tidak tampil di Profil publik. Iuran mulai awal tahun sesuai tanggal input."
+                            : `Tidak tampil di Profil publik. Iuran mulai ${labelBulan(mulaiIuranBaru())}.`,
+                        ],
+                      ] as const
+                    ).map(([nilai, judul, keterangan]) => (
+                      <label
+                        key={nilai}
+                        className="flex items-start gap-2 p-3 border border-[#00296E]/20 dark:border-white/15 cursor-pointer has-[:checked]:border-[#00296E] dark:has-[:checked]:border-[#38BDF8] has-[:checked]:bg-[#00296E]/5 has-[:disabled]:opacity-50 has-[:disabled]:cursor-not-allowed"
+                      >
+                        <input
+                          type="radio"
+                          name="keanggotaan"
+                          value={nilai}
+                          required
+                          checked={formPengurusKeanggotaan === nilai}
+                          disabled={nilai === "baru" && !!editingPengurus && editingPengurus.keanggotaan !== "baru"}
+                          onChange={() => setFormPengurusKeanggotaan(nilai)}
+                          className="mt-0.5"
+                        />
+                        <span>
+                          <span className="block text-xs font-semibold text-slate-800 dark:text-slate-100">{judul}</span>
+                          <span className="block text-[11px] text-slate-500 dark:text-slate-400">{keterangan}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">

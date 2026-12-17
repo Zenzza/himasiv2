@@ -23,7 +23,7 @@ const EKSTENSI: Record<string, string> = {
 type Galat = { code?: string; message: string };
 
 // Migrasi belum dijalankan: jangan tampil seperti data kosong
-const belumAda = (e: Galat) => ["42P01", "42883", "PGRST202", "PGRST205"].includes(e.code ?? "");
+const belumAda = (e: Galat) => ["42P01", "42883", "42703", "PGRST202", "PGRST205"].includes(e.code ?? "");
 const jadiGalat = (e: Galat) => new Error(belumAda(e) ? SQL_BELUM_ADA : e.message);
 
 /** PostgREST memotong di 1000 baris; saldo butuh semua. */
@@ -59,7 +59,7 @@ export async function ambilKas(): Promise<DataKas> {
     ),
     semua<KasIuran>((d, s) => supabase.from("kas_iuran").select("*").order("periode").order("id").range(d, s)),
     supabase.from("kas_pengaturan").select("*").maybeSingle(),
-    supabase.from("pengurus").select("id, nim, nama, divisi, jabatan, created_at, is_active").order("nama"),
+    supabase.from("pengurus").select("id, nim, nama, divisi, jabatan, created_at, is_active, keanggotaan, mulai_iuran, nonaktif_pada").order("nama"),
   ]);
   if (pengaturan.error) throw jadiGalat(pengaturan.error);
   if (anggota.error) throw jadiGalat(anggota.error);
@@ -70,9 +70,16 @@ export async function ambilKas(): Promise<DataKas> {
     pengaturan: pengaturan.data
       ? { nominal_iuran: pengaturan.data.nominal_iuran, mulai_periode: String(pengaturan.data.mulai_periode).slice(0, 7), dibuat_pada: String(pengaturan.data.dibuat_pada), bulan_libur: (pengaturan.data.bulan_libur ?? []) as number[] }
       : null,
-    anggota: (anggota.data ?? []).filter(
-      (a) => a.is_active !== false && String(a.divisi ?? "").trim().toUpperCase() !== "PEMBINA"
-    ) as AnggotaKas[],
+    // demisioner tetap ikut: mereka masih wajib melunasi iuran
+    anggota: (anggota.data ?? [])
+      .filter((a) => String(a.divisi ?? "").trim().toUpperCase() !== "PEMBINA")
+      .map((a) => ({
+        ...a,
+        is_active: a.is_active !== false,
+        keanggotaan: a.keanggotaan === "baru" ? "baru" : "lama",
+        mulai_iuran: a.mulai_iuran ? String(a.mulai_iuran).slice(0, 7) : null,
+        nonaktif_pada: a.nonaktif_pada ?? null,
+      })) as AnggotaKas[],
   };
 }
 
@@ -147,7 +154,8 @@ export async function imporTransaksi(baris: BarisTransaksi[]): Promise<{ tersimp
 
 export type IuranSaya =
   | { status: "belum_tertaut" | "tidak_ditagih" | "belum_diatur" }
-  | { status: "ok"; nominal: number; mulai: string; lunas: string[]; libur?: number[] };
+  | { status: "belum_mulai"; mulai: string }
+  | { status: "ok"; nominal: number; mulai: string; akhir?: string | null; lunas: string[]; libur?: number[] };
 
 /** null bila migrasi belum diterapkan. */
 export async function ambilIuranSaya(): Promise<IuranSaya | null> {

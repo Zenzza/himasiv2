@@ -21,7 +21,7 @@ export default function IuranSaya() {
 
   if (!galat && (!data || data.status === "belum_diatur" || data.status === "tidak_ditagih")) return null;
 
-  const nunggak = data?.status === "ok" ? tunggakan(data.mulai, data.lunas, tanggalHariIni().slice(0, 7), data.libur) : [];
+  const nunggak = data?.status === "ok" ? tunggakan(data.mulai, data.lunas, tanggalHariIni().slice(0, 7), data.libur, data.akhir) : [];
 
   return (
     <section aria-labelledby="iuran-saya" className="bg-white dark:bg-[#001438] border border-[#00296E]/15 dark:border-white/10 p-4 sm:p-5 space-y-3">
@@ -32,6 +32,10 @@ export default function IuranSaya() {
       {galat && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">Iuran tidak bisa dimuat: {galat}</p>}
       {data?.status === "belum_tertaut" && (
         <p className="text-xs text-slate-500 dark:text-slate-400">Akun belum tertaut ke data pengurus, jadi iuran Anda belum bisa ditampilkan.</p>
+      )}
+
+      {data?.status === "belum_mulai" && (
+        <p className="text-xs text-slate-500 dark:text-slate-400">Iuran Anda mulai ditagih {labelBulan(data.mulai)}.</p>
       )}
 
       {data?.status === "ok" && (

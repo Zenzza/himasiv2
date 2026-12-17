@@ -581,7 +581,7 @@ export default function Home() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 items-stretch">
             
             {/* Kolom Kiri: Header 'HIMASI dalam Angka' */}
-            <ScrollReveal direction="up" className="sm:col-span-2 lg:col-span-1 flex flex-col justify-center py-2 pr-2">
+            <ScrollReveal direction="up" className="md:col-span-2 lg:col-span-1 flex flex-col justify-center py-2 pr-2">
               <div className="flex items-center gap-2 text-4xl font-extrabold text-[#00296E] uppercase">
                 <span>HIMASI</span>
               </div>

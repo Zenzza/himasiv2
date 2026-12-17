@@ -6,15 +6,33 @@
 export type JenisSurat = "keluar" | "masuk";
 
 export type KodeJenisSurat =
-  | "UND"
-  | "PRM"
-  | "PDN"
-  | "DSP"
-  | "PKS"
-  | "KPT"
-  | "KTR"
-  | "PBM"
+  | "SU"
+  | "SPp"
+  | "SPm"
+  | "SM"
+  | "MoU"
+  | "SK"
+  | "SKt"
+  | "SPb"
+  | "ST"
   | "LAIN";
+
+/** Kode sebelum penggantian; surat lama di database masih memakainya. Penulisan huruf besar-kecil kode baru harus dijaga. */
+export const KODE_SURAT_LAMA: Record<string, KodeJenisSurat> = {
+  UND: "SU",
+  PRM: "SPp",
+  PDN: "SPm",
+  DSP: "SM",
+  PKS: "MoU",
+  KPT: "SK",
+  KTR: "SKt",
+  PBM: "SPb",
+};
+
+export function kodeSuratBaru(kode?: string | null): KodeJenisSurat {
+  const k = (kode || "").trim();
+  return KODE_SURAT_LAMA[k.toUpperCase()] ?? ((k || "SU") as KodeJenisSurat);
+}
 
 export type StatusSuratKeluar = "draft" | "menunggu_ttd" | "terkirim";
 
@@ -77,37 +95,41 @@ export interface KlasifikasiJenisSurat {
 }
 
 export const KODE_JENIS_SURAT_MAP: Record<KodeJenisSurat, { label: string; deskripsi: string }> = {
-  UND: {
+  SU: {
     label: "Undangan",
     deskripsi: "Undangan Rapat Pleno, Musyawarah Besar",
   },
-  PRM: {
+  SPp: {
     label: "Peminjaman Ruang",
     deskripsi: "Peminjaman Aula Kampus, Lab Komputer, Sarpras",
   },
-  PDN: {
+  SPm: {
     label: "Permohonan Dana",
     deskripsi: "Pengajuan Dana Delegasi Lomba, Bantuan Ormawa",
   },
-  DSP: {
+  SM: {
     label: "Dispensasi",
     deskripsi: "Permohonan izin perkuliahan panitia & delegasi lomba",
   },
-  PKS: {
+  MoU: {
     label: "Kerjasama / Kemitraan",
     deskripsi: "MoU/MoA dengan instansi luar, sponsor acara",
   },
-  KPT: {
+  SK: {
     label: "Keputusan (SK)",
     deskripsi: "Surat Keputusan Kepanitiaan, Reshuffle Pengurus",
   },
-  KTR: {
+  SKt: {
     label: "Keterangan",
     deskripsi: "Surat Keterangan Aktif Organisasi bagi Pengurus",
   },
-  PBM: {
+  SPb: {
     label: "Pemberitahuan",
     deskripsi: "Pemberitahuan Izin Kegiatan ke Prodi/Rektorat",
+  },
+  ST: {
+    label: "Surat Tugas",
+    deskripsi: "Penugasan pengurus atau delegasi untuk kegiatan",
   },
   LAIN: {
     label: "Lainnya",
@@ -134,16 +156,16 @@ export const DEFAULT_SURAT_LIST: SuratArsipItem[] = [
   {
     id: "surat-014",
     jenis_surat: "keluar",
-    kode_jenis: "UND",
+    kode_jenis: "SU",
     nomor_urut: 14,
-    nomor_surat: "014/UND/HIMASI/XI/2026",
+    nomor_surat: "014/SU/HIMASI/XI/2026",
     perihal: "Undangan Rapat Pleno Evaluasi Program Kerja Tengah Periode",
     kategori_label: "Undangan",
     tujuan_pengirim: "Seluruh BPH & Anggota HIMASI",
     tanggal_surat: "2026-11-04",
     status: "menunggu_ttd",
     file_url: "/documents/surat-014-undangan-pleno.pdf",
-    file_name: "014-UND-HIMASI-XI-2026.pdf",
+    file_name: "014-SU-HIMASI-XI-2026.pdf",
     file_size: "245 KB",
     catatan_disposisi: null,
     konten_kop: {
@@ -158,16 +180,16 @@ export const DEFAULT_SURAT_LIST: SuratArsipItem[] = [
   {
     id: "surat-013",
     jenis_surat: "keluar",
-    kode_jenis: "PRM",
+    kode_jenis: "SPp",
     nomor_urut: 13,
-    nomor_surat: "013/PRM/HIMASI/X/2026",
+    nomor_surat: "013/SPp/HIMASI/X/2026",
     perihal: "Permohonan Peminjaman Aula Kampus & Laboratorium Komputer",
     kategori_label: "Peminjaman Ruang",
     tujuan_pengirim: "Bagian Sarana & Prasarana ISB Atma Luhur",
     tanggal_surat: "2026-10-30",
     status: "menunggu_ttd",
     file_url: "/documents/surat-013-peminjaman-aula.pdf",
-    file_name: "013-PRM-HIMASI-X-2026.pdf",
+    file_name: "013-SPp-HIMASI-X-2026.pdf",
     file_size: "310 KB",
     catatan_disposisi: null,
     konten_kop: {
@@ -182,16 +204,16 @@ export const DEFAULT_SURAT_LIST: SuratArsipItem[] = [
   {
     id: "surat-012",
     jenis_surat: "keluar",
-    kode_jenis: "PDN",
+    kode_jenis: "SPm",
     nomor_urut: 12,
-    nomor_surat: "012/PDN/HIMASI/X/2026",
+    nomor_surat: "012/SPm/HIMASI/X/2026",
     perihal: "Permohonan Bantuan Dana Delegasi Kompetisi UI/UX Nasional",
     kategori_label: "Permohonan Dana",
     tujuan_pengirim: "Wakil Rektor III Bidang Kemahasiswaan & Kerjasama",
     tanggal_surat: "2026-10-28",
     status: "menunggu_ttd",
     file_url: "/documents/surat-012-permohonan-dana.pdf",
-    file_name: "012-PDN-HIMASI-X-2026.pdf",
+    file_name: "012-SPm-HIMASI-X-2026.pdf",
     file_size: "415 KB",
     catatan_disposisi: null,
     konten_kop: {
@@ -204,16 +226,16 @@ export const DEFAULT_SURAT_LIST: SuratArsipItem[] = [
   {
     id: "surat-011",
     jenis_surat: "keluar",
-    kode_jenis: "DSP",
+    kode_jenis: "SM",
     nomor_urut: 11,
-    nomor_surat: "011/DSP/HIMASI/X/2026",
+    nomor_surat: "011/SM/HIMASI/X/2026",
     perihal: "Permohonan Dispensasi Perkuliahan Panitia HIMASI Fest 2026",
     kategori_label: "Dispensasi",
     tujuan_pengirim: "Ketua Program Studi Sistem Informasi ISB Atma Luhur",
     tanggal_surat: "2026-10-21",
     status: "terkirim",
     file_url: "/documents/surat-011-dispensasi-panitia.pdf",
-    file_name: "011-DSP-HIMASI-X-2026.pdf",
+    file_name: "011-SM-HIMASI-X-2026.pdf",
     file_size: "190 KB",
     catatan_disposisi: null,
     konten_kop: {
@@ -226,7 +248,7 @@ export const DEFAULT_SURAT_LIST: SuratArsipItem[] = [
   {
     id: "surat-draft-1",
     jenis_surat: "keluar",
-    kode_jenis: "UND",
+    kode_jenis: "SU",
     nomor_urut: null,
     nomor_surat: "—",
     perihal: "Permohonan Narasumber Seminar Nasional Cyber Security",
@@ -254,7 +276,7 @@ export const DEFAULT_SURAT_MASUK_LIST: SuratArsipItem[] = [
   {
     id: "surat-in-001",
     jenis_surat: "masuk",
-    kode_jenis: "UND",
+    kode_jenis: "SU",
     nomor_urut: null,
     nomor_surat: "045/BEM-ISBAL/E/X/2026",
     perihal: "Undangan Menghadiri Pembukaan Pekan Olahraga & Seni Mahasiswa",
@@ -273,7 +295,7 @@ export const DEFAULT_SURAT_MASUK_LIST: SuratArsipItem[] = [
   {
     id: "surat-in-002",
     jenis_surat: "masuk",
-    kode_jenis: "PBM",
+    kode_jenis: "SPb",
     nomor_urut: null,
     nomor_surat: "112/LPPM-AL/PBM/XI/2026",
     perihal: "Pemberitahuan Sosialisasi Program Kreativitas Mahasiswa (PKM) 2027",

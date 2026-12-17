@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { GearSix, UploadSimple } from "@phosphor-icons/react";
 import {
+  akhirTagih,
   bulanLibur,
   daftarBulan,
   formatRupiah,
@@ -16,6 +17,8 @@ import {
 } from "@/lib/utils/kas";
 import { KELAS_INPUT, KELAS_KOTAK, KELAS_TD, KELAS_TH, KELAS_TOMBOL, KELAS_TOMBOL_UTAMA } from "./gaya";
 import TabelLaporan from "./tabel-laporan";
+
+const LENCANA = "ml-2 px-1.5 py-0.5 text-[10px] font-sans font-semibold border border-slate-300 dark:border-white/20 text-slate-600 dark:text-slate-300";
 
 interface Props {
   anggota: AnggotaKas[];
@@ -53,12 +56,14 @@ export default function IuranTab({ anggota, iuran, pengaturan, onAtur, onImpor, 
     .filter((a) => `${a.nama} ${a.nim}`.toLowerCase().includes(cari.trim().toLowerCase()))
     .map((a) => {
       const milik = iuran.filter((i) => i.pengurus_id === a.id && !i.batal);
-      const mulai = mulaiAnggota(pengaturan, a.created_at);
+      const mulai = mulaiAnggota(pengaturan, a);
+      const akhir = akhirTagih(a);
       return {
         a,
         mulai,
+        akhir,
         lunas: new Map(milik.map((i) => [i.periode, i])),
-        nunggak: tunggakan(mulai, milik.map((i) => i.periode), bulanIni, pengaturan.bulan_libur),
+        nunggak: tunggakan(mulai, milik.map((i) => i.periode), bulanIni, pengaturan.bulan_libur, akhir),
       };
     });
 
@@ -70,9 +75,16 @@ export default function IuranTab({ anggota, iuran, pengaturan, onAtur, onImpor, 
       );
     }
     if (bulanLibur(bulan, pengaturan.bulan_libur)) return <span className="text-[10px] font-mono text-slate-400" title="Libur iuran">L</span>;
-    if (bulan >= b.mulai && bulan <= bulanIni) return <span className="font-bold text-rose-500" title="Belum dibayar">✗</span>;
+    if (bulan >= b.mulai && bulan <= bulanIni && (!b.akhir || bulan <= b.akhir)) return <span className="font-bold text-rose-500" title="Belum dibayar">✗</span>;
     return <span className="text-slate-300 dark:text-slate-600">·</span>;
   };
+
+  const lencana = (b: (typeof baris)[number]) => (
+    <>
+      {b.a.keanggotaan === "baru" && <span className={LENCANA}>Baru, mulai {labelBulan(b.mulai)}</span>}
+      {!b.a.is_active && <span className={LENCANA}>Demisioner</span>}
+    </>
+  );
 
   const ringkas = (b: (typeof baris)[number]) =>
     b.nunggak.length ? (
@@ -119,7 +131,7 @@ export default function IuranTab({ anggota, iuran, pengaturan, onAtur, onImpor, 
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-bold text-xs text-slate-800 dark:text-slate-200 break-words">{b.a.nama}</p>
-                <p className="text-[11px] font-mono text-slate-500">{b.a.nim}</p>
+                <p className="text-[11px] font-mono text-slate-500">{b.a.nim}{lencana(b)}</p>
                 <p className="text-[11px] mt-1">Tunggakan: {ringkas(b)}</p>
               </div>
               <button type="button" onClick={() => onBayar(b.a)} className={KELAS_TOMBOL}>Bayar</button>
@@ -153,7 +165,7 @@ export default function IuranTab({ anggota, iuran, pengaturan, onAtur, onImpor, 
               <tr key={b.a.id}>
                 <td className={KELAS_TD}>
                   <span className="font-semibold">{b.a.nama}</span>
-                  <span className="block text-[11px] font-mono text-slate-500">{b.a.nim}</span>
+                  <span className="block text-[11px] font-mono text-slate-500">{b.a.nim}{lencana(b)}</span>
                 </td>
                 {bulanTahun.map((bulan) => (
                   <td key={bulan} className={`${KELAS_TD} text-center px-1`}>{sel(b, bulan)}</td>

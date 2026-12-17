@@ -6,6 +6,7 @@ import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
 import { aturIuran, bayarIuran, batalkanKas, batalkanRiwayat, catatKas, imporRiwayat, imporTransaksi, unggahBukti } from "@/lib/supabase/kas";
 import { bacaXlsx, barisKeTsv } from "@/lib/utils/baca-xlsx";
 import {
+  akhirTagih,
   angkaDariTeks,
   bulanLibur,
   NAMA_BULAN,
@@ -259,7 +260,9 @@ export function BayarModal({
 }) {
   const bulanIni = tanggalHariIni().slice(0, 7);
   const lunas = new Set(iuran.filter((i) => i.pengurus_id === anggota.id && !i.batal).map((i) => i.periode));
-  const belum = daftarBulan(mulaiAnggota(pengaturan, anggota.created_at), geserBulan(bulanIni, 12)).filter(
+  const akhir = akhirTagih(anggota);
+  const batas = akhir && akhir < geserBulan(bulanIni, 12) ? akhir : geserBulan(bulanIni, 12);
+  const belum = daftarBulan(mulaiAnggota(pengaturan, anggota), batas).filter(
     (b) => !lunas.has(b) && !bulanLibur(b, pengaturan.bulan_libur)
   );
   // Sengaja tanpa centang awal: hanya bulan yang dipilih yang lunas
@@ -297,7 +300,7 @@ export function BayarModal({
       <fieldset>
         <legend className={KELAS_LABEL}>Bulan yang dibayar</legend>
         {belum.length === 0 ? (
-          <p className={KELAS_BANTUAN}>Semua bulan sampai 12 bulan ke depan sudah lunas.</p>
+          <p className={KELAS_BANTUAN}>{akhir ? "Semua tagihan sampai bulan terakhir sudah lunas." : "Semua bulan sampai 12 bulan ke depan sudah lunas."}</p>
         ) : (
           <div className="space-y-3 max-h-64 overflow-y-auto">
             {[...new Set(belum.map((b) => b.slice(0, 4)))].map((tahun) => {

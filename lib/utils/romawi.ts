@@ -1,7 +1,7 @@
 /**
  * Utilitas Penomoran Surat & Angka Romawi HIMASI ISB Atma Luhur
  * Format Baku Organisasi: [urut 3-digit]/HIMASI/[kode jenis]/ISB-AL/[bulan romawi]/[tahun]
- * Contoh: 014/HIMASI/UND/ISB-AL/XI/2026
+ * Contoh: 014/HIMASI/SU/ISB-AL/XI/2026
  */
 
 const ROMAWI_BULAN: readonly string[] = [
@@ -85,7 +85,8 @@ export function parseBulanTahun(tanggal: Date | string): {
 /**
  * Membentuk string nomor surat resmi HIMASI ISB Atma Luhur.
  * Formula: [nomor 3-digit]/[jenis]/HIMASI/[bulan romawi]/[tahun]
- * Contoh: generateNomorSurat(14, 'UND', '2026-11-04') => "014/UND/HIMASI/XI/2026"
+ * Contoh: generateNomorSurat(14, 'SPp', '2026-11-04') => "014/SPp/HIMASI/XI/2026"
+ * Huruf besar-kecil kode dipertahankan (SPp, MoU, SKt).
  */
 export function generateNomorSurat(
   urut: number,
@@ -94,7 +95,7 @@ export function generateNomorSurat(
 ): string {
   const safeUrut = (!urut || isNaN(urut) || urut < 1) ? 1 : Math.floor(urut);
   const paddedUrut = String(safeUrut).padStart(3, "0");
-  const cleanKode = (kodeJenis || "UND").trim().toUpperCase();
+  const cleanKode = (kodeJenis || "SU").trim();
   const { tahun, bulanRomawi } = parseBulanTahun(tanggal);
 
   return `${paddedUrut}/${cleanKode}/HIMASI/${bulanRomawi}/${tahun}`;
@@ -102,13 +103,13 @@ export function generateNomorSurat(
 
 /**
  * Mengekstrak angka urut dari string nomor surat.
- * Mendukung format baru: "[nomor]/[jenis]/HIMASI/..." (misal: "014/UND/HIMASI/XI/2026")
+ * Mendukung format baru: "[nomor]/[jenis]/HIMASI/..." (misal: "014/SU/HIMASI/XI/2026")
  * serta format lama: "[nomor]/HIMASI/..." atau angka murni.
  *
  * Contoh:
- *   "014/UND/HIMASI/XI/2026"        => 14
- *   "014/HIMASI/UND/ISB-AL/XI/2026" => 14
- *   "001/DSP/HIMASI/I/2026"         => 1
+ *   "014/SU/HIMASI/XI/2026"         => 14
+ *   "014/HIMASI/SU/ISB-AL/XI/2026"  => 14
+ *   "001/SM/HIMASI/I/2026"          => 1
  *   "045/BEM-ISBAL/E/X/2026"        => null (Surat masuk eksternal)
  *   "—" atau "draft" atau ""        => null
  */
@@ -122,7 +123,7 @@ export function parseNomorUrut(nomorSurat?: string | null): number | null {
     return null;
   }
 
-  // Mencocokkan format baru: "014/UND/HIMASI/..."
+  // Mencocokkan format baru: "014/SU/HIMASI/..."
   const newFormatMatch = trimmed.match(/^(\d+)\/[A-Z0-9-]+\/HIMASI\//i);
   if (newFormatMatch) {
     const parsed = parseInt(newFormatMatch[1], 10);

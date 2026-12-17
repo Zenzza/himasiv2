@@ -37,7 +37,7 @@ function StoryText({ item, onShare, titleSize, excerpt = true }: { item: BeritaI
   return (
     <>
       <p className="text-xs font-semibold text-[#0094E0]">{item.category_label}</p>
-      <h3 className={`mt-1.5 font-bold text-[#00296E] leading-snug text-balance ${titleSize}`}>
+      <h3 className={`mt-1.5 font-bold text-[#00296E] leading-snug text-balance line-clamp-2 ${titleSize}`}>
         <Link href={`/berita/${item.slug}`} draggable={false} className="hover:text-[#0094E0] transition-colors">
           {item.title}
         </Link>

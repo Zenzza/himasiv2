@@ -7,6 +7,7 @@ import DashboardMetricStrip from "@/components/dashboard/ui/dashboard-metric-str
 import { recordAuditLog } from "@/lib/supabase/audit-log";
 import { ambilKas, type DataKas } from "@/lib/supabase/kas";
 import {
+  akhirTagih,
   formatRupiah,
   labelBulan,
   mulaiAnggota,
@@ -94,7 +95,7 @@ export default function KasManager({ currentUserName = "Pengurus", currentUserRo
   const totalTunggakan = data?.pengaturan
     ? data.anggota.reduce((n, a) => {
         const lunas = data.iuran.filter((i) => i.pengurus_id === a.id && !i.batal).map((i) => i.periode);
-        return n + tunggakan(mulaiAnggota(data.pengaturan!, a.created_at), lunas, bulanIni, data.pengaturan!.bulan_libur).length * data.pengaturan!.nominal_iuran;
+        return n + tunggakan(mulaiAnggota(data.pengaturan!, a), lunas, bulanIni, data.pengaturan!.bulan_libur, akhirTagih(a)).length * data.pengaturan!.nominal_iuran;
       }, 0)
     : 0;
   const adaSaldoAwal = sah.some((t) => t.kategori === "Saldo Awal");

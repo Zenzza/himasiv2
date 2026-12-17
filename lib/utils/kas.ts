@@ -46,6 +46,10 @@ export interface AnggotaKas {
   divisi: string;
   jabatan: string;
   created_at: string;
+  keanggotaan: "lama" | "baru";
+  mulai_iuran: string | null; // YYYY-MM, hanya anggota baru
+  is_active: boolean;
+  nonaktif_pada: string | null;
 }
 
 export const KATEGORI_KAS: Record<JenisKas, string[]> = {
@@ -98,18 +102,28 @@ export function labelTanggal(tanggal: string): string {
   return `${Number(tanggal.slice(8, 10))} ${labelBulan(tanggal.slice(0, 7))}`;
 }
 
-/** Anggota lama ditagih sejak bulan mulai (created_at = tanggal input), yang baru sejak bergabung. Sama dengan kas_mulai_anggota(). */
-export function mulaiAnggota(pengaturan: KasPengaturan, anggotaDibuat: string): string {
-  if (Date.parse(anggotaDibuat) <= Date.parse(pengaturan.dibuat_pada)) return pengaturan.mulai_periode;
-  const bergabung = tanggalHariIni(new Date(anggotaDibuat)).slice(0, 7);
-  return bergabung > pengaturan.mulai_periode ? bergabung : pengaturan.mulai_periode;
+/** Anggota lama sejak bulan mulai pengaturan; anggota baru sejak `mulai_iuran`. Sama dengan kas_mulai_pengurus(). */
+export function mulaiAnggota(pengaturan: KasPengaturan, a: Pick<AnggotaKas, "mulai_iuran">): string {
+  return a.mulai_iuran && a.mulai_iuran > pengaturan.mulai_periode ? a.mulai_iuran : pengaturan.mulai_periode;
+}
+
+/** Bulan terakhir ditagih; null bila masih aktif. Demisioner berhenti sejak bulan dinonaktifkan. Sama dengan kas_akhir_pengurus(). */
+export function akhirTagih(a: Pick<AnggotaKas, "is_active" | "nonaktif_pada">, sekarang: Date = new Date()): string | null {
+  if (a.is_active) return null;
+  return geserBulan(tanggalHariIni(a.nonaktif_pada ? new Date(a.nonaktif_pada) : sekarang).slice(0, 7), -1);
+}
+
+/** Bulan mulai tagih anggota baru: input Januari sampai Mei menagih Januari tahun itu, selain itu Januari tahun depan. */
+export function mulaiIuranBaru(tanggal: Date = new Date()): string {
+  const [t, b] = tanggalHariIni(tanggal).slice(0, 7).split("-").map(Number);
+  return `${b <= 5 ? t : t + 1}-01`;
 }
 
 export const bulanLibur = (bulan: string, libur: number[]) => libur.includes(Number(bulan.slice(5, 7)));
 
-export function tunggakan(mulai: string, lunas: Iterable<string>, bulanIni: string, libur: number[] = []): string[] {
+export function tunggakan(mulai: string, lunas: Iterable<string>, bulanIni: string, libur: number[] = [], akhir: string | null = null): string[] {
   const sudah = new Set(lunas);
-  return daftarBulan(mulai, bulanIni).filter((b) => !sudah.has(b) && !bulanLibur(b, libur));
+  return daftarBulan(mulai, akhir && akhir < bulanIni ? akhir : bulanIni).filter((b) => !sudah.has(b) && !bulanLibur(b, libur));
 }
 
 /** `blok`: bulan libur tanpa pembayaran, digambar menyatu. */
