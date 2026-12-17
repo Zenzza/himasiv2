@@ -191,7 +191,7 @@ export default function FormAspirasi() {
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="nama@mahasiswa.atmaluhur.ac.id"
+                      placeholder="2422500054@mahasiswa.atmaluhur.ac.id"
                       className="w-full pl-10 pr-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 bg-slate-50/80 hover:bg-white focus:bg-white text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0094E0]/40 focus:border-[#0094E0] transition-all"
                     />
                   </div>

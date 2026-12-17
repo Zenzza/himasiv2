@@ -95,10 +95,10 @@ import DashboardMetricStrip from "@/components/dashboard/ui/dashboard-metric-str
 import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
 import FilterChipsRow from "@/components/dashboard/ui/filter-chips-row";
 
-// Kelompok navigasi: sumber tunggal untuk tab atas dan judul kategori sidebar
+// Sumber tunggal kelompok navigasi: tab atas dan sidebar
 const KELOMPOK_TAB = {
   berita: ["berita", "apresiasi", "aspirasi"],
-  organisasi: ["kartu-qr", "kalender", "dokumen", "persuratan", "voting", "content-planner", "shortlink", "sertifikat"],
+  organisasi: ["kartu-qr", "kalender", "dokumen", "persuratan", "kas", "voting", "content-planner", "shortlink", "sertifikat"],
   presensi: ["absensi", "rekap-absensi"],
   sistem: ["banner", "database", "users", "audit-log"],
 } as const;
@@ -112,7 +112,7 @@ const TabLoadingFallback = () => (
   </div>
 );
 
-// Dynamic Code-Splitting untuk modul tab & pustaka berat (html5-qrcode, qrcode, dsb.)
+// Dipecah per tab agar pustaka berat (html5-qrcode, qrcode) tidak ikut dimuat di awal
 const AdminQrScanner = dynamic(() => import("@/components/absensi/admin-qr-scanner"), {
   loading: TabLoadingFallback,
   ssr: false,
@@ -145,6 +145,9 @@ const ShortlinkManager = dynamic(() => import("@/components/dashboard/shortlink-
 const SertifikatManager = dynamic(() => import("@/components/dashboard/sertifikat-manager"), {
   loading: TabLoadingFallback,
 });
+const KasManager = dynamic(() => import("@/components/dashboard/kas/kas-manager"), {
+  loading: TabLoadingFallback,
+});
 const PopupManager = dynamic(() => import("@/components/dashboard/popup-manager"), {
   loading: TabLoadingFallback,
 });
@@ -171,6 +174,7 @@ const RekapAbsensiView = dynamic(() => import("@/components/absensi/rekap-absens
   loading: TabLoadingFallback,
 });
 import { getAuditLogs, recordAuditLog } from "@/lib/supabase/audit-log";
+import { labelBulan, mulaiIuranBaru } from "@/lib/utils/kas";
 import type { AuditLogItem } from "@/lib/types/audit-log";
 import {
   type UserRole,
@@ -202,7 +206,6 @@ import {
 } from "@/lib/supabase/dokumen";
 import { FOTO_DEFAULT, pakaiFotoDefault } from "@/lib/utils/foto-default";
 
-// Tipe Data Aspirasi Supabase
 interface AspirasiItem {
   id: string;
   email: string;
@@ -213,7 +216,7 @@ interface AspirasiItem {
   created_at: string;
 }
 
-// Data Dummy Cadangan Jika Tabel Belum Dibuat di Supabase
+// Cadangan bila tabel aspirasi belum ada
 const fallbackAspirasi: AspirasiItem[] = [
   {
     id: "demo-1",
@@ -254,13 +257,14 @@ const TAB_TITLES: Record<string, { label: string; code: string }> = {
   kalender: { label: "Kalender Agenda", code: "09. KAL" },
   dokumen: { label: "Dokumen Organisasi", code: "10. DOK" },
   persuratan: { label: "Tata Persuratan", code: "11. SRT" },
-  "content-planner": { label: "Content Planner", code: "12. PLN" },
-  shortlink: { label: "Shortlink HIMASI", code: "13. LNK" },
-  banner: { label: "Hero Banner Beranda", code: "14. BNR" },
-  database: { label: "Basis Data Supabase", code: "15. DBS" },
-  users: { label: "Manajemen Pengguna", code: "16. USR" },
-  "audit-log": { label: "Audit Log Aktivitas", code: "17. LOG" },
-  sertifikat: { label: "Sertifikat", code: "18. SRF" },
+  kas: { label: "Kas Organisasi", code: "12. KAS" },
+  "content-planner": { label: "Content Planner", code: "13. PLN" },
+  shortlink: { label: "Shortlink HIMASI", code: "14. LNK" },
+  banner: { label: "Hero Banner Beranda", code: "15. BNR" },
+  database: { label: "Basis Data Supabase", code: "16. DBS" },
+  users: { label: "Manajemen Pengguna", code: "17. USR" },
+  "audit-log": { label: "Audit Log Aktivitas", code: "18. LOG" },
+  sertifikat: { label: "Sertifikat", code: "19. SRF" },
 };
 
 const FITUR_LOAD_ERROR =
@@ -271,12 +275,10 @@ const FITUR_SAVE_ERROR =
 export default function DashboardPage() {
   const router = useRouter();
 
-  // Tab State
   const [activeTab, setActiveTab] = useState<DashboardTabKey>("overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
 
-  // Global Shortcut Ctrl + K / Cmd + K untuk Command Palette (Tahap 3 / Priority #3)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -289,7 +291,6 @@ export default function DashboardPage() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  // Touch Swipe Gesture untuk Drawer Sidebar Mobile (Tahap 1 / Priority #1)
   const touchStartXRef = useRef<number | null>(null);
   const touchStartYRef = useRef<number | null>(null);
 
@@ -306,13 +307,10 @@ export default function DashboardPage() {
       const deltaX = touch.clientX - touchStartXRef.current;
       const deltaY = touch.clientY - touchStartYRef.current;
 
-      // Hanya deteksi gesture jika pergeseran dominan horizontal dan > 50px
       if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 50) {
         if (deltaX < 0 && sidebarOpen) {
-          // Swipe kiri saat drawer terbuka -> tutup sidebar
           setSidebarOpen(false);
         } else if (deltaX > 0 && !sidebarOpen && touchStartXRef.current < 45) {
-          // Swipe kanan dari tepi kiri (<45px) saat tertutup -> buka sidebar
           setSidebarOpen(true);
         }
       }
@@ -331,7 +329,6 @@ export default function DashboardPage() {
   }, [sidebarOpen]);
   const [currentUserRole, setCurrentUserRole] = useState<UserRole>("misterius");
 
-  // Swiss Minimalist Dual-Theme State (Light / Dark)
   const [theme, setTheme] = useState<"light" | "dark">("light");
 
   useEffect(() => {
@@ -378,7 +375,6 @@ export default function DashboardPage() {
     }
   };
 
-  // Hero Banner State (Pengaturan Background Mobile & Desktop)
   const [bannerConfig, setBannerConfig] = useState<HeroBannerConfig>(DEFAULT_HERO_BANNER);
   const [formDesktopImage, setFormDesktopImage] = useState(DEFAULT_HERO_BANNER.desktopImage);
   const [formMobileImage, setFormMobileImage] = useState(DEFAULT_HERO_BANNER.mobileImage);
@@ -400,13 +396,11 @@ export default function DashboardPage() {
     setFormMobilePos(loaded.mobilePosition || "object-center");
   }, []);
 
-  // Sub-tab Home Page di Dashboard: "banner" | "fitur" | "popup"
   const [homeSubTab, setHomeSubTab] = useState<"banner" | "fitur" | "popup">("banner");
 
   const mainContentRef = useRef<HTMLElement | null>(null);
 
   const forceScrollTop = useCallback(() => {
-    // 1. Reset container scroll utama (<main>)
     if (mainContentRef.current) {
       mainContentRef.current.scrollTop = 0;
       try {
@@ -416,7 +410,6 @@ export default function DashboardPage() {
       }
     }
 
-    // 2. Fallback querySelector & document roots
     if (typeof document !== "undefined") {
       const mainEl = document.querySelector("main");
       if (mainEl) {
@@ -430,7 +423,6 @@ export default function DashboardPage() {
       }
     }
 
-    // 3. Reset window scroll
     if (typeof window !== "undefined") {
       try {
         window.scrollTo({ top: 0, left: 0, behavior: "instant" });
@@ -440,7 +432,6 @@ export default function DashboardPage() {
     }
   }, []);
 
-  // Handler pergantian tab yang secara proaktif langsung me-reset posisi scroll
   const handleTabChange = useCallback((tab: DashboardTabKey) => {
     setActiveTab(tab);
     setSidebarOpen(false);
@@ -459,7 +450,6 @@ export default function DashboardPage() {
     setTimeout(forceScrollTop, 150);
   }, [forceScrollTop]);
 
-  // Sinkronisasi Tab URL (?tab=...) saat muat awal dan navigasi history browser (Tahap 3)
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
@@ -480,7 +470,6 @@ export default function DashboardPage() {
     return () => window.removeEventListener("popstate", handlePopState);
   }, [currentUserRole]);
 
-  // Auto-scroll ke posisi paling atas setiap perpindahan tab / sub-halaman admin
   useEffect(() => {
     forceScrollTop();
     const rafId = requestAnimationFrame(forceScrollTop);
@@ -496,15 +485,14 @@ export default function DashboardPage() {
     };
   }, [activeTab, homeSubTab, forceScrollTop]);
 
-  // State Pengaturan Fitur Utama Beranda (Open / Closed Toggle)
   const [fiturConfig, setFiturConfig] = useState<FiturUtamaSectionConfig>(DEFAULT_FITUR_UTAMA);
   const [savingFitur, setSavingFitur] = useState(false);
-  // Ref langsung mengunci, sedangkan state terlambat untuk klik kedua di saat yang sama
+  // Ref mengunci seketika; state terlambat untuk klik ganda
   const savingFiturRef = useRef(false);
   const [fiturLoaded, setFiturLoaded] = useState(false);
   const [fiturError, setFiturError] = useState<string | null>(null);
 
-  // Pengaturan baru bisa diubah setelah data live termuat, agar nilai default tidak menimpanya
+  // Baru bisa diubah setelah data live termuat, agar nilai default tidak menimpanya
   const loadFiturConfig = useCallback(() => {
     fetchFiturUtamaFromSupabase().then((live) => {
       if (live) setFiturConfig(live);
@@ -517,7 +505,6 @@ export default function DashboardPage() {
     loadFiturConfig();
   }, [loadFiturConfig]);
 
-  // Folder Menu State: Absensi (otomatis terbuka jika submenu aktif)
   const [isAbsensiFolderOpen, setIsAbsensiFolderOpen] = useState(true);
   const isAbsensiActive =
     activeTab === "absensi" ||
@@ -530,21 +517,18 @@ export default function DashboardPage() {
     }
   }, [isAbsensiActive]);
 
-  // Auth User State
   const [user, setUser] = useState<{ email?: string; id?: string; full_name?: string } | null>(
     null
   );
   const [authLoading, setAuthLoading] = useState(true);
-  // true setelah profil (dan role) termuat; mencegah kilasan halaman misterius untuk akun sah
+  // Mencegah kilasan halaman misterius sebelum role termuat
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [profileError, setProfileError] = useState(false);
   const bolehMuatData = profileLoaded && canAccessTab(currentUserRole, "overview");
-  // Kategori tanpa satu pun tab yang boleh dibuka role ini tidak ditampilkan
   const tabPertama = (grup: keyof typeof KELOMPOK_TAB) =>
     KELOMPOK_TAB[grup].find((tab) => canAccessTab(currentUserRole, tab));
   const [currentUserName, setCurrentUserName] = useState<string>("Pengurus HIMASI");
 
-  // Aspirasi State
   const [aspirasiList, setAspirasiList] = useState<AspirasiItem[]>([]);
   const [loadingAspirasi, setLoadingAspirasi] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>("semua");
@@ -552,7 +536,6 @@ export default function DashboardPage() {
   const [selectedAspirasi, setSelectedAspirasi] = useState<AspirasiItem | null>(null);
   const [isUsingFallback, setIsUsingFallback] = useState(false);
 
-  // Absensi State (Data Kegiatan Dinamis diinput manual oleh Admin & tersimpan di DB)
   const [kegiatanList, setKegiatanList] = useState<KegiatanItem[]>([]);
   const [activeKegiatan, setActiveKegiatan] = useState<KegiatanItem | null>(null);
   const [loadingKegiatan, setLoadingKegiatan] = useState(true);
@@ -564,12 +547,10 @@ export default function DashboardPage() {
   const [formJamKegiatan, setFormJamKegiatan] = useState("09:00 WIB");
   const [absensiLogs, setAbsensiLogs] = useState<AbsensiRecord[]>([]);
 
-  // Modal Konfirmasi Hapus Kegiatan
   const [kegiatanToDelete, setKegiatanToDelete] = useState<KegiatanItem | null>(null);
   const [deletingKegiatan, setDeletingKegiatan] = useState(false);
   const [searchKegiatanOverview, setSearchKegiatanOverview] = useState("");
 
-  // Filter Kegiatan untuk Overview Dashboard
   const filteredKegiatanOverview = useMemo(() => {
     if (!searchKegiatanOverview.trim()) return kegiatanList;
     const q = searchKegiatanOverview.toLowerCase();
@@ -581,11 +562,9 @@ export default function DashboardPage() {
     );
   }, [kegiatanList, searchKegiatanOverview]);
 
-  // Audit Log Overview State (Limit 4)
   const [overviewAuditLogs, setOverviewAuditLogs] = useState<AuditLogItem[]>([]);
   const [loadingOverviewAuditLogs, setLoadingOverviewAuditLogs] = useState(false);
 
-  // Modal Konfirmasi Hapus Aspirasi & Feedback Toast
   const [aspirasiToDelete, setAspirasiToDelete] = useState<AspirasiItem | null>(null);
   const [deletingAspirasi, setDeletingAspirasi] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -597,7 +576,6 @@ export default function DashboardPage() {
     }, 3500);
   };
 
-  // Berita State (CRUD Admin - Disinkronkan dengan BeritaManager & Badge Sidebar)
   const [beritaList, setBeritaList] = useState<BeritaItem[]>([]);
   const [loadingBerita, setLoadingBerita] = useState(true);
 
@@ -654,7 +632,6 @@ export default function DashboardPage() {
     showToast("Hero Banner berhasil di-reset ke konfigurasi bawaan.");
   };
 
-  // Handlers untuk Pengaturan Fitur Utama (Open / Closed Toggle)
   const persistFitur = async (next: FiturUtamaSectionConfig, successMessage: string) => {
     if (savingFiturRef.current) return false;
     savingFiturRef.current = true;
@@ -722,12 +699,10 @@ export default function DashboardPage() {
     }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log reset fitur:", err));
   };
 
-  // Kartu QR Modal / Detail State
   const [selectedPengurusCard, setSelectedPengurusCard] = useState<PengurusMember | null>(null);
   const [divisiFilterCard, setDivisiFilterCard] = useState<string>("SEMUA");
   const [searchPengurus, setSearchPengurus] = useState("");
 
-  // Data Peserta / Pengurus State (Dynamic CRUD dengan Supabase)
   const [pengurusList, setPengurusList] = useState<PengurusMember[]>(DAFTAR_PENGURUS_HIMASI);
   const [loadingPengurus, setLoadingPengurus] = useState(false);
   const [pengurusDariDatabase, setPengurusDariDatabase] = useState(false);
@@ -737,7 +712,7 @@ export default function DashboardPage() {
     pengurusListRef.current = pengurusList;
   }, [pengurusList]);
 
-  // Bersihkan cache lokal usang (kegiatan, logs, & pengurus) agar tidak ada data zombie / desinkronisasi
+  // Buang cache lokal lama agar data terhapus tidak muncul lagi
   useEffect(() => {
     if (typeof window !== "undefined") {
       try {
@@ -750,7 +725,6 @@ export default function DashboardPage() {
     }
   }, []);
 
-  // Modal Tambah / Edit Peserta Pengurus
   const [isPengurusModalOpen, setIsPengurusModalOpen] = useState(false);
   const [editingPengurus, setEditingPengurus] = useState<PengurusMember | null>(null);
   const [formPengurusNama, setFormPengurusNama] = useState("");
@@ -761,15 +735,16 @@ export default function DashboardPage() {
   const [formPengurusImage, setFormPengurusImage] = useState<string>(FOTO_DEFAULT);
   const [formPengurusToken, setFormPengurusToken] = useState("");
   const [formPengurusUrutan, setFormPengurusUrutan] = useState<number>(0);
+  const [formPengurusKeanggotaan, setFormPengurusKeanggotaan] = useState<"" | "lama" | "baru">("");
+  const [pengurusToToggle, setPengurusToToggle] = useState<PengurusMember | null>(null);
+  const [tampilkanDemisioner, setTampilkanDemisioner] = useState(false);
   const [savingPengurus, setSavingPengurus] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Modal Konfirmasi Hapus Peserta Pengurus
   const [pengurusToDelete, setPengurusToDelete] = useState<PengurusMember | null>(null);
   const [deletingPengurus, setDeletingPengurus] = useState(false);
 
-  // Dokumen Organisasi State (CRUD Admin)
   const [dokumenList, setDokumenList] = useState<DokumenOrganisasi[]>(DEFAULT_DOKUMEN_ORGANISASI);
   const [loadingDokumen, setLoadingDokumen] = useState(false);
   const [isDokumenModalOpen, setIsDokumenModalOpen] = useState(false);
@@ -780,7 +755,6 @@ export default function DashboardPage() {
   const [savingKegiatan, setSavingKegiatan] = useState(false);
   const [uploadingPdf, setUploadingPdf] = useState(false);
 
-  // Form Dokumen
   const [formDokumenJudul, setFormDokumenJudul] = useState("");
   const [formDokumenDeskripsi, setFormDokumenDeskripsi] = useState("");
   const [formDokumenFileUrl, setFormDokumenFileUrl] = useState("");
@@ -789,10 +763,8 @@ export default function DashboardPage() {
   const [formDokumenUrutan, setFormDokumenUrutan] = useState<number>(1);
   const pdfFileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // SQL Copy Feedback
   const [copiedSQL, setCopiedSQL] = useState(false);
 
-  // 1. Cek Sesi Pengurus via Supabase Auth
   useEffect(() => {
     const fetchUser = async () => {
       try {
@@ -822,7 +794,7 @@ export default function DashboardPage() {
               setCurrentUserName(basicUser.full_name);
             }
           } else {
-            // Gagal memuat: role yang sudah termuat tetap dipakai; pemuatan pertama menampilkan pesan galat
+            // Gagal memuat: pakai role lama; pemuatan pertama tampilkan galat
             setProfileError(true);
           }
         } else {
@@ -865,7 +837,7 @@ export default function DashboardPage() {
             setCurrentUserName(basicUser.full_name);
           }
         } else {
-          // Gagal memuat: role yang sudah termuat tetap dipakai; pemuatan pertama menampilkan pesan galat
+          // Gagal memuat: pakai role lama; pemuatan pertama tampilkan galat
           setProfileError(true);
         }
       } else {
@@ -881,22 +853,19 @@ export default function DashboardPage() {
     };
   }, []);
 
-  // Auth Guard: Jika sesi selesai diperiksa dan pengguna belum login, alihkan langsung ke /login
   useEffect(() => {
     if (!authLoading && !user) {
       router.replace("/login");
     }
   }, [authLoading, user, router]);
 
-  // View Guard: Jika tab yang dipilih tidak diizinkan untuk role saat ini, arahkan ke /error/403
   useEffect(() => {
-    // Role tanpa akses sama sekali (misterius) mendapat halaman sendiri, bukan 403
+    // Tanpa akses sama sekali: halaman misterius, bukan 403
     if (!authLoading && user && profileLoaded && canAccessTab(currentUserRole, "overview") && !canAccessTab(currentUserRole, activeTab)) {
       router.push("/error/403");
     }
   }, [activeTab, currentUserRole, authLoading, user, profileLoaded, router]);
 
-  // 2. Fetch Aspirasi dari Supabase Table 'public.aspirasi'
   const fetchAspirasi = useCallback(async () => {
     setLoadingAspirasi(true);
     try {
@@ -930,7 +899,6 @@ export default function DashboardPage() {
     fetchAspirasi();
   }, [fetchAspirasi, bolehMuatData]);
 
-  // Fetch Audit Log untuk Widget Overview (Limit 4 entri terkini)
   const fetchOverviewAuditLogs = useCallback(async () => {
     setLoadingOverviewAuditLogs(true);
     try {
@@ -949,7 +917,6 @@ export default function DashboardPage() {
     }
   }, [activeTab, fetchOverviewAuditLogs, bolehMuatData]);
 
-  // 3. Ambil Kegiatan Absensi dari Supabase Cloud (dengan sinkronisasi Realtime & Deduplikasi)
   const fetchKegiatan = useCallback(async () => {
     setLoadingKegiatan(true);
     let loaded: KegiatanItem[] = [];
@@ -961,7 +928,6 @@ export default function DashboardPage() {
         .order("created_at", { ascending: false });
 
       if (!error && data) {
-        // Deduplikasi item berdasarkan nama dan tanggal agar tampilan bersih dan akurat
         const seen = new Set<string>();
         const uniqueItems: KegiatanItem[] = [];
 
@@ -996,7 +962,6 @@ export default function DashboardPage() {
     setLoadingKegiatan(false);
   }, []);
 
-  // 4. Ambil Log Absensi dari Supabase Cloud (dengan sinkronisasi Realtime)
   const fetchAbsensiLogs = useCallback(async () => {
     let logs: AbsensiRecord[] = [];
 
@@ -1055,7 +1020,6 @@ export default function DashboardPage() {
     setAbsensiLogs(logs);
   }, []);
 
-  // 4B. Ambil Data Peserta / Pengurus dari Supabase Cloud (Single Source of Truth)
   const fetchPengurus = useCallback(async () => {
     setLoadingPengurus(true);
     let loaded: PengurusMember[] = [];
@@ -1077,16 +1041,18 @@ export default function DashboardPage() {
           image: row.foto_url || row.image || FOTO_DEFAULT,
           email: row.email || `${row.nim}@mahasiswa.atmaluhur.ac.id`,
           urutan: row.urutan != null ? Number(row.urutan) : undefined,
+          keanggotaan: row.keanggotaan === "baru" ? ("baru" as const) : ("lama" as const),
+          aktif: row.is_active !== false,
         }));
       } else if (!error && (!data || data.length === 0)) {
-        // Otomatis lakukan SEEDING data pengurus master ke Supabase jika tabel masih kosong
+        // Menulis data pengurus bawaan ke database bila tabel kosong
         console.info("Tabel pengurus kosong, melakukan seeding otomatis dari master data...");
         const seedPayload = DAFTAR_PENGURUS_HIMASI.map((p) => ({
           nim: p.nim,
           nama: p.nama,
           jabatan: p.jabatan,
           divisi: p.divisi,
-          qr_token: generateQrToken(p.nim), // token bawaan terbaca publik, jangan disimpan
+          qr_token: generateQrToken(p.nim), // Token bawaan terbaca publik, jangan disimpan
           foto_url: p.image,
           email: p.email,
           urutan: p.urutan || 0,
@@ -1125,7 +1091,6 @@ export default function DashboardPage() {
     setLoadingPengurus(false);
   }, []);
 
-  // 4C. Ambil Data Dokumen Organisasi dari Supabase
   const fetchDokumenList = useCallback(async () => {
     setLoadingDokumen(true);
     try {
@@ -1139,7 +1104,6 @@ export default function DashboardPage() {
     }
   }, []);
 
-  // Realtime Subscription Supabase (Multi-Device Auto-Sync)
   useEffect(() => {
     if (!bolehMuatData) return;
     fetchKegiatan();
@@ -1191,13 +1155,84 @@ export default function DashboardPage() {
     };
   }, [fetchKegiatan, fetchAbsensiLogs, fetchAspirasi, fetchPengurus, fetchDokumenList, bolehMuatData]);
 
-  // 5. Handler saat scan absensi berhasil
   const handleAttendanceSuccess = (record: AbsensiRecord) => {
     setAbsensiLogs((prev) => [record, ...prev]);
     showToast(`Presensi ${record.nama} (${record.status}) berhasil disimpan ke Supabase!`);
   };
 
-  // 6. Tambah Kegiatan Baru dari Popup Modal (Disimpan ke DB Supabase Cloud)
+  /** Koreksi manual dari Rekap bila scanner bermasalah. Tidak optimistis: galat dilempar agar modal menampilkannya. */
+  const handleSimpanAbsensiManual = async (
+    anggota: { id: string; nim: string; nama: string; divisi: string; jabatan: string; image: string },
+    namaKegiatan: string,
+    status: "Hadir" | "Terlambat" | "Izin" | "Sakit" | "Belum Hadir",
+    catatan: string
+  ) => {
+    const kunci = namaKegiatan.trim().toLowerCase();
+    const ada = absensiLogs.find((l) => l.nim === anggota.nim && l.kegiatan.trim().toLowerCase() === kunci);
+    const namaDb = ada?.kegiatan ?? namaKegiatan.trim();
+
+    if (status === "Belum Hadir") {
+      if (ada) {
+        const { error } = await supabase.from("absensi_log").delete().eq("nim", anggota.nim).eq("nama_kegiatan", namaDb);
+        if (error) throw new Error(error.message);
+        setAbsensiLogs((prev) => prev.filter((l) => l !== ada));
+      }
+    } else {
+      const catatanFinal = `Manual oleh ${currentUserName}${catatan.trim() ? `: ${catatan.trim()}` : ""}`.slice(0, 300);
+      if (ada) {
+        const { error } = await supabase
+          .from("absensi_log")
+          .update({ status, catatan: catatanFinal })
+          .eq("nim", anggota.nim)
+          .eq("nama_kegiatan", namaDb);
+        if (error) throw new Error(error.message);
+        setAbsensiLogs((prev) => prev.map((l) => (l === ada ? { ...l, status, catatan: catatanFinal } : l)));
+      } else {
+        const sekarang = new Date();
+        const { data, error } = await supabase
+          .from("absensi_log")
+          .insert([
+            {
+              nama_pengurus: anggota.nama,
+              nim: anggota.nim,
+              divisi: anggota.divisi,
+              nama_kegiatan: namaDb,
+              status,
+              waktu_scan: sekarang.toISOString(),
+              catatan: catatanFinal,
+            },
+          ])
+          .select("id")
+          .single();
+        if (error) throw new Error(error.message);
+        const record: AbsensiRecord = {
+          id: String(data?.id ?? `manual-${Date.now()}`),
+          pengurusId: anggota.id,
+          nama: anggota.nama,
+          nim: anggota.nim,
+          divisi: anggota.divisi,
+          jabatan: anggota.jabatan,
+          image: anggota.image,
+          kegiatan: namaDb,
+          waktu: sekarang.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+          status,
+          catatan: catatanFinal,
+        };
+        setAbsensiLogs((prev) => [record, ...prev]);
+      }
+    }
+
+    recordAuditLog({
+      modul: "absensi",
+      aksi: `Mengubah presensi secara manual: ${anggota.nama} (${anggota.nim})`,
+      pengurus_nama: currentUserName,
+      pengurus_role: currentUserRole,
+      status: "berhasil",
+      detail: `Kegiatan: ${namaDb}, Status: ${ada?.status ?? "Belum Hadir"} menjadi ${status}${catatan.trim() ? `, Catatan: ${catatan.trim()}` : ""}`,
+    }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log presensi manual:", err));
+    showToast(`Presensi ${anggota.nama} diubah menjadi ${status}.`);
+  };
+
   const handleSimpanKegiatan = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formNamaKegiatan.trim()) return;
@@ -1273,7 +1308,6 @@ export default function DashboardPage() {
     }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log buat kegiatan:", err));
   };
 
-  // 7. Request & Konfirmasi Hapus Kegiatan (Modal Interaktif Tanpa window.confirm)
   const handleRequestDeleteKegiatan = (id: string) => {
     const target =
       kegiatanList.find((k) => k.id === id) ||
@@ -1295,19 +1329,16 @@ export default function DashboardPage() {
     const targetNama = kegiatanToDelete.nama.trim();
     const targetNamaLower = targetNama.toLowerCase();
 
-    // 1. Bersihkan kegiatan dari state secara instan
     setKegiatanList((prev) =>
       prev.filter(
         (k) => k.id !== targetId && k.nama.trim().toLowerCase() !== targetNamaLower
       )
     );
 
-    // 2. Bersihkan absensiLogs dari state secara instan
     setAbsensiLogs((prev) =>
       prev.filter((l) => l.kegiatan.trim().toLowerCase() !== targetNamaLower)
     );
 
-    // 3. Pastikan storage lokal bersih dari cache usang
     if (typeof window !== "undefined") {
       try {
         localStorage.removeItem("himasi_kegiatan_list");
@@ -1315,7 +1346,6 @@ export default function DashboardPage() {
       } catch {}
     }
 
-    // 4. Update activeKegiatan jika kegiatan yang dihapus sedang aktif
     setActiveKegiatan((prev) => {
       if (!prev) return null;
       if (prev.id === targetId || prev.nama.trim().toLowerCase() === targetNamaLower) {
@@ -1327,7 +1357,6 @@ export default function DashboardPage() {
       return prev;
     });
 
-    // 4. Hapus dari Supabase jika tabel sudah dibuat
     try {
       const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId);
       if (isUuid) {
@@ -1355,7 +1384,6 @@ export default function DashboardPage() {
     }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log hapus kegiatan:", err));
   };
 
-  // 8. Hapus / Reset Presensi Log Tertentu atau Seluruh Presensi Kegiatan
   const handleDeleteSingleAbsensiLog = async (nim: string, namaKegiatan: string) => {
     const updatedLogs = absensiLogs.filter(
       (l) =>
@@ -1414,7 +1442,6 @@ export default function DashboardPage() {
     showToast(`Seluruh presensi kegiatan "${namaKegiatan}" berhasil dikosongkan.`);
   };
 
-  // 9. Update Status Aspirasi
   const handleUpdateStatus = async (
     id: string,
     newStatus: "baru" | "diproses" | "selesai"
@@ -1450,7 +1477,6 @@ export default function DashboardPage() {
     }
   };
 
-  // 10. Hapus Aspirasi (Interaktif Tanpa window.confirm)
   const handleDeleteAspirasi = (id: string) => {
     const target = aspirasiList.find((item) => item.id === id);
     if (target) {
@@ -1489,7 +1515,6 @@ export default function DashboardPage() {
     }
   };
 
-  // 11. Handler CRUD Peserta / Pengurus HIMASI
   const handleOpenTambahPengurus = () => {
     setEditingPengurus(null);
     setFormPengurusNama("");
@@ -1500,6 +1525,7 @@ export default function DashboardPage() {
     setFormPengurusImage(FOTO_DEFAULT);
     setFormPengurusToken("");
     setFormPengurusUrutan(0);
+    setFormPengurusKeanggotaan("");
     setIsPengurusModalOpen(true);
   };
 
@@ -1513,10 +1539,10 @@ export default function DashboardPage() {
     setFormPengurusImage(member.image || FOTO_DEFAULT);
     setFormPengurusToken(member.qrToken || generateQrToken(member.nim));
     setFormPengurusUrutan(member.urutan != null ? member.urutan : 0);
+    setFormPengurusKeanggotaan(member.keanggotaan ?? "lama");
     setIsPengurusModalOpen(true);
   };
 
-  // Helper Upload & Kompresi Foto Profil Peserta
   const processAndUploadImage = async (file: File) => {
     setUploadingImage(true);
     try {
@@ -1525,7 +1551,6 @@ export default function DashboardPage() {
         return;
       }
 
-      // Kompresi gambar via HTML Canvas (max 600x600 px, kualitas 82%)
       const { optimizedBlob, base64Url } = await new Promise<{
         optimizedBlob: Blob;
         base64Url: string;
@@ -1580,10 +1605,8 @@ export default function DashboardPage() {
         reader.readAsDataURL(file);
       });
 
-      // Tampilkan preview instan
       setFormPengurusImage(base64Url);
 
-      // Coba upload ke Supabase Storage (bucket: 'foto-pengurus')
       const cleanNim = formPengurusNim.trim() || "pengurus";
       const filePath = `foto_${cleanNim}_${Date.now()}.jpg`;
 
@@ -1605,7 +1628,7 @@ export default function DashboardPage() {
           showToast("Foto berhasil diunggah ke Supabase Storage!");
         }
       } else {
-        // Fallback Base64 (jika storage bucket Supabase belum dibuat di project)
+        // Cadangan Base64 bila bucket belum ada
         console.warn("Storage upload note (fallback to base64):", error?.message);
         showToast("Foto berhasil dimuat & siap disimpan!");
       }
@@ -1636,8 +1659,12 @@ export default function DashboardPage() {
     const cleanImage = formPengurusImage.trim() || FOTO_DEFAULT;
     const cleanToken = formPengurusToken.trim() || generateQrToken(cleanNim);
     const cleanUrutan = formPengurusUrutan > 0 ? formPengurusUrutan : undefined;
+    const pilihStatus = cleanDivisi === "PEMBINA" ? "lama" : formPengurusKeanggotaan;
+    if (!pilihStatus) {
+      showToast("Pilih status keanggotaan: anggota lama atau anggota baru.");
+      return;
+    }
 
-    // Cek duplikasi NIM
     const duplicate = pengurusList.some(
       (p) =>
         p.nim.toLowerCase() === cleanNim.toLowerCase() &&
@@ -1651,7 +1678,6 @@ export default function DashboardPage() {
     setSavingPengurus(true);
 
     if (editingPengurus) {
-      // Mode Edit
       const updatedMember: PengurusMember = {
         ...editingPengurus,
         nama: cleanNama,
@@ -1662,6 +1688,7 @@ export default function DashboardPage() {
         image: cleanImage,
         qrToken: cleanToken,
         urutan: cleanUrutan,
+        keanggotaan: pilihStatus,
       };
 
       const updatedList = sortPengurusMembers(
@@ -1673,7 +1700,6 @@ export default function DashboardPage() {
         setSelectedPengurusCard(updatedMember);
       }
 
-      // Sync update ke Supabase tabel pengurus
       try {
         const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(editingPengurus.id);
         const updatePayload: Record<string, any> = {
@@ -1688,6 +1714,10 @@ export default function DashboardPage() {
         };
         if (cleanUrutan !== undefined) {
           updatePayload.urutan = cleanUrutan;
+        }
+        // hanya dikirim bila berubah: database menolak anggota lama dijadikan baru
+        if (pilihStatus !== (editingPengurus.keanggotaan ?? "lama")) {
+          updatePayload.keanggotaan = pilihStatus;
         }
 
         const query = isUuid
@@ -1723,7 +1753,6 @@ export default function DashboardPage() {
         showToast(`Data pengurus "${cleanNama}" berhasil diperbarui!`);
       }
     } else {
-      // Mode Tambah Baru
       let generatedId = `pengurus-${Date.now()}`;
       let isDbSaved = false;
 
@@ -1736,6 +1765,7 @@ export default function DashboardPage() {
           email: cleanEmail,
           foto_url: cleanImage,
           qr_token: cleanToken,
+          keanggotaan: pilihStatus,
         };
         if (cleanUrutan !== undefined) {
           insertPayload.urutan = cleanUrutan;
@@ -1762,6 +1792,11 @@ export default function DashboardPage() {
         } else if (error) {
           console.warn("Supabase insert pengurus error:", error);
           showToast(`Error database: ${error.message}`);
+          // tanpa SQL 20261217 anggota tidak tersimpan; jangan tampilkan seolah berhasil
+          if (error.message?.includes("keanggotaan")) {
+            setSavingPengurus(false);
+            return;
+          }
         }
       } catch (err) {
         console.warn("Supabase insert pengurus error:", err);
@@ -1777,6 +1812,8 @@ export default function DashboardPage() {
         image: cleanImage,
         qrToken: cleanToken,
         urutan: cleanUrutan,
+        keanggotaan: pilihStatus,
+        aktif: true,
       };
 
       setPengurusList(sortPengurusMembers([newMember, ...pengurusList]));
@@ -1787,7 +1824,7 @@ export default function DashboardPage() {
         pengurus_nama: currentUserName,
         pengurus_role: currentUserRole,
         status: "berhasil",
-        detail: `Jabatan: ${cleanJabatan}, Divisi: ${cleanDivisi}, Email: ${cleanEmail}`,
+        detail: `Jabatan: ${cleanJabatan}, Divisi: ${cleanDivisi}, Email: ${cleanEmail}, Status: ${pilihStatus}`,
       }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log create pengurus:", err));
 
       if (isDbSaved) {
@@ -1799,6 +1836,30 @@ export default function DashboardPage() {
 
     setSavingPengurus(false);
     setIsPengurusModalOpen(false);
+  };
+
+  const handleKonfirmasiToggleAktif = async () => {
+    const member = pengurusToToggle;
+    if (!member) return;
+    const aktifBaru = member.aktif === false;
+    setSavingPengurus(true);
+    const { error } = await supabase.from("pengurus").update({ is_active: aktifBaru }).eq("id", member.id);
+    setSavingPengurus(false);
+    if (error) {
+      showToast(`Gagal ${aktifBaru ? "mengaktifkan" : "menonaktifkan"} anggota: ${error.message}`);
+      return;
+    }
+    setPengurusList((daftar) => daftar.map((p) => (p.id === member.id ? { ...p, aktif: aktifBaru } : p)));
+    setPengurusToToggle(null);
+    showToast(`${member.nama} ${aktifBaru ? "diaktifkan kembali" : "dinonaktifkan (demisioner)"}.`);
+    recordAuditLog({
+      modul: "kartu-qr",
+      aksi: `${aktifBaru ? "Mengaktifkan kembali" : "Menonaktifkan (demisioner)"} anggota: ${member.nama} (${member.nim})`,
+      pengurus_nama: currentUserName,
+      pengurus_role: currentUserRole,
+      status: "berhasil",
+      detail: `Divisi: ${member.divisi}, Jabatan: ${member.jabatan}`,
+    }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log status anggota:", err));
   };
 
   const handleRequestDeletePengurus = (member: PengurusMember) => {
@@ -1829,7 +1890,6 @@ export default function DashboardPage() {
       setSelectedPengurusCard(null);
     }
 
-    // Hapus dari Supabase tabel pengurus
     try {
       const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId);
       if (isUuid) {
@@ -1846,7 +1906,6 @@ export default function DashboardPage() {
     showToast(`Peserta "${targetNama}" berhasil dihapus dari database.`);
   };
 
-  // 11B. Handler CRUD Dokumen Organisasi
   const handleOpenTambahDokumen = () => {
     setEditingDokumen(null);
     setFormDokumenJudul("");
@@ -2025,7 +2084,6 @@ export default function DashboardPage() {
     setDokumenToDelete(null);
   };
 
-  // 12. Logout Pengurus
   const handleLogout = async () => {
     try {
       await supabase.auth.signOut();
@@ -2035,7 +2093,6 @@ export default function DashboardPage() {
     }
   };
 
-  // 13. Salin panduan migrasi
   const sqlScriptContent = `-- Jangan matikan RLS dan jangan buat policy tulis yang terbuka.
 -- Database baru: jalankan lib/supabase/schema.sql, lalu berkas di supabase/migrations/
 -- berurutan menurut tanggal.
@@ -2048,7 +2105,6 @@ export default function DashboardPage() {
     setTimeout(() => setCopiedSQL(false), 2000);
   };
 
-  // Filter Aspirasi List
   const filteredAspirasi = aspirasiList.filter((item) => {
     const matchStatus = statusFilter === "semua" || item.status === statusFilter;
     const matchSearch =
@@ -2058,16 +2114,18 @@ export default function DashboardPage() {
     return matchStatus && matchSearch;
   });
 
-  // Filter Mahasiswa untuk Scanner Absensi & Rekap PDF (Mengecualikan Dosen Pembina)
+  // Dosen pembina tidak ikut presensi dan rekap
   const studentPengurusList = useMemo(
     () => pengurusList.filter((p) => p.divisi !== "PEMBINA"),
     [pengurusList]
   );
 
-  // Filter Pengurus untuk Kartu QR & Tampilan Kabinet (Diurutkan Berdasarkan Hierarki)
+  const scanPengurusList = useMemo(() => studentPengurusList.filter((p) => p.aktif !== false), [studentPengurusList]);
+
   const filteredPengurusCards = useMemo(() => {
     return sortPengurusMembers(
       pengurusList.filter((p) => {
+        if (p.aktif === false && !tampilkanDemisioner) return false;
         const matchDivisi =
           divisiFilterCard === "SEMUA" || p.divisi === divisiFilterCard;
         const matchSearch =
@@ -2077,9 +2135,8 @@ export default function DashboardPage() {
         return matchDivisi && matchSearch;
       })
     );
-  }, [pengurusList, divisiFilterCard, searchPengurus]);
+  }, [pengurusList, divisiFilterCard, searchPengurus, tampilkanDemisioner]);
 
-  // Metrik Statistik
   const countBaru = aspirasiList.filter((a) => a.status === "baru").length;
   const currentLogs = activeKegiatan
     ? absensiLogs.filter(
@@ -2089,7 +2146,43 @@ export default function DashboardPage() {
   const totalHadir = currentLogs.filter((l) => l.status === "Hadir").length;
   const totalTerlambat = currentLogs.filter((l) => l.status === "Terlambat").length;
 
-  // Guard: Tampilkan layar pemuatan dan cegah tampilan dashboard jika pengguna belum login atau profil belum termuat
+  // sisi = tampil di kolom kanan scanner (desktop): tersusun ke bawah dan tombol selebar kolom
+  const ringkasanPresensi = (sisi: boolean) => (
+    <div
+      className={`bg-white dark:bg-[#001438] border border-[#00296E]/15 dark:border-white/10 flex flex-col gap-3 text-xs shadow-none ${
+        sisi ? "p-3" : "p-4 sm:flex-row items-center justify-between"
+      }`}
+    >
+      <div className="flex items-center gap-2.5">
+        <div className="w-8 h-8 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-[#00296E]/5 dark:bg-white/5 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center shrink-0">
+          <FileXls className="w-4 h-4" />
+        </div>
+        <div>
+          <h4 className="font-semibold text-xs text-[#00296E] dark:text-white uppercase tracking-wider">
+            Presensi Terdata: <span className="font-mono text-emerald-600 dark:text-emerald-400">{totalHadir} Hadir</span>
+            {totalTerlambat > 0 && <span className="font-mono text-amber-600 dark:text-amber-400">, {totalTerlambat} Terlambat</span>}
+          </h4>
+          <p className="text-slate-500 dark:text-slate-400 text-[11px] mt-0.5">
+            {sisi
+              ? "Tabel lengkap dan cetak PDF ada di Rekap Absensi."
+              : "Tabel rekapitulasi kehadiran lengkap dan tombol cetak PDF resmi format kop surat dapat dibuka di Rekap Absensi."}
+          </p>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => handleTabChange("rekap-absensi")}
+        className={`max-lg:min-h-10 px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white font-semibold text-xs uppercase tracking-wider transition-colors flex items-center gap-1 cursor-pointer ${
+          sisi ? "w-full justify-center" : "shrink-0"
+        }`}
+      >
+        <span>Buka Rekap Absensi</span>
+        <CaretRight className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
+
   if (authLoading || !user || !profileLoaded) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-[#00173d] via-[#00296E] to-[#00173d] flex flex-col items-center justify-center p-4 text-white">
@@ -2132,11 +2225,8 @@ export default function DashboardPage() {
       data-theme={theme}
     >
       <OfflineBanner />
-      {/* ========================================================================= */}
-      {/* GAYA 1: SWISS MINIMALIST GRID - TOP NAVBAR (FULL WIDTH)                   */}
-      {/* ========================================================================= */}
+      {/* GAYA 1: SWISS MINIMALIST GRID (desktop) */}
       <header className="no-print hidden lg:flex w-full h-14 bg-white dark:bg-[#001438] border-b border-[#00296E]/20 dark:border-white/10 sticky top-0 z-50 items-stretch select-none">
-        {/* Kolom Brand: HIMASI/ADMIN (Lebar w-64 sejajar lurus dengan Sidebar) */}
         <div className="w-64 min-w-[16rem] shrink-0 border-r border-[#00296E]/20 dark:border-white/10 px-5 flex items-center justify-between bg-white dark:bg-[#001438]">
           <button
             type="button"
@@ -2157,9 +2247,7 @@ export default function DashboardPage() {
           </button>
         </div>
 
-        {/* Tab Navigasi Horizontal Swiss Grid Sesuai Subbagian (Tanpa Dropdown, Langsung ke Modul Pertama) */}
         <div className="flex items-stretch overflow-x-auto no-scrollbar flex-1">
-          {/* 01. Ringkasan / Overview */}
           <button
             type="button"
             onClick={() => handleTabChange("overview")}
@@ -2172,7 +2260,6 @@ export default function DashboardPage() {
             01. Ringkasan
           </button>
 
-          {/* 02. Berita & Aspirasi -> Menuju ke Berita & Berita */}
           {tabPertama("berita") && (
             <button
               type="button"
@@ -2187,7 +2274,6 @@ export default function DashboardPage() {
             </button>
           )}
 
-          {/* 03. Organisasi & Arsip -> Menuju ke Kartu QR & Profil */}
           {tabPertama("organisasi") && (
             <button
               type="button"
@@ -2202,7 +2288,6 @@ export default function DashboardPage() {
             </button>
           )}
 
-          {/* 04. Operasional Presensi -> Menuju ke Absensi Kegiatan QR */}
           {tabPertama("presensi") && (
             <button
               type="button"
@@ -2217,7 +2302,6 @@ export default function DashboardPage() {
             </button>
           )}
 
-          {/* 05. Sistem & Keamanan -> Menuju ke Pengaturan & Mode */}
           {tabPertama("sistem") && (
             <button
               type="button"
@@ -2233,9 +2317,7 @@ export default function DashboardPage() {
           )}
         </div>
 
-        {/* Kolom Kanan: Refresh, Theme Toggle Switch & SUPER ADMIN */}
         <div className="flex items-stretch shrink-0">
-          {/* Refresh Data Button */}
           <button
             type="button"
             onClick={fetchAspirasi}
@@ -2246,7 +2328,6 @@ export default function DashboardPage() {
             <ArrowsClockwise className={`w-3.5 h-3.5 ${loadingAspirasi ? "animate-spin text-[#00296E] dark:text-[#38BDF8]" : ""}`} />
           </button>
 
-          {/* Quick Command Palette Button (Ctrl+K) */}
           <button
             type="button"
             onClick={() => setIsCommandPaletteOpen(true)}
@@ -2261,7 +2342,6 @@ export default function DashboardPage() {
             </kbd>
           </button>
 
-          {/* SAKLAR TEMA DUAL-MODE (LIGHT / DARK) */}
           <button
             type="button"
             onClick={toggleTheme}
@@ -2284,22 +2364,19 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      {/* Main App Layout (Below Top Navbar) */}
       <div className="flex flex-1 min-h-screen lg:min-h-[calc(100vh-56px)] relative overflow-hidden">
         
-        {/* Sidebar Navigasi Dashboard Swiss Minimalist */}
         <aside
           className={`no-print fixed inset-y-0 left-0 z-40 w-64 max-lg:w-72 min-w-[16rem] shrink-0 bg-white dark:bg-[#001438] text-slate-800 dark:text-slate-200 border-r border-[#00296E]/20 dark:border-white/10 flex flex-col justify-between transition-transform duration-200 ease-in-out lg:translate-x-0 lg:static lg:h-[calc(100vh-56px)] ${
             sidebarOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >
-          {/* Header Mobile Drawer Sidebar (Hanya tampil saat mode mobile) */}
+          {/* Header Mobile Drawer Sidebar */}
           <div className="lg:hidden p-4 border-b border-[#00296E]/20 dark:border-white/10 flex items-center justify-between bg-white dark:bg-[#001233]">
             <span className="font-extrabold text-xs text-[#00296E] dark:text-white tracking-tight uppercase">
               HIMASI/ADMIN
             </span>
             <div className="flex items-center shrink-0">
-              {/* Command Palette Mobile Button */}
               <button
                 type="button"
                 onClick={() => {
@@ -2312,7 +2389,6 @@ export default function DashboardPage() {
               >
                 <MagnifyingGlass className="w-3.5 h-3.5" />
               </button>
-              {/* Refresh Data Button Mobile */}
               <button
                 type="button"
                 onClick={fetchAspirasi}
@@ -2323,7 +2399,6 @@ export default function DashboardPage() {
               >
                 <ArrowsClockwise className={`w-3.5 h-3.5 ${loadingAspirasi ? "animate-spin text-[#00296E] dark:text-[#38BDF8]" : ""}`} />
               </button>
-              {/* Theme Toggle Mobile */}
               <button
                 type="button"
                 onClick={toggleTheme}
@@ -2337,7 +2412,6 @@ export default function DashboardPage() {
                   <Sun className="w-3.5 h-3.5 text-amber-300" />
                 )}
               </button>
-              {/* Tutup Sidebar */}
               <button
                 type="button"
                 onClick={() => setSidebarOpen(false)}
@@ -2349,9 +2423,7 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* Menu Navigasi Terkategori Berdasarkan Subbagian Instruksi User */}
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-4">
-            {/* OVERVIEW / RINGKASAN DI PALING ATAS */}
             <div className="px-5 pt-4 pb-1.5 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-poppins">
               NAVIGASI UTAMA
             </div>
@@ -2370,14 +2442,12 @@ export default function DashboardPage() {
               </button>
             </nav>
 
-            {/* SUBBAGIAN 1: Berita & Berita, Apresia-SI Mahasiswa, Kotak Aspirasi */}
             {tabPertama("berita") && (
               <>
               <div className="px-5 pt-5 pb-1.5 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-poppins">
                 01. BERITA &amp; ASPIRASI
               </div>
               <nav className="space-y-0.5 px-3">
-                {/* Berita & Berita */}
                 {canAccessTab(currentUserRole, "berita") && (
                   <button
                     type="button"
@@ -2398,7 +2468,6 @@ export default function DashboardPage() {
                   </button>
                 )}
 
-                {/* Apresia-SI Mahasiswa */}
                 {canAccessTab(currentUserRole, "apresiasi") && (
                   <button
                     type="button"
@@ -2414,7 +2483,6 @@ export default function DashboardPage() {
                   </button>
                 )}
 
-                {/* Kotak Aspirasi */}
                 {canAccessTab(currentUserRole, "aspirasi") && (
                   <button
                     type="button"
@@ -2438,14 +2506,12 @@ export default function DashboardPage() {
               </>
             )}
 
-            {/* SUBBAGIAN 2: Kartu QR & Profil, Kalender Agenda, Dokumen Organisasi */}
             {tabPertama("organisasi") && (
               <>
               <div className="px-5 pt-5 pb-1.5 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-poppins">
                 02. ORGANISASI &amp; ARSIP
               </div>
               <nav className="space-y-0.5 px-3">
-                {/* Kartu Identitas & QR */}
                 {canAccessTab(currentUserRole, "kartu-qr") && (
                   <button
                     type="button"
@@ -2461,7 +2527,6 @@ export default function DashboardPage() {
                   </button>
                 )}
 
-                {/* Kalender Agenda */}
                 {canAccessTab(currentUserRole, "kalender") && (
                   <button
                     type="button"
@@ -2477,7 +2542,6 @@ export default function DashboardPage() {
                   </button>
                 )}
 
-                {/* Dokumen Organisasi */}
                 {canAccessTab(currentUserRole, "dokumen") && (
                   <button
                     type="button"
@@ -2493,7 +2557,6 @@ export default function DashboardPage() {
                   </button>
                 )}
 
-                {/* Persuratan & Penomoran Otomatis */}
                 {canAccessTab(currentUserRole, "persuratan") && (
                   <button
                     type="button"
@@ -2509,7 +2572,21 @@ export default function DashboardPage() {
                   </button>
                 )}
 
-                {/* E-Voting Pemilihan Ketua Himpunan */}
+                {canAccessTab(currentUserRole, "kas") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("kas")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "kas"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Kas Organisasi</span>
+                    {activeTab === "kas" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
+
                 {canAccessTab(currentUserRole, "voting") && (
                   <button
                     type="button"
@@ -2525,7 +2602,6 @@ export default function DashboardPage() {
                   </button>
                 )}
 
-                {/* Content Planner */}
                 {canAccessTab(currentUserRole, "content-planner") && (
                   <button
                     type="button"
@@ -2541,7 +2617,6 @@ export default function DashboardPage() {
                   </button>
                 )}
 
-                {/* Tautan Singkat & QR Hub */}
                 {canAccessTab(currentUserRole, "shortlink") && (
                   <button
                     type="button"
@@ -2557,7 +2632,6 @@ export default function DashboardPage() {
                   </button>
                 )}
 
-                {/* Sertifikat */}
                 {canAccessTab(currentUserRole, "sertifikat") && (
                   <button
                     type="button"
@@ -2576,14 +2650,12 @@ export default function DashboardPage() {
               </>
             )}
 
-            {/* SUBBAGIAN 3: Absensi Kegiatan QR, Rekapitulasi Presensi */}
             {tabPertama("presensi") && (
               <>
               <div className="px-5 pt-5 pb-1.5 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-poppins">
                 03. OPERASIONAL PRESENSI
               </div>
               <nav className="space-y-0.5 px-3">
-                {/* Absensi Kegiatan QR */}
                 {canAccessTab(currentUserRole, "absensi") && (
                   <button
                     type="button"
@@ -2599,7 +2671,6 @@ export default function DashboardPage() {
                   </button>
                 )}
 
-                {/* Rekapitulasi Presensi */}
                 {canAccessTab(currentUserRole, "rekap-absensi") && (
                   <button
                     type="button"
@@ -2618,14 +2689,12 @@ export default function DashboardPage() {
               </>
             )}
 
-            {/* SUBBAGIAN 4: Pengaturan & Mode, Supabase Database, Manajemen Pengguna, Audit Log Aktivitas */}
             {tabPertama("sistem") && (
               <>
               <div className="px-5 pt-5 pb-1.5 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-poppins">
                 04. SISTEM &amp; KEAMANAN
               </div>
               <nav className="space-y-0.5 px-3">
-                {/* Pengaturan & Mode */}
                 {canAccessTab(currentUserRole, "banner") && (
                   <button
                     type="button"
@@ -2641,7 +2710,6 @@ export default function DashboardPage() {
                   </button>
                 )}
 
-                {/* Supabase Database */}
                 {canAccessTab(currentUserRole, "database") && (
                   <button
                     type="button"
@@ -2660,7 +2728,6 @@ export default function DashboardPage() {
                   </button>
                 )}
 
-                {/* Manajemen Pengguna */}
                 {canAccessTab(currentUserRole, "users") && (
                   <button
                     type="button"
@@ -2676,7 +2743,6 @@ export default function DashboardPage() {
                   </button>
                 )}
 
-                {/* Audit Log Aktivitas */}
                 {(currentUserRole === "super_admin" || currentUserRole === "bph") && canAccessTab(currentUserRole, "audit-log") && (
                   <button
                     type="button"
@@ -2697,7 +2763,6 @@ export default function DashboardPage() {
 
           </div>
 
-          {/* Footer Sidebar: User & Links (Swiss Border-T) */}
           <div className="p-3 border-t border-[#00296E]/20 dark:border-white/10 space-y-1.5 bg-white dark:bg-[#001233]">
             <Link
               href="/"
@@ -2747,7 +2812,6 @@ export default function DashboardPage() {
           </div>
         </aside>
 
-        {/* Mobile Backdrop */}
         {/* bukan-modal: latar sidebar */}
         {sidebarOpen && (
           <div
@@ -2756,13 +2820,11 @@ export default function DashboardPage() {
           />
         )}
 
-        {/* Area Konten Utama */}
         <main
           ref={mainContentRef}
           className="flex-1 flex flex-col min-w-0 overflow-y-auto max-h-screen lg:max-h-[calc(100vh-56px)] bg-[#FAFBFC] dark:bg-[#001740] transition-colors duration-150 scroll-auto"
         >
           
-          {/* Mobile Navigation & Breadcrumb Strip (Hanya di Layar Ponsel / Tablet, lg:hidden - Tahap 1) */}
           <div className="lg:hidden no-print sticky top-0 z-30 w-full bg-white/95 dark:bg-[#001438]/95 backdrop-blur-md border-b border-[#00296E]/15 dark:border-white/10 px-3.5 py-2.5 flex items-center justify-between select-none shrink-0 shadow-sm">
             <div className="flex items-center gap-2 min-w-0">
               <button
@@ -2784,7 +2846,6 @@ export default function DashboardPage() {
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
-              {/* Trigger Command Palette Mobile */}
               <button
                 type="button"
                 onClick={() => setIsCommandPaletteOpen(true)}
@@ -2795,7 +2856,6 @@ export default function DashboardPage() {
                 <MagnifyingGlass className="w-3.5 h-3.5" />
               </button>
 
-              {/* Refresh Data Mobile */}
               <button
                 type="button"
                 onClick={fetchAspirasi}
@@ -2807,7 +2867,6 @@ export default function DashboardPage() {
                 <ArrowsClockwise className={`w-3.5 h-3.5 ${loadingAspirasi ? "animate-spin text-[#00296E] dark:text-[#38BDF8]" : ""}`} />
               </button>
 
-              {/* Mode Terang / Gelap Mobile */}
               <button
                 type="button"
                 onClick={toggleTheme}
@@ -2824,12 +2883,9 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* Error Boundary Proteksi Modul Dinamis (Tahap 2) */}
           <DashboardTabErrorBoundary moduleName={TAB_TITLES[activeTab]?.label || activeTab}>
-          {/* Body Konten Sesuai Tab Terpilih */}
           <div key={activeTab} className="p-4 sm:p-5 xl:p-8 space-y-5 xl:space-y-6 w-full max-w-[1600px] 2xl:max-w-[1720px] mx-auto min-w-0">
 
-            {/* TAB 1: OVERVIEW / RINGKASAN */}
             {activeTab === "overview" && (
               <OverviewManager
                 beritaList={beritaList}
@@ -2858,10 +2914,8 @@ export default function DashboardPage() {
               />
             )}
 
-            {/* TAB 2: FITUR UTAMA - SCAN ABSENSI QR */}
             {activeTab === "absensi" && (
               <div className="space-y-5 animate-in fade-in duration-200">
-                {/* Header Pemilihan Kegiatan & Tombol Tambah Kegiatan */}
                 <div className="bg-white dark:bg-[#001438] p-4 sm:p-5 border border-[#00296E]/15 dark:border-white/10 shadow-none flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                   <div>
                     <h2 className="text-base sm:text-lg font-semibold text-[#00296E] dark:text-white uppercase tracking-wider">
@@ -2872,18 +2926,16 @@ export default function DashboardPage() {
                     </p>
                   </div>
 
-                  {/* Tombol Tambah Kegiatan & Selector */}
-                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
-                    {/* Selector Kegiatan */}
+                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0 max-lg:grid max-lg:grid-cols-2 max-lg:w-full">
                     {kegiatanList.length > 0 && activeKegiatan && (
-                      <div className="relative">
+                      <div className="relative max-lg:col-span-2">
                         <select
                           value={activeKegiatan.id}
                           onChange={(e) => {
                             const found = kegiatanList.find((k) => k.id === e.target.value);
                             if (found) setActiveKegiatan(found);
                           }}
-                          className="max-lg:min-h-10 pl-3 pr-8 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-[#001740] rounded-none border border-[#00296E]/20 dark:border-white/20 cursor-pointer focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8]"
+                          className="max-lg:min-h-11 max-lg:w-full pl-3 pr-8 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-[#001740] rounded-none border border-[#00296E]/20 dark:border-white/20 cursor-pointer focus:outline-none focus:border-[#00296E] dark:focus:border-[#38BDF8]"
                         >
                           {kegiatanList.map((kegiatan) => (
                             <option key={kegiatan.id} value={kegiatan.id}>
@@ -2894,22 +2946,20 @@ export default function DashboardPage() {
                       </div>
                     )}
 
-                    {/* Tombol Tambah Kegiatan Baru */}
                     <button
                       type="button"
                       onClick={() => setIsTambahKegiatanModalOpen(true)}
-                      className="max-lg:min-h-10 px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                      className={`max-lg:min-h-11 max-lg:justify-center px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${activeKegiatan ? "" : "max-lg:col-span-2"}`}
                     >
                       <Plus className="w-3.5 h-3.5 text-sky-300" />
                       <span>Tambah Kegiatan</span>
                     </button>
 
-                    {/* Tombol Hapus Kegiatan Terpilih */}
                     {activeKegiatan && (
                       <button
                         type="button"
                         onClick={() => handleRequestDeleteKegiatan(activeKegiatan.id)}
-                        className="max-lg:min-h-10 px-3 py-2 rounded-none border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                        className="max-lg:min-h-11 max-lg:justify-center px-3 py-2 rounded-none border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
                         title={`Hapus kegiatan "${activeKegiatan.nama}"`}
                       >
                         <Trash className="w-3.5 h-3.5" />
@@ -2939,7 +2989,6 @@ export default function DashboardPage() {
                   </div>
                 ) : (
                   <>
-                    {/* Banner Rincian Kegiatan Aktif */}
                     <div className="bg-white dark:bg-[#001438] border border-[#00296E]/15 dark:border-white/10 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs shadow-none">
                       <div className="flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-[#00296E]/5 dark:bg-white/5 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center shrink-0">
@@ -2967,49 +3016,25 @@ export default function DashboardPage() {
                       </div>
                     </div>
 
-                    {/* Komponen Kamera Scanner */}
                     <AdminQrScanner
+                      ringkasan={ringkasanPresensi(true)}
                       kegiatanAktif={activeKegiatan.nama}
                       kegiatanTanggal={formatTanggalIndo(activeKegiatan.tanggal)}
                       kegiatanJam={activeKegiatan.jam}
                       onAttendanceSuccess={handleAttendanceSuccess}
-                      pengurusList={pengurusDariDatabase ? studentPengurusList : []}
+                      pengurusList={pengurusDariDatabase ? scanPengurusList : []}
                       currentUserName={currentUserName}
                       currentUserRole={currentUserRole}
                     />
                   </>
                 )}
 
-                {/* Banner Akses Cepat ke Menu Rekap Absensi */}
-                <div className="bg-white dark:bg-[#001438] border border-[#00296E]/15 dark:border-white/10 p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs shadow-none">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-[#00296E]/5 dark:bg-white/5 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center shrink-0">
-                      <FileXls className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h4 className="font-semibold text-xs text-[#00296E] dark:text-white uppercase tracking-wider">
-                        Presensi Terdata: <span className="font-mono text-emerald-600 dark:text-emerald-400">{currentLogs.length} Kehadiran</span>
-                      </h4>
-                      <p className="text-slate-500 dark:text-slate-400 text-[11px] mt-0.5">
-                        Tabel rekapitulasi kehadiran lengkap dan tombol cetak PDF resmi format kop surat dapat dibuka di Rekap Absensi.
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => handleTabChange("rekap-absensi")}
-                    className="max-lg:min-h-10 px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white font-semibold text-xs uppercase tracking-wider shrink-0 transition-colors flex items-center gap-1 cursor-pointer"
-                  >
-                    <span>Buka Rekap Absensi</span>
-                    <CaretRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                {/* di desktop ringkasan pindah ke kolom kanan scanner, selama scanner tampil */}
+                <div className={activeKegiatan && kegiatanList.length > 0 ? "lg:hidden" : undefined}>{ringkasanPresensi(false)}</div>
 
               </div>
             )}
 
-            {/* TAB BARU 3: REKAP ABSENSI (KOP SURAT & CETAK PDF) */}
             {activeTab === "rekap-absensi" && (
               <div className="space-y-6 animate-in fade-in duration-200">
                 <RekapAbsensiView
@@ -3020,17 +3045,16 @@ export default function DashboardPage() {
                   onOpenTambahModal={() => setIsTambahKegiatanModalOpen(true)}
                   onDeleteKegiatan={handleDeleteKegiatan}
                   onDeleteAbsensiLog={handleDeleteSingleAbsensiLog}
+                  onSimpanAbsensiManual={handleSimpanAbsensiManual}
                   onResetAllAbsensiLogs={handleResetAllAbsensiLogs}
                   pengurusList={studentPengurusList}
                 />
               </div>
             )}
 
-            {/* TAB 4: KARTU QR CODE & IDENTITAS PENGURUS */}
             {activeTab === "kartu-qr" && (
               <div className="space-y-5 animate-in fade-in duration-200">
                 
-                {/* Header Kartu QR */}
                 <div className="bg-white dark:bg-[#001438] p-4 sm:p-5 border border-[#00296E]/15 dark:border-white/10 shadow-none flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                   <div>
                     <h2 className="text-base sm:text-lg font-semibold text-[#00296E] dark:text-white uppercase tracking-wider">
@@ -3041,8 +3065,8 @@ export default function DashboardPage() {
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-mono text-slate-700 dark:text-slate-300 bg-[#00296E]/5 dark:bg-white/5 px-2.5 py-1.5 border border-[#00296E]/15 dark:border-white/10">
+                  <div className="flex flex-wrap items-center gap-2 max-lg:grid max-lg:grid-cols-[2.75rem_minmax(0,1fr)] max-lg:w-full">
+                    <span className="text-xs font-mono text-slate-700 dark:text-slate-300 bg-[#00296E]/5 dark:bg-white/5 px-2.5 py-1.5 border border-[#00296E]/15 dark:border-white/10 max-lg:col-span-2 max-lg:text-center">
                       TOTAL: <strong className="text-[#00296E] dark:text-white">{pengurusList.length} ANGGOTA</strong>
                     </span>
 
@@ -3063,7 +3087,7 @@ export default function DashboardPage() {
                     <button
                       type="button"
                       onClick={handleOpenTambahPengurus}
-                      className="max-lg:min-h-10 px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer"
+                      className="max-lg:min-h-10 max-lg:justify-center px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer"
                     >
                       <UserPlus className="w-3.5 h-3.5 text-sky-300" />
                       <span>+ Tambah Anggota</span>
@@ -3071,7 +3095,6 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
-                {/* Filter Divisi & Pencarian Pengurus */}
                 <div className="bg-white dark:bg-[#001438] p-3.5 border border-[#00296E]/15 dark:border-white/10 shadow-none flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
                   <div className="relative flex-1">
                     <input
@@ -3101,9 +3124,13 @@ export default function DashboardPage() {
                       </button>
                     ))}
                   </FilterChipsRow>
+
+                  <label className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer max-lg:min-h-10">
+                    <input type="checkbox" checked={tampilkanDemisioner} onChange={(e) => setTampilkanDemisioner(e.target.checked)} />
+                    Tampilkan demisioner
+                  </label>
                 </div>
 
-                {/* Grid Kartu Pengurus */}
                 {filteredPengurusCards.length === 0 ? (
                   <div className="bg-white dark:bg-[#001438] border border-dashed border-[#00296E]/20 dark:border-white/20 p-12 text-center shadow-none">
                     <Users className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
@@ -3125,10 +3152,9 @@ export default function DashboardPage() {
                     {filteredPengurusCards.map((member) => (
                       <div
                         key={member.id}
-                        className="bg-white dark:bg-[#001438] border border-[#00296E]/15 dark:border-white/10 p-4 shadow-none hover:border-[#00296E] dark:hover:border-[#38BDF8] transition-all flex flex-col justify-between group rounded-none"
+                        className={`bg-white dark:bg-[#001438] border border-[#00296E]/15 dark:border-white/10 p-4 shadow-none hover:border-[#00296E] dark:hover:border-[#38BDF8] transition-all flex flex-col justify-between group rounded-none ${member.aktif === false ? "opacity-70" : ""}`}
                       >
                         <div>
-                          {/* Member Thumbnail & Info */}
                           <div className="flex items-center gap-3">
                             <div className="w-12 h-12 rounded-none overflow-hidden bg-slate-100 dark:bg-white/5 border border-[#00296E]/15 dark:border-white/10 shrink-0">
                               <img
@@ -3144,6 +3170,12 @@ export default function DashboardPage() {
                               <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-[#00296E]/5 dark:bg-white/5 text-[#00296E] dark:text-[#38BDF8]">
                                 {member.divisi}
                               </span>
+                              {member.keanggotaan === "baru" && (
+                                <span className="ml-1 text-[10px] font-semibold px-1.5 py-0.5 border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300">Baru</span>
+                              )}
+                              {member.aktif === false && (
+                                <span className="ml-1 text-[10px] font-semibold px-1.5 py-0.5 border border-slate-400/40 bg-slate-500/10 text-slate-600 dark:text-slate-300">Demisioner</span>
+                              )}
                               <h4 className="text-xs font-semibold text-slate-900 dark:text-white truncate mt-1">
                                 {member.nama}
                               </h4>
@@ -3151,14 +3183,12 @@ export default function DashboardPage() {
                             </div>
                           </div>
 
-                          {/* Token & NIM Tag */}
                           <div className="mt-3 pt-2 border-t border-[#00296E]/10 dark:border-white/10 flex items-center justify-between text-[11px] font-mono">
                             <span className="text-slate-400 dark:text-slate-500">NIM:</span>
                             <span className="font-medium text-slate-700 dark:text-slate-300">{member.nim}</span>
                           </div>
                         </div>
 
-                        {/* Action Buttons: Lihat Card, Edit, Hapus */}
                         <div className="mt-3 space-y-1.5">
                           <button
                             type="button"
@@ -3180,6 +3210,16 @@ export default function DashboardPage() {
                               <span>Edit</span>
                             </button>
 
+                            {member.divisi !== "PEMBINA" && (
+                              <button
+                                type="button"
+                                onClick={() => setPengurusToToggle(member)}
+                                className="max-lg:min-h-10 py-1.5 px-2 rounded-none bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-[11px] font-semibold uppercase tracking-wider transition-colors flex items-center justify-center cursor-pointer border border-[#00296E]/20 dark:border-white/20"
+                              >
+                                {member.aktif === false ? "Aktifkan" : "Nonaktifkan"}
+                              </button>
+                            )}
+
                             <button
                               type="button"
                               onClick={() => handleRequestDeletePengurus(member)}
@@ -3199,37 +3239,30 @@ export default function DashboardPage() {
               </div>
             )}
 
-            {/* TAB DOKUMEN ORGANISASI */}
             {activeTab === "dokumen" && (
               <DokumenManager currentUserRole={currentUserRole} currentUserName={currentUserName} />
             )}
 
-            {/* TAB PERSURATAN & PENOMORAN OTOMATIS */}
             {activeTab === "persuratan" && (
               <PersuratanManager currentUserRole={currentUserRole} currentUserName={currentUserName} />
             )}
 
-            {/* TAB E-VOTING PEMILIHAN KETUA HIMPUNAN */}
             {activeTab === "voting" && (
               <VotingManager currentUserRole={currentUserRole} currentUserName={currentUserName} />
             )}
 
-            {/* TAB CONTENT PLANNER */}
             {activeTab === "content-planner" && (
               <ContentPlannerManager currentUserRole={currentUserRole} currentUserName={currentUserName} />
             )}
 
-            {/* TAB 5: ASPIRASI MAHASISWA */}
             {activeTab === "aspirasi" && (
               <AspirasiManager currentUserRole={currentUserRole} currentUserName={currentUserName} />
             )}
 
-            {/* TAB APRESIA-SI (KARYA, PRESTASI & SUBMISI MAHASISWA) */}
             {activeTab === "apresiasi" && (
               <ApresiasiManager currentUserRole={currentUserRole} currentUserName={currentUserName} />
             )}
 
-            {/* TAB 6: BERITA CRUD MANAGEMENT */}
             {activeTab === "berita" && (
               <BeritaManager
                 currentUserRole={currentUserRole}
@@ -3240,7 +3273,6 @@ export default function DashboardPage() {
               />
             )}
 
-            {/* TAB 7: KALENDER AGENDA KEGIATAN */}
             {activeTab === "kalender" && (
               <KalenderManager
                 currentUserRole={currentUserRole}
@@ -3249,7 +3281,6 @@ export default function DashboardPage() {
               />
             )}
 
-            {/* TAB 8: SUPABASE DATABASE HUB */}
             {activeTab === "database" && (
               <div className="space-y-5 animate-in fade-in duration-200">
                 <div className="bg-white dark:bg-[#001438] p-4 sm:p-5 border border-[#00296E]/15 dark:border-white/10 shadow-none flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -3319,21 +3350,18 @@ export default function DashboardPage() {
               </div>
             )}
 
-            {/* TAB 10: MANAJEMEN PENGGUNA & HAK AKSES (KHUSUS SUPER ADMIN) */}
             {activeTab === "users" && canAccessTab(currentUserRole, "users") && (
               <div className="space-y-5 animate-in fade-in duration-200">
                 <UserManager currentUserEmail={user?.email} currentUserName={currentUserName} />
               </div>
             )}
 
-            {/* TAB 11: AUDIT LOG AKTIVITAS (KHUSUS SUPER ADMIN & BPH) */}
             {activeTab === "audit-log" && (currentUserRole === "super_admin" || currentUserRole === "bph") && (
               <div className="space-y-5 animate-in fade-in duration-200">
                 <AuditLogManager currentUserRole={currentUserRole} />
               </div>
             )}
 
-            {/* TAB 12: TAUTAN SINGKAT & QR HUB */}
             {activeTab === "shortlink" && canAccessTab(currentUserRole, "shortlink") && (
               <div className="space-y-5 animate-in fade-in duration-200">
                 <ShortlinkManager currentUserName={currentUserName} currentUserRole={currentUserRole} />
@@ -3346,10 +3374,14 @@ export default function DashboardPage() {
               </div>
             )}
 
-            {/* TAB 9: HERO BANNER & FITUR UTAMA BERANDA */}
+            {activeTab === "kas" && canAccessTab(currentUserRole, "kas") && (
+              <div className="space-y-5 animate-in fade-in duration-200">
+                <KasManager currentUserName={currentUserName} currentUserRole={currentUserRole} />
+              </div>
+            )}
+
             {activeTab === "banner" && (
               <div className="space-y-5 animate-in fade-in duration-200">
-                {/* Segmented Sub-Tab Switch: Hero Banner vs Fitur Utama */}
                 <div className="flex flex-wrap items-center gap-1 p-1 bg-[#FAFBFC] dark:bg-[#001233] border border-[#00296E]/15 dark:border-white/10 w-fit">
                   <button
                     type="button"
@@ -3396,7 +3428,6 @@ export default function DashboardPage() {
 
                 {homeSubTab === "banner" && (
                   <div className="space-y-5">
-                {/* Header Info Card */}
                 <div className="bg-white dark:bg-[#001438] p-4 sm:p-5 border border-[#00296E]/15 dark:border-white/10 shadow-none flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <div className="w-9 h-9 rounded-none bg-[#00296E]/5 dark:bg-white/5 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center shrink-0 border border-[#00296E]/15 dark:border-white/10">
@@ -3437,7 +3468,6 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
-                {/* Live Device Previews */}
                 <div className="bg-white dark:bg-[#001438] p-4 sm:p-5 border border-[#00296E]/15 dark:border-white/10 shadow-none space-y-4">
                   <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-[#00296E]/10 dark:border-white/10">
                     <div>
@@ -3489,10 +3519,8 @@ export default function DashboardPage() {
                     </div>
                   </div>
 
-                  {/* Device Preview Canvases */}
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
                     
-                    {/* 1. Desktop Preview Mockup */}
                     {(previewDevice === "desktop" || previewDevice === "split") && (
                       <div className={`${previewDevice === "split" ? "lg:col-span-8" : "lg:col-span-12"} space-y-2`}>
                         <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
@@ -3505,9 +3533,7 @@ export default function DashboardPage() {
                           </span>
                         </div>
 
-                        {/* Simulated Desktop Window */}
                         <div className="rounded-2xl overflow-hidden border border-slate-300 shadow-md bg-slate-900">
-                          {/* Browser Top Bar */}
                           <div className="bg-slate-800 px-3 py-2 flex items-center gap-2 border-b border-slate-700/60">
                             <div className="flex items-center gap-1.5">
                               <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
@@ -3519,7 +3545,6 @@ export default function DashboardPage() {
                             </div>
                           </div>
 
-                          {/* Desktop Banner Display */}
                           <div className="relative aspect-video sm:aspect-[21/9] w-full overflow-hidden bg-slate-950">
                             <img
                               src={formDesktopImage || DEFAULT_HERO_BANNER.desktopImage}
@@ -3529,7 +3554,6 @@ export default function DashboardPage() {
                                 (e.currentTarget as HTMLImageElement).src = DEFAULT_HERO_BANNER.desktopImage;
                               }}
                             />
-                            {/* Overlay Gradient Simulating Real Homepage */}
                             <div
                               className="absolute inset-0 pointer-events-none"
                               style={{
@@ -3537,7 +3561,6 @@ export default function DashboardPage() {
                                   "linear-gradient(180deg, #00296E 0%, rgba(0, 41, 110, 0.72) 10%, rgba(0, 41, 110, 0.22) 20%, transparent 35%, transparent 85%, rgba(255, 255, 255, 0.8) 98%, #FFFFFF 100%)",
                               }}
                             />
-                            {/* Simulated Watermark Text Marquee */}
                             <div className="absolute bottom-4 inset-x-0 text-center pointer-events-none">
                               <span className="font-black text-xl sm:text-2xl text-white/30 uppercase tracking-widest">
                                 HIMASI ATMALUHUR KABINET REKSABUDAYA
@@ -3548,7 +3571,6 @@ export default function DashboardPage() {
                       </div>
                     )}
 
-                    {/* 2. Mobile Smartphone Mockup */}
                     {(previewDevice === "mobile" || previewDevice === "split") && (
                       <div className={`${previewDevice === "split" ? "lg:col-span-4" : "lg:col-span-12 max-w-xs mx-auto"} space-y-2`}>
                         <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
@@ -3561,14 +3583,11 @@ export default function DashboardPage() {
                           </span>
                         </div>
 
-                        {/* Simulated Smartphone Frame */}
                         <div className="rounded-[32px] overflow-hidden border-4 border-slate-800 shadow-xl bg-slate-950 relative max-w-[260px] mx-auto">
-                          {/* Phone Speaker Notch */}
                           <div className="absolute top-2 inset-x-0 z-20 flex justify-center pointer-events-none">
                             <div className="w-16 h-3 bg-slate-800 rounded-full" />
                           </div>
 
-                          {/* Mobile Banner Display */}
                           <div className="relative aspect-[9/18] w-full overflow-hidden bg-slate-950">
                             <img
                               src={formMobileImage || DEFAULT_HERO_BANNER.mobileImage}
@@ -3578,7 +3597,6 @@ export default function DashboardPage() {
                                 (e.currentTarget as HTMLImageElement).src = DEFAULT_HERO_BANNER.mobileImage;
                               }}
                             />
-                            {/* Overlay Gradient Simulating Real Mobile Homepage */}
                             <div
                               className="absolute inset-0 pointer-events-none"
                               style={{
@@ -3586,7 +3604,6 @@ export default function DashboardPage() {
                                   "linear-gradient(180deg, #00296E 0%, rgba(0, 41, 110, 0.72) 12%, rgba(0, 41, 110, 0.22) 22%, transparent 35%, transparent 88%, rgba(255, 255, 255, 0.8) 98%, #FFFFFF 100%)",
                               }}
                             />
-                            {/* Simulated Mobile Marquee Text */}
                             <div className="absolute bottom-6 inset-x-0 text-center pointer-events-none px-2">
                               <span className="font-extrabold text-[10px] text-white/40 uppercase tracking-wider block">
                                 KABINET REKSABUDAYA
@@ -3600,11 +3617,9 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
-                {/* Form Controls: Setting URLs & Alignment */}
                 <form onSubmit={handleSaveBanner} className="space-y-5">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                     
-                    {/* Setting 1: Desktop Banner */}
                     <div className="bg-white dark:bg-[#001438] p-4 sm:p-5 border border-[#00296E]/15 dark:border-white/10 shadow-none space-y-3.5">
                       <div className="flex items-center gap-2.5 pb-2.5 border-b border-[#00296E]/10 dark:border-white/10">
                         <div className="w-8 h-8 rounded-none bg-[#00296E]/5 dark:bg-white/5 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center shrink-0 border border-[#00296E]/15 dark:border-white/10">
@@ -3631,7 +3646,6 @@ export default function DashboardPage() {
                           />
                         </div>
 
-                        {/* Presets Desktop */}
                         <div>
                           <span className="block text-[11px] font-mono uppercase text-slate-500 dark:text-slate-400 mb-1">Preset Rekomendasi:</span>
                           <div className="flex flex-wrap gap-1.5">
@@ -3658,7 +3672,6 @@ export default function DashboardPage() {
                           </div>
                         </div>
 
-                        {/* Posisi Fokus Desktop */}
                         <div>
                           <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1">
                             Posisi Fokus Gambar (CSS Object-Position):
@@ -3677,7 +3690,6 @@ export default function DashboardPage() {
                       </div>
                     </div>
 
-                    {/* Setting 2: Mobile Banner */}
                     <div className="bg-white dark:bg-[#001438] p-4 sm:p-5 border border-[#00296E]/15 dark:border-white/10 shadow-none space-y-3.5">
                       <div className="flex items-center gap-2.5 pb-2.5 border-b border-[#00296E]/10 dark:border-white/10">
                         <div className="w-8 h-8 rounded-none bg-[#00296E]/5 dark:bg-white/5 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center shrink-0 border border-[#00296E]/15 dark:border-white/10">
@@ -3704,7 +3716,6 @@ export default function DashboardPage() {
                           />
                         </div>
 
-                        {/* Presets Mobile */}
                         <div>
                           <span className="block text-[11px] font-mono uppercase text-slate-500 dark:text-slate-400 mb-1">Preset Rekomendasi:</span>
                           <div className="flex flex-wrap gap-1.5">
@@ -3731,7 +3742,6 @@ export default function DashboardPage() {
                           </div>
                         </div>
 
-                        {/* Posisi Fokus Mobile */}
                         <div>
                           <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1">
                             Posisi Fokus Gambar (CSS Object-Position):
@@ -3751,7 +3761,6 @@ export default function DashboardPage() {
 
                   </div>
 
-                  {/* Submit Button Bar */}
                   <div className="bg-white dark:bg-[#001438] p-3.5 sm:p-4 border border-[#00296E]/15 dark:border-white/10 shadow-none flex flex-col sm:flex-row items-center justify-between gap-3">
                     <p className="text-xs text-slate-500 dark:text-slate-400 text-center sm:text-left">
                       Konfigurasi tersimpan otomatis dan langsung diterapkan pada pengunjung beranda.
@@ -3769,10 +3778,8 @@ export default function DashboardPage() {
               </div>
             )}
 
-            {/* PANEL SUB-TAB: PENGATURAN STATUS FITUR UTAMA (OPEN / CLOSED TOGGLE) */}
             {homeSubTab === "fitur" && (
               <div className="space-y-5 animate-in fade-in duration-200">
-                {/* Header Info Card */}
                 <div className="bg-white dark:bg-[#001438] p-4 sm:p-5 border border-[#00296E]/15 dark:border-white/10 shadow-none flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <div className="w-9 h-9 rounded-none bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/20">
@@ -3792,7 +3799,6 @@ export default function DashboardPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    {/* Master Switch Tampilkan Section di Homepage */}
                     <label hidden={!fiturLoaded} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-none border border-[#00296E]/20 dark:border-white/20 bg-white dark:bg-[#001740] text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200 cursor-pointer select-none transition-colors">
                       <input
                         type="checkbox"
@@ -3850,7 +3856,6 @@ export default function DashboardPage() {
                   </p>
                 )}
 
-                {/* 4 Cards Grid Editor */}
                 <div hidden={!fiturLoaded} className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
                   {fiturConfig.items.map((item) => {
                     const isOpen = item.isOpen;
@@ -3868,7 +3873,6 @@ export default function DashboardPage() {
                         }`}
                       >
                         <div>
-                          {/* Top Bar Card */}
                           <div className="flex items-center justify-between pb-3.5 border-b border-[#00296E]/10 dark:border-white/10 mb-4">
                             <div className="flex items-center gap-3">
                               <div className="w-10 h-10 rounded-none bg-[#00296E] dark:bg-white/10 text-white flex items-center justify-center shrink-0 border border-[#00296E]/20 dark:border-white/10">
@@ -3887,7 +3891,6 @@ export default function DashboardPage() {
                               </div>
                             </div>
 
-                            {/* Status Indicator Pill */}
                             <span
                               className={`px-2.5 py-1 rounded-none text-[10px] font-mono font-bold uppercase tracking-wider flex items-center gap-1.5 ${
                                 isOpen
@@ -3900,7 +3903,6 @@ export default function DashboardPage() {
                             </span>
                           </div>
 
-                          {/* Big Segmented Toggle Switch (OPEN vs CLOSED) */}
                           <div className="mb-4">
                             <label className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1.5">
                               Status Fitur di Beranda
@@ -3938,7 +3940,6 @@ export default function DashboardPage() {
                             </div>
                           </div>
 
-                          {/* Setting Label Input Fields */}
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
                             <div>
                               <label className="text-[11px] font-mono uppercase text-slate-600 dark:text-slate-400 block mb-1">
@@ -3967,7 +3968,6 @@ export default function DashboardPage() {
                             </div>
                           </div>
 
-                          {/* Opsi Kunci Akses saat Closed */}
                           <div className="mb-4 pt-2 border-t border-[#00296E]/10 dark:border-white/10">
                             <label className="flex items-start gap-2 cursor-pointer select-none">
                               <input
@@ -3983,7 +3983,6 @@ export default function DashboardPage() {
                           </div>
                         </div>
 
-                        {/* Live Visual Preview Kartu Sesuai Tampilan Homepage */}
                         <div className="pt-3 border-t border-[#00296E]/10 dark:border-white/10">
                           <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-2">
                             Pratinjau Tampilan di Beranda:
@@ -4017,7 +4016,6 @@ export default function DashboardPage() {
                   })}
                 </div>
 
-                {/* Bottom Bar: Simpan Perubahan Fitur */}
                 <div hidden={!fiturLoaded} className="bg-white dark:bg-[#001438] p-4 sm:p-5 border border-[#00296E]/15 dark:border-white/10 shadow-none flex flex-col sm:flex-row items-center justify-between gap-3 rounded-none">
                   <div>
                     <p className="text-xs font-semibold text-[#00296E] dark:text-white uppercase tracking-wider">
@@ -4041,7 +4039,6 @@ export default function DashboardPage() {
               </div>
             )}
 
-            {/* PANEL SUB-TAB: MANAJEMEN POPUP PENGUMUMAN BERANDA */}
             {homeSubTab === "popup" && (
               <div className="space-y-5 animate-in fade-in duration-200">
                 <PopupManager
@@ -4059,7 +4056,6 @@ export default function DashboardPage() {
 
       </div>
 
-      {/* MODAL 1: LIHAT KARTU QR PENGURUS */}
       <DashboardModal
         open={!!selectedPengurusCard}
         onClose={() => setSelectedPengurusCard(null)}
@@ -4076,7 +4072,49 @@ export default function DashboardPage() {
         )}
       </DashboardModal>
 
-      {/* POPUP MODAL: TAMBAH / EDIT PESERTA PENGURUS */}
+      <DashboardModal
+        open={pengurusToToggle !== null}
+        onClose={() => setPengurusToToggle(null)}
+        title={pengurusToToggle?.aktif === false ? "Aktifkan anggota ini?" : "Nonaktifkan anggota ini?"}
+        variant="konfirmasi"
+        size="md"
+        busy={savingPengurus}
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setPengurusToToggle(null)}
+              disabled={savingPengurus}
+              className="px-3 py-2 text-xs font-semibold uppercase tracking-wider border border-[#00296E]/20 dark:border-white/20 text-[#00296E] dark:text-[#38BDF8] hover:bg-slate-100 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={handleKonfirmasiToggleAktif}
+              disabled={savingPengurus}
+              className="px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white bg-[#00296E] hover:bg-[#001f54] cursor-pointer disabled:opacity-50"
+            >
+              {pengurusToToggle?.aktif === false ? "Ya, aktifkan" : "Ya, nonaktifkan"}
+            </button>
+          </>
+        }
+      >
+        {pengurusToToggle && (
+          <div className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed space-y-2">
+            <p className="font-semibold text-slate-800 dark:text-slate-100">{pengurusToToggle.nama}</p>
+            {pengurusToToggle.aktif === false ? (
+              <p>Anggota kembali bisa discan untuk presensi dan iuran ditagih lagi. Anggota lama tampil lagi di Profil publik.</p>
+            ) : (
+              <p>
+                Anggota tidak tampil di Profil publik dan tidak bisa discan untuk presensi. Tagihan iuran berhenti sejak bulan ini,
+                tunggakan sebelumnya tetap dan masih bisa dilunasi. Data presensi dan pembayaran tidak dihapus.
+              </p>
+            )}
+          </div>
+        )}
+      </DashboardModal>
+
       <DashboardModal
         open={isPengurusModalOpen}
         onClose={() => setIsPengurusModalOpen(false)}
@@ -4129,7 +4167,6 @@ export default function DashboardPage() {
         }
       >
             <form id="dashboard-pengurus-form" onSubmit={handleSavePengurus} className="space-y-4">
-              {/* Field 1: Nama Lengkap */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                   Nama Lengkap Peserta <span className="text-rose-500">*</span>
@@ -4146,7 +4183,6 @@ export default function DashboardPage() {
                 />
               </div>
 
-              {/* Grid 2 kolom: NIM & Divisi */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
@@ -4187,7 +4223,6 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              {/* Grid 2 kolom: Jabatan & Urutan Tampil */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
@@ -4218,7 +4253,48 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              {/* Field Email */}
+              {formPengurusDivisi !== "PEMBINA" && (
+                <fieldset>
+                  <legend className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                    Status keanggotaan <span className="text-rose-500">*</span>
+                  </legend>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {(
+                      [
+                        ["lama", "Anggota lama", "Tampil di Profil publik. Iuran ditagih sejak awal periode."],
+                        [
+                          "baru",
+                          "Anggota baru",
+                          editingPengurus
+                            ? "Tidak tampil di Profil publik. Iuran mulai awal tahun sesuai tanggal input."
+                            : `Tidak tampil di Profil publik. Iuran mulai ${labelBulan(mulaiIuranBaru())}.`,
+                        ],
+                      ] as const
+                    ).map(([nilai, judul, keterangan]) => (
+                      <label
+                        key={nilai}
+                        className="flex items-start gap-2 p-3 border border-[#00296E]/20 dark:border-white/15 cursor-pointer has-[:checked]:border-[#00296E] dark:has-[:checked]:border-[#38BDF8] has-[:checked]:bg-[#00296E]/5 has-[:disabled]:opacity-50 has-[:disabled]:cursor-not-allowed"
+                      >
+                        <input
+                          type="radio"
+                          name="keanggotaan"
+                          value={nilai}
+                          required
+                          checked={formPengurusKeanggotaan === nilai}
+                          disabled={nilai === "baru" && !!editingPengurus && editingPengurus.keanggotaan !== "baru"}
+                          onChange={() => setFormPengurusKeanggotaan(nilai)}
+                          className="mt-0.5"
+                        />
+                        <span>
+                          <span className="block text-xs font-semibold text-slate-800 dark:text-slate-100">{judul}</span>
+                          <span className="block text-[11px] text-slate-500 dark:text-slate-400">{keterangan}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                   Email (Opsional)
@@ -4232,13 +4308,11 @@ export default function DashboardPage() {
                 />
               </div>
 
-              {/* Field Avatar & Upload Foto */}
               <div className="space-y-2">
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
                   Foto Profil Peserta
                 </label>
 
-                {/* Hidden File Input */}
                 <input
                   type="file"
                   ref={fileInputRef}
@@ -4252,10 +4326,8 @@ export default function DashboardPage() {
                   }}
                 />
 
-                {/* Main Upload Box */}
                 <div className="p-4 rounded-none bg-slate-50 dark:bg-white/5 border border-[#00296E]/15 dark:border-white/10">
                   <div className="flex flex-col sm:flex-row items-center gap-4">
-                    {/* Live Preview Avatar */}
                     <div className="relative group shrink-0">
                       <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-none overflow-hidden bg-slate-200 dark:bg-slate-800 border border-sky-400 shadow-none flex items-center justify-center">
                         {formPengurusImage ? (
@@ -4278,7 +4350,6 @@ export default function DashboardPage() {
                       )}
                     </div>
 
-                    {/* Action Upload & Info */}
                     <div className="flex-1 text-center sm:text-left space-y-2">
                       <div className="flex flex-wrap items-center gap-2 justify-center sm:justify-start">
                         <button
@@ -4309,7 +4380,6 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              {/* Field QR Token */}
               <div className="bg-slate-50 dark:bg-white/5 p-3.5 rounded-none border border-[#00296E]/15 dark:border-white/10">
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
@@ -4339,7 +4409,6 @@ export default function DashboardPage() {
             </form>
       </DashboardModal>
 
-      {/* POPUP MODAL: KONFIRMASI HAPUS PESERTA PENGURUS */}
       <DashboardModal
         open={!!pengurusToDelete}
         onClose={() => setPengurusToDelete(null)}
@@ -4387,7 +4456,6 @@ export default function DashboardPage() {
               Anda akan menghapus peserta berikut dari daftar pengurus HIMASI:
             </p>
 
-            {/* Preview Peserta yang akan dihapus */}
             <div className="mt-4 p-3 bg-slate-50 dark:bg-white/5 rounded-none border border-[#00296E]/15 dark:border-white/10 flex items-center gap-3 text-left">
               <div className="w-11 h-11 rounded-none overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0">
                 <img
@@ -4420,7 +4488,6 @@ export default function DashboardPage() {
         )}
       </DashboardModal>
 
-      {/* POPUP MODAL: TAMBAH / EDIT DOKUMEN ORGANISASI */}
       <DashboardModal
         open={isDokumenModalOpen}
         onClose={() => setIsDokumenModalOpen(false)}
@@ -4465,7 +4532,6 @@ export default function DashboardPage() {
         }
       >
             <form id="dashboard-dokumen-form" onSubmit={handleSaveDokumen} className="space-y-4">
-              {/* Judul Dokumen */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                   Judul Dokumen <span className="text-rose-500">*</span>
@@ -4480,7 +4546,6 @@ export default function DashboardPage() {
                 />
               </div>
 
-              {/* Deskripsi Dokumen */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                   Deskripsi Singkat <span className="text-rose-500">*</span>
@@ -4495,7 +4560,6 @@ export default function DashboardPage() {
                 />
               </div>
 
-              {/* Urutan Tampilan */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                   Nomor Urut Tampilan
@@ -4514,7 +4578,6 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              {/* File Upload PDF */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                   Berkas Fisik PDF <span className="text-rose-500">*</span>
@@ -4603,7 +4666,6 @@ export default function DashboardPage() {
             </form>
       </DashboardModal>
 
-      {/* POPUP MODAL: KONFIRMASI HAPUS DOKUMEN ORGANISASI */}
       <DashboardModal
         open={!!dokumenToDelete}
         onClose={() => setDokumenToDelete(null)}
@@ -4651,7 +4713,6 @@ export default function DashboardPage() {
               Anda akan menghapus dokumen berikut dari daftar publik:
             </p>
 
-            {/* Preview Dokumen yang akan dihapus */}
             <div className="mt-4 p-3 bg-slate-50 dark:bg-white/5 rounded-none border border-[#00296E]/15 dark:border-white/10 flex items-center gap-3 text-left">
               <div className="w-10 h-10 rounded-none bg-red-100 dark:bg-red-950/40 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/50 flex items-center justify-center shrink-0 font-black text-xs">
                 PDF
@@ -4676,7 +4737,6 @@ export default function DashboardPage() {
         )}
       </DashboardModal>
 
-      {/* POPUP MODAL: TAMBAH KEGIATAN BARU */}
       <DashboardModal
         open={isTambahKegiatanModalOpen}
         onClose={() => setIsTambahKegiatanModalOpen(false)}
@@ -4712,7 +4772,6 @@ export default function DashboardPage() {
         }
       >
             <form id="dashboard-kegiatan-form" onSubmit={handleSimpanKegiatan} className="space-y-4">
-              {/* Field 1: Nama Kegiatan */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                   Nama Kegiatan / Rapat / Acara <span className="text-rose-500">*</span>
@@ -4727,7 +4786,6 @@ export default function DashboardPage() {
                 />
               </div>
 
-              {/* Field 2: Tanggal Pelaksanaan */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                   Tanggal Pelaksanaan <span className="text-rose-500">*</span>
@@ -4741,7 +4799,6 @@ export default function DashboardPage() {
                 />
               </div>
 
-              {/* Field 3: Waktu / Jam */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                   Waktu / Jam Pelaksanaan <span className="text-rose-500">*</span>
@@ -4761,7 +4818,6 @@ export default function DashboardPage() {
             </form>
       </DashboardModal>
 
-      {/* MODAL 3: KONFIRMASI HAPUS KEGIATAN (Z-[100] SELALU DI ATAS) */}
       <DashboardModal
         open={!!kegiatanToDelete}
         onClose={() => setKegiatanToDelete(null)}
@@ -4824,7 +4880,6 @@ export default function DashboardPage() {
         )}
       </DashboardModal>
 
-      {/* MODAL 3B: KONFIRMASI HAPUS ASPIRASI (Z-[100]) */}
       <DashboardModal
         open={!!aspirasiToDelete}
         onClose={() => setAspirasiToDelete(null)}
@@ -4881,7 +4936,6 @@ export default function DashboardPage() {
         )}
       </DashboardModal>
 
-      {/* COMMAND PALETTE POPUP MODAL (CTRL + K / CMD + K - Tahap 3) */}
       <CommandPalette
         isOpen={isCommandPaletteOpen}
         onClose={() => setIsCommandPaletteOpen(false)}
@@ -4893,7 +4947,6 @@ export default function DashboardPage() {
         showToast={showToast}
       />
 
-      {/* FLOATING TOAST NOTIFICATION */}
       {toastMessage && (
         <div className="no-print fixed bottom-6 right-6 z-[110] max-w-md animate-in slide-in-from-bottom-5 duration-300">
           <div className="bg-[#00296E] text-white px-4 py-3 rounded-2xl shadow-2xl border border-sky-400/30 flex items-center gap-3">

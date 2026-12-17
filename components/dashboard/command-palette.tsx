@@ -26,6 +26,7 @@ import {
   X,
   Compass,
   Certificate,
+  Coins,
 } from "@phosphor-icons/react";
 import {
   type DashboardTabKey,
@@ -71,7 +72,6 @@ export default function CommandPalette({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
 
-  // Focus input saat terbuka
   useEffect(() => {
     if (isOpen) {
       setSearchQuery("");
@@ -82,10 +82,8 @@ export default function CommandPalette({
     }
   }, [isOpen]);
 
-  // Daftar Semua Perintah Command Palette
   const allActions = useMemo<CommandPaletteAction[]>(() => {
     const actions: CommandPaletteAction[] = [
-      // NAVIGASI MODUL
       {
         id: "nav-overview",
         title: "Dasbor Ringkasan (Overview)",
@@ -227,6 +225,16 @@ export default function CommandPalette({
         onExecute: () => onNavigateTab("sertifikat"),
       },
       {
+        id: "nav-kas",
+        title: "Kas Organisasi",
+        subtitle: "Kas masuk, kas keluar, iuran, dan laporan",
+        category: "Navigasi Modul",
+        icon: <Coins className="w-4 h-4 text-emerald-600" />,
+        tabKey: "kas",
+        keywords: ["kas", "keuangan", "iuran", "bendahara", "tunggakan"],
+        onExecute: () => onNavigateTab("kas"),
+      },
+      {
         id: "nav-banner",
         title: "Konfigurasi Hero Banner Beranda",
         subtitle: "Kustomisasi gambar banner utama web publik",
@@ -267,7 +275,6 @@ export default function CommandPalette({
         onExecute: () => onNavigateTab("audit-log"),
       },
 
-      // TINDAKAN CEPAT
       {
         id: "act-toggle-theme",
         title: isDarkMode ? "Ganti ke Mode Terang (Light Mode)" : "Ganti ke Mode Gelap (Dark Mode)",
@@ -293,7 +300,6 @@ export default function CommandPalette({
         },
       },
 
-      // TAUTAN PUBLIK
       {
         id: "link-public-home",
         title: "Buka Beranda Web Publik HIMASI",
@@ -340,7 +346,6 @@ export default function CommandPalette({
       },
     ];
 
-    // Filter berdasarkan hak akses role
     return actions.filter((act) => {
       if (act.tabKey) {
         return canAccessTab(currentUserRole, act.tabKey);
@@ -349,7 +354,6 @@ export default function CommandPalette({
     });
   }, [currentUserRole, isDarkMode, onNavigateTab, onToggleTheme, onRefreshData, showToast]);
 
-  // Filter tindakan sesuai input pencarian
   const filteredActions = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     if (!q) return allActions;
@@ -362,18 +366,15 @@ export default function CommandPalette({
     });
   }, [allActions, searchQuery]);
 
-  // Reset index saat filter berubah
   useEffect(() => {
     setSelectedIndex(0);
   }, [filteredActions.length]);
 
-  // Eksekusi pilihan
   const executeSelected = (action: CommandPaletteAction) => {
     action.onExecute();
     onClose();
   };
 
-  // Navigasi Keyboard
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -392,7 +393,6 @@ export default function CommandPalette({
     }
   };
 
-  // Scroll otomatis ke item terpilih
   useEffect(() => {
     if (listRef.current) {
       const selectedEl = listRef.current.querySelector(`[data-index="${selectedIndex}"]`);
@@ -414,7 +414,6 @@ export default function CommandPalette({
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
-        {/* Search Header Bar */}
         <div className="relative flex items-center px-4 py-3 border-b border-[#00296E]/15 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02]">
           <MagnifyingGlass className="w-5 h-5 text-slate-400 shrink-0 mr-3" />
           <input
@@ -440,7 +439,6 @@ export default function CommandPalette({
           </kbd>
         </div>
 
-        {/* Results List */}
         <div
           ref={listRef}
           className="max-h-[360px] overflow-y-auto divide-y divide-slate-100 dark:divide-white/5 py-1"
@@ -511,7 +509,6 @@ export default function CommandPalette({
           )}
         </div>
 
-        {/* Footer Keyboard Navigation Shortcuts Hint */}
         <div className="px-4 py-2 border-t border-[#00296E]/15 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02] flex items-center justify-between text-[11px] font-mono text-slate-400">
           <div className="flex items-center gap-3">
             <span className="flex items-center gap-1">

@@ -13,6 +13,7 @@ import {
   DEFAULT_SURAT_LIST,
   DEFAULT_SURAT_MASUK_LIST,
   KODE_JENIS_SURAT_MAP,
+  kodeSuratBaru,
 } from "@/lib/types/persuratan";
 import {
   generateNomorSurat,
@@ -138,7 +139,7 @@ export async function getDaftarSurat(): Promise<SuratArsipItem[]> {
     const items: SuratArsipItem[] = data.map((row: any) => ({
       id: String(row.id),
       jenis_surat: (row.jenis_surat as JenisSurat) || "keluar",
-      kode_jenis: (row.kode_jenis as KodeJenisSurat) || "UND",
+      kode_jenis: kodeSuratBaru(row.kode_jenis),
       nomor_urut: row.nomor_urut !== null && row.nomor_urut !== undefined ? Number(row.nomor_urut) : null,
       nomor_surat: row.nomor_surat || "—",
       perihal: row.perihal || "",
@@ -174,7 +175,7 @@ export async function getNextNomorUrut(
   kodeJenis: string,
   tanggal: string = new Date().toISOString().slice(0, 10)
 ): Promise<{ nomor_urut: number; nomor_surat: string }> {
-  const safeKode = (kodeJenis || "UND").trim().toUpperCase();
+  const safeKode = kodeSuratBaru(kodeJenis);
   const safeTanggal = tanggal || new Date().toISOString().slice(0, 10);
 
   // 1. Coba panggil RPC atomik di Supabase
@@ -185,10 +186,9 @@ export async function getNextNomorUrut(
     });
 
     if (!error && data && typeof data === "object" && "nomor_urut" in data) {
-      return {
-        nomor_urut: Number((data as any).nomor_urut),
-        nomor_surat: String((data as any).nomor_surat),
-      };
+      // Nomor dirangkai di sini: fungsi database lama mengubah kode ke huruf besar (SPp jadi SPP)
+      const urut = Number((data as any).nomor_urut);
+      return { nomor_urut: urut, nomor_surat: generateNomorSurat(urut, safeKode, safeTanggal) };
     }
   } catch (err) {
     console.warn("[persuratan] RPC get_next_nomor_surat tidak tersedia, beralih ke kalkulasi lokal:", err);
@@ -226,7 +226,7 @@ export async function createSurat(
 ): Promise<SuratArsipItem> {
   const jenis: JenisSurat = item.jenis_surat === "masuk" ? "masuk" : "keluar";
   const tanggalSurat = item.tanggal_surat || new Date().toISOString().slice(0, 10);
-  const kodeJenis = (item.kode_jenis || "UND").trim().toUpperCase() as KodeJenisSurat;
+  const kodeJenis = kodeSuratBaru(item.kode_jenis);
 
   let status: StatusSurat;
   let nomorUrut: number | null = null;
@@ -382,7 +382,7 @@ export async function updateSurat(
         const updated: SuratArsipItem = {
           id: String(data.id),
           jenis_surat: (data.jenis_surat as JenisSurat) || "keluar",
-          kode_jenis: (data.kode_jenis as KodeJenisSurat) || "UND",
+          kode_jenis: kodeSuratBaru(data.kode_jenis),
           nomor_urut: data.nomor_urut !== null && data.nomor_urut !== undefined ? Number(data.nomor_urut) : null,
           nomor_surat: data.nomor_surat || "—",
           perihal: data.perihal || "",

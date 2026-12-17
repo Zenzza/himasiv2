@@ -61,41 +61,41 @@ export default function PersonalBlock({ nama, email, role, pengurus, absensiLogs
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 xl:gap-6">
         <div className={pengurus ? undefined : "lg:col-span-2"}>
           <SectionFrame title="Profil saya">
-            <div className="flex gap-4 items-start">
+            <div className="flex gap-4 items-start max-lg:grid max-lg:grid-cols-[4rem_minmax(0,1fr)] max-lg:gap-y-0.5">
               {pengurus?.image ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={pengurus.image} alt="" className="w-16 h-16 object-cover rounded-none border border-[#00296E]/15 dark:border-white/10 shrink-0" />
+                <img src={pengurus.image} alt="" className="w-16 h-16 max-lg:row-span-2 object-cover rounded-none border border-[#00296E]/15 dark:border-white/10 shrink-0" />
               ) : (
-                <UserCircle className="w-16 h-16 text-[#00296E]/40 dark:text-white/30 shrink-0" />
+                <UserCircle className="w-16 h-16 max-lg:row-span-2 text-[#00296E]/40 dark:text-white/30 shrink-0" />
               )}
-              <div className="min-w-0 flex-1 space-y-1.5">
-                <p className="font-extrabold text-base text-[#00296E] dark:text-white font-poppins truncate">{pengurus?.nama || nama}</p>
+              <div className="min-w-0 flex-1 space-y-1.5 max-lg:contents max-lg:space-y-0">
+                <p className="font-extrabold text-base max-lg:text-xl max-lg:leading-tight max-lg:self-end text-[#00296E] dark:text-white font-poppins truncate max-lg:col-start-2 max-lg:min-w-0">{pengurus?.nama || nama}</p>
                 {pengurus ? (
-                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                  <p className="text-xs text-slate-600 dark:text-slate-300 max-lg:col-start-2 max-lg:self-start">
                     <span className="font-mono">{pengurus.nim}</span> · {pengurus.jabatan} · {pengurus.divisi}
                   </p>
                 ) : (
-                  email && <p className="text-xs text-slate-600 dark:text-slate-300 truncate">{email}</p>
+                  email && <p className="text-xs text-slate-600 dark:text-slate-300 truncate max-lg:col-start-2 max-lg:min-w-0">{email}</p>
                 )}
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <span className={`px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider border ${ROLE_BADGE_STYLES[role]}`}>
+                <div className="flex flex-wrap items-center gap-2 pt-1 max-lg:col-span-2 max-lg:mt-2.5">
+                  <span className={`px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider border max-lg:self-start max-lg:basis-full ${ROLE_BADGE_STYLES[role]}`}>
                     {ROLE_LABELS[role]}
                   </span>
                   {pengurus && (
                     <button
                       type="button"
                       onClick={() => setQrOpen(true)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold border border-[#00296E]/25 dark:border-white/15 text-[#00296E] dark:text-[#38BDF8] hover:bg-[#00296E]/5 dark:hover:bg-white/5 cursor-pointer"
+                      className="max-lg:min-h-10 max-lg:flex-1 max-lg:justify-center inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold border border-[#00296E]/25 dark:border-white/15 text-[#00296E] dark:text-[#38BDF8] hover:bg-[#00296E]/5 dark:hover:bg-white/5 cursor-pointer"
                     >
                       <QrCode className="w-3.5 h-3.5" />
-                      Kartu QR saya
+                      <span aria-label="Kartu QR saya">Kartu QR<span className="max-lg:hidden"> saya</span></span>
                     </button>
                   )}
                   {pengurus && userId && onProfilDiubah && (
                     <button
                       type="button"
                       onClick={() => setEditOpen(true)}
-                      className="max-lg:min-h-10 inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold border border-[#00296E]/25 dark:border-white/15 text-[#00296E] dark:text-[#38BDF8] hover:bg-[#00296E]/5 dark:hover:bg-white/5 cursor-pointer"
+                      className="max-lg:min-h-10 max-lg:flex-1 max-lg:justify-center inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold border border-[#00296E]/25 dark:border-white/15 text-[#00296E] dark:text-[#38BDF8] hover:bg-[#00296E]/5 dark:hover:bg-white/5 cursor-pointer"
                     >
                       <PencilSimple className="w-3.5 h-3.5" />
                       Edit profil
@@ -103,7 +103,7 @@ export default function PersonalBlock({ nama, email, role, pengurus, absensiLogs
                   )}
                 </div>
                 {!pengurus && (
-                  <p className="text-[11px] text-amber-700 dark:text-amber-400 pt-1">
+                  <p className="text-[11px] text-amber-700 dark:text-amber-400 pt-1 max-lg:col-span-2 max-lg:mt-2">
                     Akun belum tertaut ke data pengurus. Minta Super Admin menyamakan email di data pengurus.
                   </p>
                 )}

@@ -402,7 +402,7 @@ export default function TentangPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 items-stretch">
             
             {/* Kolom Kiri: Header 'HIMASI dalam Angka' */}
-            <div className="sm:col-span-2 lg:col-span-1 flex flex-col justify-center py-2 pr-2">
+            <div className="md:col-span-2 lg:col-span-1 flex flex-col justify-center py-2 pr-2">
               <div className="text-3xl sm:text-4xl font-extrabold text-[#00296E] uppercase tracking-tight">
                 HIMASI
               </div>

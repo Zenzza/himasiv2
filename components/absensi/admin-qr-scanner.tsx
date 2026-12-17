@@ -21,6 +21,12 @@ import { cariPengurusDariQr } from "@/lib/utils/cocok-qr";
 import { supabase } from "@/lib/supabase/client";
 import { recordAuditLog } from "@/lib/supabase/audit-log";
 
+// Ponsel: ikon saja, tiap tombol selebar sama dan setinggi 44px. Desktop: ikon dengan teks, kolom kanan setinggi kamera.
+const TOMBOL_IKON =
+  "inline-flex items-center justify-center gap-2.5 h-11 min-w-0 flex-1 lg:h-auto lg:col-start-2 lg:flex-none lg:w-full lg:justify-start lg:px-4 rounded-none border text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer active:scale-95 disabled:opacity-50";
+const TOMBOL_IKON_NETRAL =
+  "border-[#00296E]/20 dark:border-white/20 hover:bg-slate-50 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200";
+
 interface AdminQrScannerProps {
   kegiatanAktif: string;
   kegiatanTanggal?: string;
@@ -29,6 +35,8 @@ interface AdminQrScannerProps {
   pengurusList?: PengurusMember[];
   currentUserName?: string;
   currentUserRole?: string;
+  /** Ringkasan presensi; hanya tampil di kolom kanan desktop. Ponsel menampilkannya sendiri. */
+  ringkasan?: React.ReactNode;
 }
 
 export interface AbsensiRecord {
@@ -53,6 +61,7 @@ export default function AdminQrScanner({
   pengurusList,
   currentUserName,
   currentUserRole = "bph",
+  ringkasan,
 }: AdminQrScannerProps) {
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [isStartingCamera, setIsStartingCamera] = useState(false);
@@ -158,7 +167,7 @@ export default function AdminQrScanner({
         if (scannedHistory.current.has(sessionKey)) {
           playBeep("warning");
           setDuplicateWarning(
-            `Pengurus "${foundMember.nama}" sudah tercatat hadir untuk kegiatan "${kegiatanAktif}"!`
+            `Pengurus "${foundMember.nama}" sudah tercatat untuk kegiatan "${kegiatanAktif}"!`
           );
           return;
         }
@@ -415,9 +424,15 @@ export default function AdminQrScanner({
     }
   };
 
+  // Desktop: satu baris sama tinggi per kontrol; ringkasan, bila ada, baris terakhir setinggi isinya.
+  const jumlahKontrol = availableCameras.length > 1 ? 5 : 4;
+  const gayaGrid = {
+    "--n": jumlahKontrol + (ringkasan ? 1 : 0),
+    "--baris": `repeat(${jumlahKontrol}, minmax(0, 1fr))${ringkasan ? " auto" : ""}`,
+  } as React.CSSProperties;
+
   return (
-    <div className="bg-white dark:bg-[#001438] rounded-none border border-[#00296E]/20 dark:border-white/10 p-5 sm:p-7 shadow-none space-y-6 max-w-3xl mx-auto">
-      {/* Header Scanner & Kontrol Kegiatan */}
+    <div className="bg-white dark:bg-[#001438] rounded-none border border-[#00296E]/20 dark:border-white/10 p-5 sm:p-7 shadow-none space-y-6 max-w-3xl lg:max-w-none mx-auto">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#00296E]/15 dark:border-white/10">
         <div>
           <div className="flex items-center gap-2">
@@ -449,14 +464,17 @@ export default function AdminQrScanner({
             )}
           </div>
         </div>
+      </div>
 
-        {/* Status Mode (Hadir / Terlambat) + Sound Toggle */}
-        <div className="flex items-center gap-2.5">
-          <div className="flex items-center p-1 bg-slate-100 dark:bg-white/10 rounded-none border border-slate-200 dark:border-white/10">
+      {/* Desktop: kamera di kiri, semua tombol di kanan. Ponsel: berurutan, tombol selebar baris. */}
+      <div style={gayaGrid} className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:[grid-template-rows:var(--baris)] lg:gap-x-6 lg:gap-y-3 lg:items-stretch">
+        <div className="flex items-stretch gap-2 lg:contents">
+          <div role="group" aria-label="Status presensi" className="flex flex-1 items-stretch p-1 lg:col-start-2 lg:flex-none bg-slate-100 dark:bg-white/10 rounded-none border border-slate-200 dark:border-white/10">
             <button
               type="button"
+              aria-pressed={statusMode === "Hadir"}
               onClick={() => setStatusMode("Hadir")}
-              className={`max-lg:min-h-10 px-3 py-1.5 rounded-none text-xs font-bold transition-all cursor-pointer ${
+              className={`flex-1 min-w-0 h-9 lg:h-auto px-1 rounded-none text-[11px] font-bold whitespace-nowrap transition-all cursor-pointer ${
                 statusMode === "Hadir"
                   ? "bg-emerald-600 text-white shadow-none"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
@@ -466,8 +484,9 @@ export default function AdminQrScanner({
             </button>
             <button
               type="button"
+              aria-pressed={statusMode === "Terlambat"}
               onClick={() => setStatusMode("Terlambat")}
-              className={`max-lg:min-h-10 px-3 py-1.5 rounded-none text-xs font-bold transition-all cursor-pointer ${
+              className={`flex-1 min-w-0 h-9 lg:h-auto px-1 rounded-none text-[11px] font-bold whitespace-nowrap transition-all cursor-pointer ${
                 statusMode === "Terlambat"
                   ? "bg-amber-600 text-white shadow-none"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
@@ -480,185 +499,186 @@ export default function AdminQrScanner({
           <button
             type="button"
             onClick={() => setSoundEnabled(!soundEnabled)}
-            className="max-lg:min-h-10 max-lg:min-w-10 max-lg:inline-flex max-lg:items-center max-lg:justify-center p-2 rounded-none border border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/10 cursor-pointer"
-            title={soundEnabled ? "Nonaktifkan Suara Beep" : "Aktifkan Suara Beep"}
+            aria-pressed={soundEnabled}
+            aria-label={soundEnabled ? "Nonaktifkan suara beep" : "Aktifkan suara beep"}
+            title={soundEnabled ? "Nonaktifkan suara beep" : "Aktifkan suara beep"}
+            className={`${TOMBOL_IKON} ${TOMBOL_IKON_NETRAL} max-lg:flex-none max-lg:w-11`}
           >
             {soundEnabled ? (
-              <SpeakerHigh className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <SpeakerHigh className="w-5 h-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
             ) : (
-              <SpeakerSlash className="w-4 h-4 text-slate-400" />
+              <SpeakerSlash className="w-5 h-5 shrink-0 text-slate-400" />
             )}
+            <span className="hidden lg:inline">{soundEnabled ? "Suara beep aktif" : "Suara beep mati"}</span>
           </button>
         </div>
-      </div>
 
-      {/* Area Kamera Viewfinder */}
-      <div className="flex flex-col items-center">
-        <div className="w-full relative aspect-video min-h-[300px] max-h-[400px] rounded-none overflow-hidden bg-slate-950 border border-slate-800 dark:border-white/10 flex items-center justify-center text-white shadow-none">
-          {/* Target element untuk html5-qrcode (WAJIB selalu ter-render dengan dimensi nyata) */}
-          <div
-            id="qr-camera-element"
-            className="w-full h-full flex items-center justify-center overflow-hidden"
-          />
+        <div className="lg:col-start-1 lg:row-start-1 lg:[grid-row-end:span_var(--n)]">
+          <div className="w-full relative aspect-video lg:aspect-[16/10] min-h-[300px] max-h-[400px] lg:max-h-[520px] rounded-none overflow-hidden bg-slate-950 border border-slate-800 dark:border-white/10 flex items-center justify-center text-white shadow-none">
+            {/* Target element untuk html5-qrcode (WAJIB selalu ter-render dengan dimensi nyata) */}
+            <div
+              id="qr-camera-element"
+              className="w-full h-full flex items-center justify-center overflow-hidden"
+            />
 
-          {/* Placeholder saat kamera belum aktif */}
-          {!isCameraActive && (
-            <div className="absolute inset-0 z-10 bg-slate-950/95 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center space-y-3">
-              <div className="w-16 h-16 rounded-none bg-white/10 mx-auto flex items-center justify-center text-sky-400 border border-white/15">
-                <Camera className="w-8 h-8" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-white uppercase tracking-wider">Kamera Belum Aktif</h4>
-                <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
-                  Klik tombol di bawah untuk mengaktifkan kamera laptop / HP admin guna memindai QR code pengurus secara langsung.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* Viewfinder Reticle Overlay saat kamera aktif */}
-          {isCameraActive && (
-            <div className="absolute inset-0 z-10 pointer-events-none flex items-center justify-center">
-              <div className="w-56 h-56 sm:w-64 sm:h-64 border-2 border-[#0094E0] rounded-none relative shadow-[0_0_0_9999px_rgba(0,0,0,0.52)]">
-                {/* Laser scan line animation */}
-                <div className="absolute left-2 right-2 h-0.5 bg-gradient-to-r from-transparent via-[#0094E0] to-transparent animate-bounce shadow-[0_0_12px_#0094E0]" />
-
-                {/* Corner highlights */}
-                <div className="absolute -top-1 -left-1 w-4 h-4 border-t-3 border-l-3 border-sky-300" />
-                <div className="absolute -top-1 -right-1 w-4 h-4 border-t-3 border-r-3 border-sky-300" />
-                <div className="absolute -bottom-1 -left-1 w-4 h-4 border-b-3 border-l-3 border-sky-300" />
-                <div className="absolute -bottom-1 -right-1 w-4 h-4 border-b-3 border-r-3 border-sky-300" />
-
-                <div className="absolute -top-7 left-1/2 -translate-x-1/2 text-[10px] font-bold text-sky-300 uppercase tracking-widest bg-black/75 px-2.5 py-1 rounded-none border border-sky-500/30 whitespace-nowrap">
-                  Arahkan QR Code ke Sini
+            {/* Placeholder saat kamera belum aktif */}
+            {!isCameraActive && (
+              <div className="absolute inset-0 z-10 bg-slate-950/95 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center space-y-3">
+                <div className="w-16 h-16 rounded-none bg-white/10 mx-auto flex items-center justify-center text-sky-400 border border-white/15">
+                  <Camera className="w-8 h-8" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-white uppercase tracking-wider">Kamera Belum Aktif</h4>
+                  <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+                    Klik tombol di bawah untuk mengaktifkan kamera laptop / HP admin guna memindai QR code pengurus secara langsung.
+                  </p>
                 </div>
               </div>
-            </div>
-          )}
+            )}
+
+            {/* Viewfinder Reticle Overlay saat kamera aktif */}
+            {isCameraActive && (
+              <div className="absolute inset-0 z-10 pointer-events-none flex items-center justify-center">
+                <div className="w-56 h-56 sm:w-64 sm:h-64 border-2 border-[#0094E0] rounded-none relative shadow-[0_0_0_9999px_rgba(0,0,0,0.52)]">
+                  {/* Laser scan line animation */}
+                  <div className="absolute left-2 right-2 h-0.5 bg-gradient-to-r from-transparent via-[#0094E0] to-transparent animate-bounce shadow-[0_0_12px_#0094E0]" />
+
+                  {/* Corner highlights */}
+                  <div className="absolute -top-1 -left-1 w-4 h-4 border-t-3 border-l-3 border-sky-300" />
+                  <div className="absolute -top-1 -right-1 w-4 h-4 border-t-3 border-r-3 border-sky-300" />
+                  <div className="absolute -bottom-1 -left-1 w-4 h-4 border-b-3 border-l-3 border-sky-300" />
+                  <div className="absolute -bottom-1 -right-1 w-4 h-4 border-b-3 border-r-3 border-sky-300" />
+
+                  <div className="absolute -top-7 left-1/2 -translate-x-1/2 text-[10px] font-bold text-sky-300 uppercase tracking-widest bg-black/75 px-2.5 py-1 rounded-none border border-sky-500/30 whitespace-nowrap">
+                    Arahkan QR Code ke Sini
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* Kontrol Kamera & Upload File */}
-        <div className="w-full mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col gap-2 lg:contents">
+          <div className="flex items-stretch gap-2 lg:contents">
             {!isCameraActive ? (
               <button
                 type="button"
                 onClick={() => startCamera()}
                 disabled={isStartingCamera}
-                className="max-lg:min-h-10 px-5 py-2.5 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-bold transition-all shadow-none flex items-center gap-2 cursor-pointer active:scale-95 disabled:opacity-50 uppercase tracking-wider"
+                aria-label={isStartingCamera ? "Mempersiapkan kamera" : "Aktifkan kamera pemindai"}
+                title={isStartingCamera ? "Mempersiapkan kamera..." : "Aktifkan kamera pemindai"}
+                className={`${TOMBOL_IKON} bg-[#00296E] hover:bg-[#001f54] text-white border-[#00296E]`}
               >
-                {isStartingCamera ? (
-                  <>
-                    <Spinner className="w-4 h-4 animate-spin text-sky-300" />
-                    <span>Mempersiapkan Kamera...</span>
-                  </>
-                ) : (
-                  <>
-                    <Camera className="w-4 h-4 text-sky-300" />
-                    <span>Aktifkan Kamera Pemindai</span>
-                  </>
-                )}
+                {isStartingCamera ? <Spinner className="w-5 h-5 shrink-0 animate-spin text-sky-300" /> : <Camera className="w-5 h-5 shrink-0 text-sky-300" />}
+                <span className="hidden lg:inline">{isStartingCamera ? "Mempersiapkan Kamera..." : "Aktifkan Kamera Pemindai"}</span>
               </button>
             ) : (
               <button
                 type="button"
                 onClick={stopCamera}
-                className="max-lg:min-h-10 px-5 py-2.5 rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-none flex items-center gap-2 cursor-pointer active:scale-95 uppercase tracking-wider"
+                aria-label="Matikan kamera"
+                title="Matikan kamera"
+                className={`${TOMBOL_IKON} bg-rose-600 hover:bg-rose-700 text-white border-rose-600`}
               >
-                <CameraSlash className="w-4 h-4" />
-                <span>Matikan Kamera</span>
+                <CameraSlash className="w-5 h-5 shrink-0" />
+                <span className="hidden lg:inline">Matikan Kamera</span>
               </button>
             )}
 
-            {/* Tombol Ganti Kamera jika ada lebih dari 1 kamera */}
             {availableCameras.length > 1 && (
               <button
                 type="button"
                 onClick={handleSwitchCamera}
-                className="max-lg:min-h-10 px-3.5 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/20 hover:bg-slate-50 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-                title="Ganti Kamera (Depan / Belakang)"
+                aria-label="Ganti kamera (depan atau belakang)"
+                title="Ganti kamera (depan atau belakang)"
+                className={`${TOMBOL_IKON} ${TOMBOL_IKON_NETRAL}`}
               >
-                <CameraRotate className="w-4 h-4 text-sky-600 dark:text-sky-400" />
-                <span>Ganti Kamera</span>
+                <CameraRotate className="w-5 h-5 shrink-0 text-sky-600 dark:text-sky-400" />
+                <span className="hidden lg:inline">Ganti Kamera</span>
               </button>
             )}
 
-            {/* Upload Foto QR Code */}
-            <label className="max-lg:min-h-10 px-4 py-2.5 rounded-none border border-[#00296E]/20 dark:border-white/20 hover:bg-slate-50 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer">
-              <UploadSimple className="w-4 h-4 text-[#0094E0] dark:text-[#38BDF8]" />
-              <span>Pindai dari File Gambar</span>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleFileUpload}
-                className="hidden"
-              />
+            <label title="Pindai dari file gambar" className={`${TOMBOL_IKON} ${TOMBOL_IKON_NETRAL} focus-within:ring-2 focus-within:ring-[#0094E0]`}>
+              <UploadSimple className="w-5 h-5 shrink-0 text-[#0094E0] dark:text-[#38BDF8]" />
+              <span className="hidden lg:inline">Pindai dari File Gambar</span>
+              <input type="file" accept="image/*" aria-label="Pindai dari file gambar" onChange={handleFileUpload} className="sr-only" />
             </label>
           </div>
 
-          <span className="text-[11px] text-slate-400 dark:text-slate-500">
+          <span className="text-[11px] text-center text-slate-400 dark:text-slate-500 lg:hidden">
             Arahkan kamera ke layar HP / ID card pengurus
           </span>
         </div>
 
-        {/* Notifikasi Popover Berhasil Absen */}
-        {lastScannedResult && (
-          <div className="w-full mt-4 p-4 rounded-none bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-500/30 shadow-none animate-in fade-in slide-in-from-top-2 duration-200 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-none overflow-hidden bg-slate-100 dark:bg-slate-800 border border-emerald-300 dark:border-emerald-500/40 shrink-0">
-                <img
-                  src={lastScannedResult.image}
-                  alt={lastScannedResult.nama}
-                  className="w-full h-full object-cover object-top"
-                />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900/50 px-2 py-0.5 rounded-none">
-                    <CheckCircle className="w-3 h-3" />
-                    <span>Presensi Berhasil</span>
-                  </span>
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
-                    {lastScannedResult.waktu} WIB
-                  </span>
+        {ringkasan && <div className="hidden lg:block lg:col-start-2">{ringkasan}</div>}
+
+        <div className="lg:col-span-2 space-y-3 empty:hidden">
+          {/* Notifikasi Popover Berhasil Absen */}
+          {lastScannedResult && (
+            <div className={`w-full mt-4 p-4 rounded-none border shadow-none ${lastScannedResult.status === "Terlambat" ? "bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-500/30" : "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-500/30"} animate-in fade-in slide-in-from-top-2 duration-200 flex items-center justify-between gap-3`}>
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-none overflow-hidden bg-slate-100 dark:bg-slate-800 border border-emerald-300 dark:border-emerald-500/40 shrink-0">
+                  <img
+                    src={lastScannedResult.image}
+                    alt={lastScannedResult.nama}
+                    className="w-full h-full object-cover object-top"
+                  />
                 </div>
-                <h4 className="text-sm font-extrabold text-[#00296E] dark:text-white mt-0.5">
-                  {lastScannedResult.nama} ({lastScannedResult.nim})
-                </h4>
-                <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">
-                  {lastScannedResult.jabatan} •{" "}
-                  <span className="font-bold text-[#0094E0] dark:text-[#38BDF8]">
-                    {lastScannedResult.divisi}
-                  </span>
-                </p>
+                <div>
+                  <div className="flex items-center gap-2">
+                    {lastScannedResult.status === "Terlambat" ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/50 px-2 py-0.5 rounded-none">
+                        <Clock className="w-3 h-3" />
+                        <span>Terlambat</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900/50 px-2 py-0.5 rounded-none">
+                        <CheckCircle className="w-3 h-3" />
+                        <span>Hadir Tepat Waktu</span>
+                      </span>
+                    )}
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+                      {lastScannedResult.waktu} WIB
+                    </span>
+                  </div>
+                  <h4 className="text-sm font-extrabold text-[#00296E] dark:text-white mt-0.5">
+                    {lastScannedResult.nama} ({lastScannedResult.nim})
+                  </h4>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">
+                    {lastScannedResult.jabatan} •{" "}
+                    <span className="font-bold text-[#0094E0] dark:text-[#38BDF8]">
+                      {lastScannedResult.divisi}
+                    </span>
+                  </p>
+                </div>
               </div>
+
+              <button
+                type="button"
+                onClick={() => setLastScannedResult(null)}
+                className="p-1.5 rounded-none text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-emerald-100 dark:hover:bg-emerald-900/50 cursor-pointer"
+                aria-label="Tutup"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
+          )}
 
-            <button
-              type="button"
-              onClick={() => setLastScannedResult(null)}
-              className="p-1.5 rounded-none text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-emerald-100 dark:hover:bg-emerald-900/50 cursor-pointer"
-              aria-label="Tutup"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        )}
+          {/* Feedback Peringatan Error / Ganda */}
+          {cameraError && (
+            <div className="w-full mt-3 p-3 rounded-none bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-500/30 text-rose-800 dark:text-rose-200 text-xs flex items-center gap-2">
+              <WarningCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+              <span>{cameraError}</span>
+            </div>
+          )}
 
-        {/* Feedback Peringatan Error / Ganda */}
-        {cameraError && (
-          <div className="w-full mt-3 p-3 rounded-none bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-500/30 text-rose-800 dark:text-rose-200 text-xs flex items-center gap-2">
-            <WarningCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-            <span>{cameraError}</span>
-          </div>
-        )}
-
-        {duplicateWarning && (
-          <div className="w-full mt-3 p-3 rounded-none bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-200 text-xs flex items-center gap-2">
-            <WarningCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-            <span>{duplicateWarning}</span>
-          </div>
-        )}
+          {duplicateWarning && (
+            <div className="w-full mt-3 p-3 rounded-none bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-200 text-xs flex items-center gap-2">
+              <WarningCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>{duplicateWarning}</span>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

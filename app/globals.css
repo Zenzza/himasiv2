@@ -679,3 +679,35 @@ body:has(#himasi-preloader-root) {
 img[src="/logo-himasi.png"] {
   object-fit: contain !important;
 }
+
+/* ===== Halaman login: animasi masuk & sheet "Lupa sandi?" ===== */
+@keyframes loginRise { from { opacity: 0; transform: translateY(16px); } }
+@keyframes loginPhotoSettle { from { transform: scale(1.08); } }
+@keyframes loginSheetUp { from { opacity: 0; transform: translateY(24px); } }
+@keyframes loginScrimIn { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .login-rise {
+    animation: loginRise 0.6s cubic-bezier(0.16, 1, 0.3, 1) var(--login-d, 0ms) backwards;
+  }
+  .login-photo {
+    animation: loginPhotoSettle 1.4s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+  .login-scrim {
+    animation: loginScrimIn 0.25s ease-out backwards;
+  }
+  .login-sheet {
+    animation: loginSheetUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+}
+
+/* Jeda bertingkat animasi masuk (judul, field, tombol, footer) */
+.login-d1 { --login-d: 150ms; }
+.login-d2 { --login-d: 250ms; }
+.login-d3 { --login-d: 320ms; }
+.login-d4 { --login-d: 390ms; }
+.login-d5 { --login-d: 460ms; }
+
+@media (max-width: 767px) {
+  @keyframes loginSheetUp { from { transform: translateY(100%); } }
+}

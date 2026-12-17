@@ -12,6 +12,9 @@ export interface PengurusMember {
   image: string;
   email: string;
   urutan?: number;
+  keanggotaan?: "lama" | "baru";
+  /** false = demisioner */
+  aktif?: boolean;
 }
 
 export const DAFTAR_DIVISI: string[] = [

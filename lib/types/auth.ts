@@ -1,5 +1,3 @@
-// TypeScript Type Definitions for Role-Based Access Control (RBAC)
-
 import {
   ROLE_PERMISSIONS,
   OVERVIEW_SECTION_TAB as OVERVIEW_SECTION_TAB_CONST,
@@ -33,6 +31,7 @@ export type DashboardTabKey =
   | "audit-log"
   | "shortlink"
   | "sertifikat"
+  | "kas"
   | "voting";
 
 export type TabKey = DashboardTabKey;

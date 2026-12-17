@@ -830,13 +830,13 @@ export default function BeritaManager({
                   }
                   badges={
                     <>
-                      <span className="px-1.5 py-0.5 rounded-none text-[9px] font-mono bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300">
+                      <span className="inline-flex items-center justify-center min-h-10 px-3 rounded-none text-[10px] font-mono font-bold uppercase border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300">
                         {item.category_label}
                       </span>
                       <button
                         type="button"
                         onClick={() => handleTogglePublished(item)}
-                        className={`px-3 py-0.5 min-h-10 rounded-none text-[9px] font-mono font-bold uppercase cursor-pointer border ${
+                        className={`inline-flex items-center justify-center min-h-10 px-3 rounded-none text-[10px] font-mono font-bold uppercase cursor-pointer border ${
                           item.is_published
                             ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/40"
                             : item.status === "pending_review"

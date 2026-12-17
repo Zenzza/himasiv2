@@ -5,14 +5,16 @@ import React from "react";
 export type MetricVariant = "default" | "success" | "warning" | "danger" | "info";
 
 export interface MetricItem {
-  order: string; // e.g. "01."
-  label: string; // e.g. "TOTAL BERITA"
+  order: string;
+  label: string;
   value: number | string;
-  sublabel?: string; // e.g. "Artikel"
+  sublabel?: string;
   variant?: MetricVariant;
   icon: React.ReactNode;
   loading?: boolean;
   onClick?: () => void;
+  /** Nilai panjang (mis. rupiah) boleh pindah baris. */
+  bungkus?: boolean;
 }
 
 export interface DashboardMetricStripProps {
@@ -67,7 +69,7 @@ const VARIANT_STYLES: Record<
   },
 };
 
-// Di bawah lg (2 kolom): garis kanan + bawah per sel, tanpa garis di tepi luar / sel kosong.
+// Di bawah lg (2 kolom): tanpa garis di tepi luar.
 const CELL_2COL =
   "max-lg:border-b max-lg:border-r max-lg:border-[#00296E]/15 max-lg:dark:border-white/10 max-lg:[&:nth-child(2n)]:border-r-0 max-lg:[&:last-child]:border-r-0 max-lg:[&:nth-last-child(-n+2)]:border-b-0";
 
@@ -113,7 +115,7 @@ export default function DashboardMetricStrip({
               >
                 {item.order} {item.label}
               </p>
-              <div className={`text-xl xl:text-2xl font-light mt-0.5 xl:mt-1 truncate ${styles.value}`}>
+              <div className={`font-light mt-0.5 xl:mt-1 ${item.bungkus ? "text-base xl:text-2xl break-words" : "text-xl xl:text-2xl truncate"} ${styles.value}`}>
                 {item.loading ? (
                   <span
                     className={`inline-block w-14 h-5 animate-pulse ${styles.pulse}`}
