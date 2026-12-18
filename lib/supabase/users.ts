@@ -33,6 +33,7 @@ export async function getCurrentUserProfile(
         divisi: data.divisi || "Kabinet REKSABUDAYA",
         role: assignedRole,
         avatar_url: data.avatar_url || undefined,
+        kabinet_id: data.kabinet_id ?? null,
         created_at: data.created_at || new Date().toISOString(),
       };
     }
@@ -81,6 +82,7 @@ export async function getAllUserProfiles(): Promise<UserProfile[]> {
             ? "super_admin"
             : ((row.role as UserRole) || "misterius"),
         avatar_url: row.avatar_url || undefined,
+        kabinet_id: row.kabinet_id ?? null,
         created_at: row.created_at || new Date().toISOString(),
       }));
 
@@ -123,6 +125,15 @@ export async function getAllUserProfiles(): Promise<UserProfile[]> {
 /**
  * Memperbarui peran (role) akun pengurus
  */
+/** Hanya Super Admin yang diizinkan database; akun lain ditolak trigger protect_profile_kabinet. */
+export async function updateUserKabinet(userId: string, kabinetId: string | null): Promise<void> {
+  const { error } = await supabase
+    .from("profiles")
+    .update({ kabinet_id: kabinetId })
+    .eq("id", userId);
+  if (error) throw new Error(error.message);
+}
+
 export async function updateUserRole(
   userId: string,
   newRole: UserRole,

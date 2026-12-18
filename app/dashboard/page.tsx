@@ -87,6 +87,11 @@ import {
   type PengurusMember,
 } from "@/lib/data/pengurus";
 import type { BarisPengurusImpor } from "@/lib/utils/impor-pengurus";
+import type { Kabinet } from "@/lib/types/kabinet";
+import { ambilAnggota, ambilKabinet, hapusAnggota, imporAnggota, setAktif, tambahAnggota, tampilkanPublik, tutupKabinet, ubahIdentitas, ubahKeanggotaan, type BarisImporRpc } from "@/lib/supabase/kabinet";
+import { TAB_KUNCI_REKSABUDAYA, kabinetEfektif, pilihKabinetAwal } from "@/lib/utils/kabinet";
+import KabinetSelector from "@/components/dashboard/kabinet-selector";
+import KelolaKabinetModal from "@/components/dashboard/kelola-kabinet-modal";
 import dynamic from "next/dynamic";
 import type { AbsensiRecord } from "@/components/absensi/admin-qr-scanner";
 import OverviewManager from "@/components/dashboard/overview-manager";
@@ -330,6 +335,7 @@ export default function DashboardPage() {
     };
   }, [sidebarOpen]);
   const [currentUserRole, setCurrentUserRole] = useState<UserRole>("misterius");
+  const [currentUserKabinetId, setCurrentUserKabinetId] = useState<string | null>(null);
 
   const [theme, setTheme] = useState<"light" | "dark">("light");
 
@@ -705,7 +711,69 @@ export default function DashboardPage() {
   const [divisiFilterCard, setDivisiFilterCard] = useState<string>("SEMUA");
   const [searchPengurus, setSearchPengurus] = useState("");
 
-  const [pengurusList, setPengurusList] = useState<PengurusMember[]>(DAFTAR_PENGURUS_HIMASI);
+  const [kabinetList, setKabinetList] = useState<Kabinet[]>([]);
+  const [kabinetPilihan, setKabinetPilihan] = useState<Kabinet | null>(null);
+  const kabinetAktif = kabinetEfektif(activeTab, kabinetPilihan, kabinetList);
+  const kabinetAktifId = kabinetAktif?.id ?? null;
+  const kabinetTertutup = !!kabinetAktif?.ditutup_pada;
+  const reksabudayaId = kabinetList.find((k) => k.kode === "reksabudaya")?.id ?? null;
+  const modulTerkunci = TAB_KUNCI_REKSABUDAYA.includes(activeTab);
+  const kabinetTanpaAkses = modulTerkunci && reksabudayaId !== null && currentUserRole !== "super_admin" && currentUserKabinetId !== reksabudayaId;
+
+  const pilihKabinet = (k: Kabinet) => {
+    setKabinetPilihan(k);
+    try {
+      localStorage.setItem("himasi_kabinet_pilihan", k.id);
+    } catch {}
+  };
+
+  const muatUlangKabinet = async () => {
+    const daftar = await ambilKabinet();
+    setKabinetList(daftar);
+    setKabinetPilihan((sekarang) => daftar.find((k) => k.id === sekarang?.id) ?? sekarang);
+  };
+
+  const handleTampilkanPublik = async (id: string) => {
+    await tampilkanPublik(id);
+    await muatUlangKabinet();
+    const nama = kabinetList.find((k) => k.id === id)?.nama ?? "kabinet";
+    showToast(`Halaman publik kini menampilkan ${nama}.`);
+    recordAuditLog({
+      modul: "kartu-qr",
+      aksi: `Mengalihkan halaman publik ke kabinet ${nama}`,
+      pengurus_nama: currentUserName,
+      pengurus_role: currentUserRole,
+      status: "berhasil",
+    }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log alih publik:", err));
+  };
+
+  const handleTutupKabinet = async (id: string, tutup: boolean) => {
+    await tutupKabinet(id, tutup);
+    await muatUlangKabinet();
+    const nama = kabinetList.find((k) => k.id === id)?.nama ?? "kabinet";
+    showToast(tutup ? `${nama} ditutup.` : `${nama} dibuka kembali.`);
+    recordAuditLog({
+      modul: "kartu-qr",
+      aksi: `${tutup ? "Menutup" : "Membuka kembali"} kabinet ${nama}`,
+      pengurus_nama: currentUserName,
+      pengurus_role: currentUserRole,
+      status: "berhasil",
+    }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log tutup kabinet:", err));
+  };
+
+  const kabinetBolehDiubah = () => {
+    if (!kabinetAktifId) {
+      showToast("Pilih kabinet terlebih dahulu.");
+      return false;
+    }
+    if (kabinetTertutup) {
+      showToast("Kabinet ini sudah ditutup.");
+      return false;
+    }
+    return true;
+  };
+
+  const [pengurusList, setPengurusList] = useState<PengurusMember[]>([]);
   const [loadingPengurus, setLoadingPengurus] = useState(false);
   const [pengurusDariDatabase, setPengurusDariDatabase] = useState(false);
   const pengurusListRef = useRef<PengurusMember[]>(pengurusList);
@@ -729,6 +797,7 @@ export default function DashboardPage() {
 
   const [isPengurusModalOpen, setIsPengurusModalOpen] = useState(false);
   const [isImporPengurusOpen, setIsImporPengurusOpen] = useState(false);
+  const [isKelolaKabinetOpen, setIsKelolaKabinetOpen] = useState(false);
   const [editingPengurus, setEditingPengurus] = useState<PengurusMember | null>(null);
   const [formPengurusNama, setFormPengurusNama] = useState("");
   const [formPengurusNim, setFormPengurusNim] = useState("");
@@ -791,6 +860,7 @@ export default function DashboardPage() {
             setProfileLoaded(true);
             setProfileError(false);
             setCurrentUserRole(profile.role);
+            setCurrentUserKabinetId(profile.kabinet_id ?? null);
             if (profile.nama_lengkap) {
               setCurrentUserName(profile.nama_lengkap);
             } else {
@@ -803,6 +873,7 @@ export default function DashboardPage() {
         } else {
           setUser(null);
           setCurrentUserRole("misterius");
+          setCurrentUserKabinetId(null);
           setProfileLoaded(false);
           setCurrentUserName("Pengurus HIMASI");
         }
@@ -834,6 +905,7 @@ export default function DashboardPage() {
           setProfileLoaded(true);
           setProfileError(false);
           setCurrentUserRole(profile.role);
+          setCurrentUserKabinetId(profile.kabinet_id ?? null);
           if (profile.nama_lengkap) {
             setCurrentUserName(profile.nama_lengkap);
           } else {
@@ -846,6 +918,7 @@ export default function DashboardPage() {
       } else {
         setUser(null);
         setCurrentUserRole("misterius");
+        setCurrentUserKabinetId(null);
         setProfileLoaded(false);
         setCurrentUserName("Pengurus HIMASI");
       }
@@ -1024,75 +1097,23 @@ export default function DashboardPage() {
   }, []);
 
   const fetchPengurus = useCallback(async () => {
+    if (!kabinetAktifId) {
+      setPengurusList([]);
+      setPengurusDariDatabase(false);
+      return;
+    }
     setLoadingPengurus(true);
-    let loaded: PengurusMember[] = [];
-
     try {
-      const { data, error } = await supabase
-        .from("pengurus")
-        .select("*")
-        .order("created_at", { ascending: true });
-
-      if (!error && data && data.length > 0) {
-        loaded = data.map((row) => ({
-          id: row.id,
-          nim: row.nim,
-          nama: row.nama,
-          jabatan: row.jabatan,
-          divisi: (row.divisi || "").trim().toUpperCase(),
-          qrToken: row.qr_token || row.qrToken || "",
-          image: row.foto_url || row.image || FOTO_DEFAULT,
-          email: row.email || `${row.nim}@mahasiswa.atmaluhur.ac.id`,
-          urutan: row.urutan != null ? Number(row.urutan) : undefined,
-          keanggotaan: row.keanggotaan === "baru" ? ("baru" as const) : ("lama" as const),
-          aktif: row.is_active !== false,
-        }));
-      } else if (!error && (!data || data.length === 0)) {
-        // Menulis data pengurus bawaan ke database bila tabel kosong
-        console.info("Tabel pengurus kosong, melakukan seeding otomatis dari master data...");
-        const seedPayload = DAFTAR_PENGURUS_HIMASI.map((p) => ({
-          nim: p.nim,
-          nama: p.nama,
-          jabatan: p.jabatan,
-          divisi: p.divisi,
-          qr_token: generateQrToken(p.nim), // Token bawaan terbaca publik, jangan disimpan
-          foto_url: p.image,
-          email: p.email,
-          urutan: p.urutan || 0,
-        }));
-
-        const { data: seeded, error: seedError } = await supabase
-          .from("pengurus")
-          .upsert(seedPayload, { onConflict: "nim" })
-          .select();
-
-        if (!seedError && seeded && seeded.length > 0) {
-          loaded = seeded.map((row) => ({
-            id: row.id,
-            nim: row.nim,
-            nama: row.nama,
-            jabatan: row.jabatan,
-            divisi: (row.divisi || "").trim().toUpperCase(),
-            qrToken: row.qr_token || "",
-            image: row.foto_url || FOTO_DEFAULT,
-            email: row.email || `${row.nim}@mahasiswa.atmaluhur.ac.id`,
-            urutan: row.urutan != null ? Number(row.urutan) : undefined,
-          }));
-        } else {
-          loaded = DAFTAR_PENGURUS_HIMASI;
-        }
-      }
+      setPengurusList(sortPengurusMembers(await ambilAnggota(kabinetAktifId)));
+      setPengurusDariDatabase(true);
     } catch (err) {
-      console.warn("Koneksi Supabase pengurus:", err);
-      loaded = DAFTAR_PENGURUS_HIMASI;
+      console.warn("Gagal memuat anggota kabinet:", err);
+      setPengurusList([]);
+      setPengurusDariDatabase(false);
+    } finally {
+      setLoadingPengurus(false);
     }
-
-    if (loaded.length > 0) {
-      setPengurusList(sortPengurusMembers(loaded));
-      setPengurusDariDatabase(loaded !== DAFTAR_PENGURUS_HIMASI);
-    }
-    setLoadingPengurus(false);
-  }, []);
+  }, [kabinetAktifId]);
 
   const fetchDokumenList = useCallback(async () => {
     setLoadingDokumen(true);
@@ -1106,6 +1127,27 @@ export default function DashboardPage() {
       setLoadingDokumen(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (!bolehMuatData) return;
+    let batal = false;
+    ambilKabinet()
+      .then((daftar) => {
+        if (batal) return;
+        setKabinetList(daftar);
+        let tersimpanId: string | null = null;
+        try {
+          tersimpanId = localStorage.getItem("himasi_kabinet_pilihan");
+        } catch {}
+        setKabinetPilihan(
+          pilihKabinetAwal(daftar, { superAdmin: currentUserRole === "super_admin", kabinetAkunId: currentUserKabinetId, tersimpanId })
+        );
+      })
+      .catch((err) => console.warn("Gagal memuat daftar kabinet:", err));
+    return () => {
+      batal = true;
+    };
+  }, [bolehMuatData, currentUserRole, currentUserKabinetId]);
 
   useEffect(() => {
     if (!bolehMuatData) return;
@@ -1140,6 +1182,13 @@ export default function DashboardPage() {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "pengurus" },
+        () => {
+          fetchPengurus();
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "keanggotaan" },
         () => {
           fetchPengurus();
         }
@@ -1519,6 +1568,7 @@ export default function DashboardPage() {
   };
 
   const handleOpenTambahPengurus = () => {
+    if (!kabinetBolehDiubah()) return;
     setEditingPengurus(null);
     setFormPengurusNama("");
     setFormPengurusNim("");
@@ -1533,6 +1583,7 @@ export default function DashboardPage() {
   };
 
   const handleOpenEditPengurus = (member: PengurusMember) => {
+    if (!kabinetBolehDiubah()) return;
     setEditingPengurus(member);
     setFormPengurusNama(member.nama);
     setFormPengurusNim(member.nim);
@@ -1645,6 +1696,7 @@ export default function DashboardPage() {
 
   const handleSavePengurus = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!kabinetBolehDiubah() || !kabinetAktifId) return;
     const cleanDivisi = formPengurusDivisi || "BPH";
     let cleanNim = formPengurusNim.trim();
     if (!cleanNim && cleanDivisi === "PEMBINA") {
@@ -1661,7 +1713,7 @@ export default function DashboardPage() {
     const cleanEmail = formPengurusEmail.trim() || `${cleanNim}@mahasiswa.atmaluhur.ac.id`;
     const cleanImage = formPengurusImage.trim() || FOTO_DEFAULT;
     const cleanToken = formPengurusToken.trim() || generateQrToken(cleanNim);
-    const cleanUrutan = formPengurusUrutan > 0 ? formPengurusUrutan : undefined;
+    const cleanUrutan = formPengurusUrutan > 0 ? formPengurusUrutan : 0;
     const pilihStatus = cleanDivisi === "PEMBINA" ? "lama" : formPengurusKeanggotaan;
     if (!pilihStatus) {
       showToast("Pilih status keanggotaan: anggota lama atau anggota baru.");
@@ -1679,207 +1731,103 @@ export default function DashboardPage() {
     }
 
     setSavingPengurus(true);
-
-    if (editingPengurus) {
-      const updatedMember: PengurusMember = {
-        ...editingPengurus,
-        nama: cleanNama,
-        nim: cleanNim,
-        divisi: cleanDivisi,
-        jabatan: cleanJabatan,
-        email: cleanEmail,
-        image: cleanImage,
-        qrToken: cleanToken,
-        urutan: cleanUrutan,
-        keanggotaan: pilihStatus,
-      };
-
-      const updatedList = sortPengurusMembers(
-        pengurusList.map((p) => (p.id === editingPengurus.id ? updatedMember : p))
-      );
-      setPengurusList(updatedList);
-
-      if (selectedPengurusCard?.id === editingPengurus.id) {
-        setSelectedPengurusCard(updatedMember);
-      }
-
-      try {
-        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(editingPengurus.id);
-        const updatePayload: Record<string, any> = {
-          nama: cleanNama,
-          nim: cleanNim,
-          divisi: cleanDivisi,
-          jabatan: cleanJabatan,
-          email: cleanEmail,
-          foto_url: cleanImage,
-          qr_token: cleanToken,
-          updated_at: new Date().toISOString(),
-        };
-        if (cleanUrutan !== undefined) {
-          updatePayload.urutan = cleanUrutan;
+    try {
+      if (editingPengurus) {
+        if (!editingPengurus.keanggotaanId) {
+          throw new Error("Data anggota belum termuat dari database. Muat ulang halaman.");
         }
-        // hanya dikirim bila berubah: database menolak anggota lama dijadikan baru
-        if (pilihStatus !== (editingPengurus.keanggotaan ?? "lama")) {
-          updatePayload.keanggotaan = pilihStatus;
+        const identitasBerubah =
+          cleanNama !== editingPengurus.nama || cleanEmail !== editingPengurus.email ||
+          cleanImage !== editingPengurus.image || cleanToken !== editingPengurus.qrToken;
+        // identitas milik orang, bukan kabinet: jangan disentuh bila tidak berubah (orang di dua kabinet hanya bisa diubah Super Admin)
+        if (identitasBerubah) {
+          await ubahIdentitas(editingPengurus.id, { nama: cleanNama, email: cleanEmail, fotoUrl: cleanImage, qrToken: cleanToken });
         }
-
-        const query = isUuid
-          ? supabase.from("pengurus").update(updatePayload).eq("id", editingPengurus.id)
-          : supabase.from("pengurus").update(updatePayload).eq("nim", editingPengurus.nim);
-
-        let { error: updErr } = await query;
-        if (updErr && updErr.message?.includes("urutan")) {
-          delete updatePayload.urutan;
-          const retryQuery = isUuid
-            ? supabase.from("pengurus").update(updatePayload).eq("id", editingPengurus.id)
-            : supabase.from("pengurus").update(updatePayload).eq("nim", editingPengurus.nim);
-          const res = await retryQuery;
-          updErr = res.error;
-        }
-
-        if (updErr) {
-          console.warn("Supabase update pengurus error:", updErr);
-          showToast(`Peringatan: Gagal sinkron ke database: ${updErr.message}`);
-        } else {
-          showToast(`Data pengurus "${cleanNama}" berhasil diperbarui!`);
-        }
+        await ubahKeanggotaan(editingPengurus.keanggotaanId, { jabatan: cleanJabatan, divisi: cleanDivisi, urutan: cleanUrutan, status: pilihStatus });
+        setSelectedPengurusCard((kartu) =>
+          kartu && kartu.id === editingPengurus.id
+            ? { ...kartu, nama: cleanNama, email: cleanEmail, image: cleanImage, qrToken: cleanToken, jabatan: cleanJabatan, divisi: cleanDivisi, urutan: cleanUrutan, keanggotaan: pilihStatus }
+            : kartu
+        );
         recordAuditLog({
           modul: "kartu-qr",
           aksi: `Memperbarui profil & QR token anggota: ${cleanNama} (${cleanNim})`,
           pengurus_nama: currentUserName,
           pengurus_role: currentUserRole,
           status: "berhasil",
-          detail: `Jabatan: ${cleanJabatan}, Divisi: ${cleanDivisi}, Email: ${cleanEmail}`,
+          detail: `Kabinet: ${kabinetAktif?.nama}, Jabatan: ${cleanJabatan}, Divisi: ${cleanDivisi}, Email: ${cleanEmail}`,
         }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log update pengurus:", err));
-      } catch (err) {
-        console.warn("Supabase update pengurus error:", err);
         showToast(`Data pengurus "${cleanNama}" berhasil diperbarui!`);
-      }
-    } else {
-      let generatedId = `pengurus-${Date.now()}`;
-      let isDbSaved = false;
-
-      try {
-        const insertPayload: Record<string, any> = {
-          nama: cleanNama,
-          nim: cleanNim,
-          divisi: cleanDivisi,
-          jabatan: cleanJabatan,
-          email: cleanEmail,
-          foto_url: cleanImage,
-          qr_token: cleanToken,
-          keanggotaan: pilihStatus,
-        };
-        if (cleanUrutan !== undefined) {
-          insertPayload.urutan = cleanUrutan;
-        }
-
-        let { data, error } = await supabase
-          .from("pengurus")
-          .insert([insertPayload])
-          .select();
-
-        if (error && error.message?.includes("urutan")) {
-          delete insertPayload.urutan;
-          const retry = await supabase
-            .from("pengurus")
-            .insert([insertPayload])
-            .select();
-          data = retry.data;
-          error = retry.error;
-        }
-
-        if (!error && data && data.length > 0 && data[0].id) {
-          generatedId = data[0].id;
-          isDbSaved = true;
-        } else if (error) {
-          console.warn("Supabase insert pengurus error:", error);
-          showToast(`Error database: ${error.message}`);
-          // tanpa SQL 20261217 anggota tidak tersimpan; jangan tampilkan seolah berhasil
-          if (error.message?.includes("keanggotaan")) {
-            setSavingPengurus(false);
-            return;
-          }
-        }
-      } catch (err) {
-        console.warn("Supabase insert pengurus error:", err);
-      }
-
-      const newMember: PengurusMember = {
-        id: generatedId,
-        nama: cleanNama,
-        nim: cleanNim,
-        divisi: cleanDivisi,
-        jabatan: cleanJabatan,
-        email: cleanEmail,
-        image: cleanImage,
-        qrToken: cleanToken,
-        urutan: cleanUrutan,
-        keanggotaan: pilihStatus,
-        aktif: true,
-      };
-
-      setPengurusList(sortPengurusMembers([newMember, ...pengurusList]));
-
-      recordAuditLog({
-        modul: "kartu-qr",
-        aksi: `Menambahkan anggota pengurus & menerbitkan kartu QR: ${cleanNama} (${cleanNim})`,
-        pengurus_nama: currentUserName,
-        pengurus_role: currentUserRole,
-        status: "berhasil",
-        detail: `Jabatan: ${cleanJabatan}, Divisi: ${cleanDivisi}, Email: ${cleanEmail}, Status: ${pilihStatus}`,
-      }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log create pengurus:", err));
-
-      if (isDbSaved) {
-        showToast(`Anggota "${cleanNama}" berhasil ditambahkan & tersimpan ke Cloud!`);
       } else {
-        showToast(`Anggota "${cleanNama}" berhasil ditambahkan!`);
+        await tambahAnggota(kabinetAktifId, {
+          nim: cleanNim, nama: cleanNama, email: cleanEmail, fotoUrl: cleanImage, qrToken: cleanToken,
+          jabatan: cleanJabatan, divisi: cleanDivisi, urutan: cleanUrutan, status: pilihStatus,
+        });
+        recordAuditLog({
+          modul: "kartu-qr",
+          aksi: `Menambahkan anggota pengurus & menerbitkan kartu QR: ${cleanNama} (${cleanNim})`,
+          pengurus_nama: currentUserName,
+          pengurus_role: currentUserRole,
+          status: "berhasil",
+          detail: `Kabinet: ${kabinetAktif?.nama}, Jabatan: ${cleanJabatan}, Divisi: ${cleanDivisi}, Email: ${cleanEmail}, Status: ${pilihStatus}`,
+        }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log create pengurus:", err));
+        showToast(`Anggota "${cleanNama}" berhasil ditambahkan ke ${kabinetAktif?.nama}!`);
       }
+      await fetchPengurus();
+      setIsPengurusModalOpen(false);
+    } catch (err) {
+      showToast(`Gagal menyimpan anggota: ${err instanceof Error ? err.message : "kesalahan tidak dikenal"}`);
+    } finally {
+      setSavingPengurus(false);
     }
-
-    setSavingPengurus(false);
-    setIsPengurusModalOpen(false);
   };
 
   const handleImporPengurus = async (baris: BarisPengurusImpor[]) => {
-    const { error } = await supabase.from("pengurus").insert(
-      baris.map((b) => ({
+    if (!kabinetBolehDiubah() || !kabinetAktifId) throw new Error("Pilih kabinet yang terbuka untuk perubahan.");
+    const hasil = await imporAnggota(
+      kabinetAktifId,
+      baris.map<BarisImporRpc>((b) => ({
         nim: b.nim,
         nama: b.nama,
         divisi: b.divisi,
         jabatan: b.jabatan,
         email: b.email,
-        foto_url: FOTO_DEFAULT,
         qr_token: generateQrToken(b.nim),
         keanggotaan: b.keanggotaan,
       }))
     );
-    if (error) throw new Error(error.message);
 
     await fetchPengurus();
     const baru = baris.filter((b) => b.keanggotaan === "baru").length;
-    showToast(`${baris.length} anggota berhasil diimpor.`);
+    showToast(`${hasil.dibuat + hasil.ditambahkan} anggota berhasil diimpor ke ${kabinetAktif?.nama}.`);
     recordAuditLog({
       modul: "kartu-qr",
-      aksi: `Impor ${baris.length} anggota pengurus & menerbitkan kartu QR`,
+      aksi: `Impor ${hasil.dibuat + hasil.ditambahkan} anggota pengurus ke ${kabinetAktif?.nama}`,
       pengurus_nama: currentUserName,
       pengurus_role: currentUserRole,
       status: "berhasil",
-      detail: `Anggota baru: ${baru}, anggota lama: ${baris.length - baru}`,
+      detail: `Kartu baru: ${hasil.dibuat}, ditambahkan dari kabinet lain: ${hasil.ditambahkan}, dilewati: ${hasil.dilewati}. Status baru: ${baru}, lama: ${baris.length - baru}`,
     }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log impor pengurus:", err));
+    return hasil;
   };
 
   const handleKonfirmasiToggleAktif = async () => {
     const member = pengurusToToggle;
     if (!member) return;
     const aktifBaru = member.aktif === false;
-    setSavingPengurus(true);
-    const { error } = await supabase.from("pengurus").update({ is_active: aktifBaru }).eq("id", member.id);
-    setSavingPengurus(false);
-    if (error) {
-      showToast(`Gagal ${aktifBaru ? "mengaktifkan" : "menonaktifkan"} anggota: ${error.message}`);
+    if (!member.keanggotaanId) {
+      showToast("Data anggota belum termuat dari database. Muat ulang halaman.");
       return;
     }
+    setSavingPengurus(true);
+    try {
+      await setAktif(member.keanggotaanId, aktifBaru);
+    } catch (err) {
+      setSavingPengurus(false);
+      showToast(`Gagal ${aktifBaru ? "mengaktifkan" : "menonaktifkan"} anggota: ${err instanceof Error ? err.message : "kesalahan tidak dikenal"}`);
+      return;
+    }
+    setSavingPengurus(false);
     setPengurusList((daftar) => daftar.map((p) => (p.id === member.id ? { ...p, aktif: aktifBaru } : p)));
     setPengurusToToggle(null);
     showToast(`${member.nama} ${aktifBaru ? "diaktifkan kembali" : "dinonaktifkan (demisioner)"}.`);
@@ -1894,47 +1842,47 @@ export default function DashboardPage() {
   };
 
   const handleRequestDeletePengurus = (member: PengurusMember) => {
+    if (!kabinetBolehDiubah()) return;
     setSelectedPengurusCard(null);
     setPengurusToDelete(member);
   };
 
   const handleConfirmDeletePengurus = async () => {
     if (!pengurusToDelete) return;
+    if (!pengurusToDelete.keanggotaanId) {
+      showToast("Data anggota belum termuat dari database. Muat ulang halaman.");
+      return;
+    }
     setDeletingPengurus(true);
 
     const targetId = pengurusToDelete.id;
     const targetNim = pengurusToDelete.nim;
     const targetNama = pengurusToDelete.nama;
 
-    setPengurusList((prev) => prev.filter((p) => p.id !== targetId));
+    try {
+      await hapusAnggota(pengurusToDelete.keanggotaanId);
+    } catch (err) {
+      setDeletingPengurus(false);
+      showToast(`Gagal mengeluarkan anggota: ${err instanceof Error ? err.message : "kesalahan tidak dikenal"}`);
+      return;
+    }
 
+    setPengurusList((prev) => prev.filter((p) => p.id !== targetId));
+    if (selectedPengurusCard?.id === targetId) {
+      setSelectedPengurusCard(null);
+    }
     recordAuditLog({
       modul: "kartu-qr",
-      aksi: `Menghapus data anggota pengurus: ${targetNama} (${targetNim})`,
+      aksi: `Mengeluarkan anggota dari ${kabinetAktif?.nama}: ${targetNama} (${targetNim})`,
       pengurus_nama: currentUserName,
       pengurus_role: currentUserRole,
       status: "berhasil",
       detail: `ID: ${targetId}, NIM: ${targetNim}`,
     }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log delete pengurus:", err));
 
-    if (selectedPengurusCard?.id === targetId) {
-      setSelectedPengurusCard(null);
-    }
-
-    try {
-      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId);
-      if (isUuid) {
-        await supabase.from("pengurus").delete().eq("id", targetId);
-      } else {
-        await supabase.from("pengurus").delete().eq("nim", targetNim);
-      }
-    } catch (err) {
-      console.warn("Supabase delete pengurus error:", err);
-    }
-
     setDeletingPengurus(false);
     setPengurusToDelete(null);
-    showToast(`Peserta "${targetNama}" berhasil dihapus dari database.`);
+    showToast(`"${targetNama}" dikeluarkan dari ${kabinetAktif?.nama}.`);
   };
 
   const handleOpenTambahDokumen = () => {
@@ -2945,6 +2893,12 @@ export default function DashboardPage() {
               />
             )}
 
+            {modulTerkunci && (
+              <div className="mb-5">
+                <KabinetSelector kabinet={kabinetList} pilihan={kabinetAktif} onPilih={pilihKabinet} bisaMemilih={false} terkunci tanpaAkses={kabinetTanpaAkses} />
+              </div>
+            )}
+
             {activeTab === "absensi" && (
               <div className="space-y-5 animate-in fade-in duration-200">
                 <div className="bg-white dark:bg-[#001438] p-4 sm:p-5 border border-[#00296E]/15 dark:border-white/10 shadow-none flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -3085,6 +3039,31 @@ export default function DashboardPage() {
 
             {activeTab === "kartu-qr" && (
               <div className="space-y-5 animate-in fade-in duration-200">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+                  <div className="flex-1">
+                    <KabinetSelector
+                      kabinet={kabinetList}
+                      pilihan={kabinetPilihan}
+                      onPilih={pilihKabinet}
+                      bisaMemilih={currentUserRole === "super_admin"}
+                    />
+                  </div>
+                  {currentUserRole === "super_admin" && (
+                    <button
+                      type="button"
+                      onClick={() => setIsKelolaKabinetOpen(true)}
+                      className="max-lg:min-h-10 px-3.5 py-2 rounded-none border border-[#00296E]/30 dark:border-white/25 bg-white dark:bg-[#001740] text-[#00296E] dark:text-white hover:bg-slate-50 dark:hover:bg-white/5 text-xs font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Users className="w-3.5 h-3.5" />
+                      <span>Kelola Kabinet</span>
+                    </button>
+                  )}
+                </div>
+                {!kabinetPilihan && kabinetList.length > 0 && (
+                  <div role="status" className="bg-white dark:bg-[#001438] border border-dashed border-[#00296E]/20 dark:border-white/20 p-6 text-center text-xs text-slate-600 dark:text-slate-300">
+                    Akun Anda belum ditetapkan ke kabinet. Hubungi Super Admin.
+                  </div>
+                )}
                 
                 <div className="bg-white dark:bg-[#001438] p-4 sm:p-5 border border-[#00296E]/15 dark:border-white/10 shadow-none flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                   <div>
@@ -3117,7 +3096,8 @@ export default function DashboardPage() {
 
                     <button
                       type="button"
-                      onClick={() => setIsImporPengurusOpen(true)}
+                      onClick={() => kabinetBolehDiubah() && setIsImporPengurusOpen(true)}
+                      disabled={kabinetTertutup}
                       className="max-lg:min-h-10 max-lg:justify-center px-3.5 py-2 rounded-none border border-[#00296E]/30 dark:border-white/25 bg-white dark:bg-[#001740] text-[#00296E] dark:text-white hover:bg-slate-50 dark:hover:bg-white/5 text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer"
                     >
                       <UploadSimple className="w-3.5 h-3.5" />
@@ -3254,7 +3234,7 @@ export default function DashboardPage() {
                             {member.divisi !== "PEMBINA" && (
                               <button
                                 type="button"
-                                onClick={() => setPengurusToToggle(member)}
+                                onClick={() => kabinetBolehDiubah() && setPengurusToToggle(member)}
                                 className="max-lg:min-h-10 py-1.5 px-2 rounded-none bg-white dark:bg-[#001740] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 text-[11px] font-semibold uppercase tracking-wider transition-colors flex items-center justify-center cursor-pointer border border-[#00296E]/20 dark:border-white/20"
                               >
                                 {member.aktif === false ? "Aktifkan" : "Nonaktifkan"}
@@ -3265,10 +3245,10 @@ export default function DashboardPage() {
                               type="button"
                               onClick={() => handleRequestDeletePengurus(member)}
                               className="max-lg:min-h-10 py-1.5 px-2 rounded-none bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-[11px] font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1 cursor-pointer border border-rose-500/20"
-                              title="Hapus Anggota"
+                              title="Keluarkan dari kabinet ini"
                             >
                               <Trash className="w-3 h-3" />
-                              <span>Hapus</span>
+                              <span>Keluarkan</span>
                             </button>
                           </div>
                         </div>
@@ -4156,10 +4136,18 @@ export default function DashboardPage() {
         )}
       </DashboardModal>
 
+      <KelolaKabinetModal
+        open={isKelolaKabinetOpen}
+        onClose={() => setIsKelolaKabinetOpen(false)}
+        kabinet={kabinetList}
+        onTampilkanPublik={handleTampilkanPublik}
+        onTutup={handleTutupKabinet}
+      />
+
       <ImporPengurusModal
         isOpen={isImporPengurusOpen}
         onClose={() => setIsImporPengurusOpen(false)}
-        nimAda={pengurusList.map((p) => p.nim)}
+        anggotaKabinetNim={pengurusList.map((p) => p.nim)}
         onImpor={handleImporPengurus}
       />
 
@@ -4215,6 +4203,11 @@ export default function DashboardPage() {
         }
       >
             <form id="dashboard-pengurus-form" onSubmit={handleSavePengurus} className="space-y-4">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 -mt-1">
+                {editingPengurus
+                  ? "Perubahan nama, foto, dan email berlaku untuk semua kabinet. NIM tidak dapat diubah."
+                  : "NIM yang sudah terdaftar di kabinet lain otomatis dijadikan anggota kabinet ini; nama, foto, dan kartu QR-nya tidak berubah."}
+              </p>
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                   Nama Lengkap Peserta <span className="text-rose-500">*</span>
@@ -4242,6 +4235,7 @@ export default function DashboardPage() {
                     required={formPengurusDivisi !== "PEMBINA"}
                     placeholder={formPengurusDivisi === "PEMBINA" ? "NIDN / Dikosongkan" : "Contoh: 231150020"}
                     value={formPengurusNim}
+                    readOnly={!!editingPengurus}
                     onChange={(e) => {
                       const val = e.target.value;
                       setFormPengurusNim(val);
@@ -4462,7 +4456,7 @@ export default function DashboardPage() {
         onClose={() => setPengurusToDelete(null)}
         variant="konfirmasi"
         busy={deletingPengurus}
-        title="Hapus Data Peserta?"
+        title="Keluarkan dari kabinet ini?"
         footer={
           <>
             <button
@@ -4482,12 +4476,12 @@ export default function DashboardPage() {
               {deletingPengurus ? (
                 <>
                   <ArrowsClockwise className="w-3.5 h-3.5 animate-spin" />
-                  <span>Menghapus...</span>
+                  <span>Mengeluarkan...</span>
                 </>
               ) : (
                 <>
                   <Trash className="w-3.5 h-3.5" />
-                  <span>Ya, Hapus</span>
+                  <span>Ya, Keluarkan</span>
                 </>
               )}
             </button>
@@ -4529,7 +4523,7 @@ export default function DashboardPage() {
             </div>
 
             <div className="mt-4 p-2.5 rounded-none bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-[11px] font-medium text-left">
-              Kartu identitas dan QR Code untuk peserta ini tidak akan bisa dipindai lagi pada agenda absensi mendatang.
+              Orang ini hanya dikeluarkan dari kabinet ini. Kartu QR-nya tetap berlaku di kabinet lain; datanya ikut dihapus hanya bila ia bukan anggota kabinet mana pun.
             </div>
 
           </div>

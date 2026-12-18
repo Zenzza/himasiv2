@@ -291,11 +291,13 @@ export default function RekapAbsensiView({
     });
   }, [fullAttendanceList, selectedDivisi, searchQuery]);
 
-  // Statistik
-  const countHadir = logsForKegiatan.filter((l) => l.status === "Hadir").length;
-  const countTerlambat = logsForKegiatan.filter((l) => l.status === "Terlambat").length;
-  const countIzin = logsForKegiatan.filter((l) => l.status === "Izin").length;
-  const countSakit = logsForKegiatan.filter((l) => l.status === "Sakit").length;
+  // Statistik dari daftar per pengurus (satu baris per orang), bukan dari baris log mentah:
+  // log ganda atau log orang di luar daftar akan membuat hadir melebihi total pengurus.
+  const hitungStatus = (status: string) => fullAttendanceList.filter((p) => p.status === status).length;
+  const countHadir = hitungStatus("Hadir");
+  const countTerlambat = hitungStatus("Terlambat");
+  const countIzin = hitungStatus("Izin");
+  const countSakit = hitungStatus("Sakit");
   const totalPresensi = countHadir + countTerlambat;
   const totalPengurus = masterAktif.length;
   const persentase = totalPengurus > 0 ? Math.round((totalPresensi / totalPengurus) * 100) : 0;

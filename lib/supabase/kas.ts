@@ -53,13 +53,18 @@ export async function ambilKas(): Promise<DataKas> {
     throw new Error(`Database belum memberi hak Kas ke akun ini. ${SQL_BELUM_ADA} Jalankan lagi setelah 20261203 atau 20261214 diulang.`);
   }
 
+  // tahap 1: Kas masih satu buku milik Kabinet Reksabudaya
+  const kabinet = await supabase.from("kabinet").select("id").eq("kode", "reksabudaya").maybeSingle();
+  if (kabinet.error) throw jadiGalat(kabinet.error);
+  if (!kabinet.data) throw new Error("Kabinet Reksabudaya tidak ditemukan. Jalankan SQL 20261219_kabinet_fondasi.");
+
   const [transaksi, iuran, pengaturan, anggota] = await Promise.all([
     semua<KasTransaksi>((d, s) =>
       supabase.from("kas_transaksi").select("*").order("tanggal", { ascending: false }).order("nomor", { ascending: false }).range(d, s)
     ),
     semua<KasIuran>((d, s) => supabase.from("kas_iuran").select("*").order("periode").order("id").range(d, s)),
     supabase.from("kas_pengaturan").select("*").maybeSingle(),
-    supabase.from("pengurus").select("id, nim, nama, divisi, jabatan, created_at, is_active, keanggotaan, mulai_iuran, nonaktif_pada").order("nama"),
+    supabase.from("anggota_kabinet").select("id, nim, nama, divisi, jabatan, created_at, is_active, status, mulai_iuran, nonaktif_pada").eq("kabinet_id", kabinet.data.id).order("nama"),
   ]);
   if (pengaturan.error) throw jadiGalat(pengaturan.error);
   if (anggota.error) throw jadiGalat(anggota.error);
@@ -76,7 +81,7 @@ export async function ambilKas(): Promise<DataKas> {
       .map((a) => ({
         ...a,
         is_active: a.is_active !== false,
-        keanggotaan: a.keanggotaan === "baru" ? "baru" : "lama",
+        keanggotaan: a.status === "baru" ? "baru" : "lama",
         mulai_iuran: a.mulai_iuran ? String(a.mulai_iuran).slice(0, 7) : null,
         nonaktif_pada: a.nonaktif_pada ?? null,
       })) as AnggotaKas[],

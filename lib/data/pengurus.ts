@@ -15,6 +15,9 @@ export interface PengurusMember {
   keanggotaan?: "lama" | "baru";
   /** false = demisioner */
   aktif?: boolean;
+  /** Terisi bila data dibaca per kabinet (tampilan anggota_kabinet). */
+  keanggotaanId?: string;
+  kabinetId?: string;
 }
 
 export const DAFTAR_DIVISI: string[] = [
