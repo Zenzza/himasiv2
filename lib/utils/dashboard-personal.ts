@@ -25,8 +25,9 @@ export function hitungKehadiranSaya(logs: AbsensiRecord[], nim: string, totalKeg
   const sudah = new Set<string>();
   // Log diurutkan terbaru dulu, jadi scan ganda untuk kegiatan yang sama hanya dihitung sekali
   for (const log of logs) {
-    if (log.nim !== nim || sudah.has(log.kegiatan)) continue;
-    sudah.add(log.kegiatan);
+    const kunci = log.kegiatanId ?? log.kegiatan;
+    if (log.nim !== nim || sudah.has(kunci)) continue;
+    sudah.add(kunci);
     if (log.status === "Hadir") hasil.hadir++;
     else if (log.status === "Terlambat") hasil.terlambat++;
     else if (log.status === "Izin") hasil.izin++;
@@ -41,7 +42,7 @@ export function hitungKehadiranSaya(logs: AbsensiRecord[], nim: string, totalKeg
 export function hitungRasioKabinet(logs: AbsensiRecord[], jumlahPengurus: number, jumlahKegiatan: number): number | null {
   if (jumlahPengurus <= 0 || jumlahKegiatan <= 0) return null;
   const hadir = new Set(
-    logs.filter((l) => l.status === "Hadir" || l.status === "Terlambat").map((l) => `${l.nim}|${l.kegiatan}`)
+    logs.filter((l) => l.status === "Hadir" || l.status === "Terlambat").map((l) => `${l.nim}|${l.kegiatanId ?? l.kegiatan}`)
   );
   return Math.min(100, Math.round((hadir.size / (jumlahPengurus * jumlahKegiatan)) * 100));
 }
