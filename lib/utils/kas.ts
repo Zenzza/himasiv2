@@ -108,9 +108,12 @@ export function mulaiAnggota(pengaturan: KasPengaturan, a: Pick<AnggotaKas, "mul
 }
 
 /** Bulan terakhir ditagih; null bila masih aktif. Demisioner berhenti sejak bulan dinonaktifkan. Sama dengan kas_akhir_pengurus(). */
-export function akhirTagih(a: Pick<AnggotaKas, "is_active" | "nonaktif_pada">, sekarang: Date = new Date()): string | null {
-  if (a.is_active) return null;
-  return geserBulan(tanggalHariIni(a.nonaktif_pada ? new Date(a.nonaktif_pada) : sekarang).slice(0, 7), -1);
+export function akhirTagih(a: Pick<AnggotaKas, "is_active" | "nonaktif_pada">, ditutupPada: string | null = null, sekarang: Date = new Date()): string | null {
+  const henti = a.is_active ? null : geserBulan(tanggalHariIni(a.nonaktif_pada ? new Date(a.nonaktif_pada) : sekarang).slice(0, 7), -1);
+  if (!ditutupPada) return henti;
+  // kabinet ditutup: tagihan berhenti di bulan penutupan (WIB), kecuali sudah berhenti lebih awal
+  const tutup = tanggalHariIni(new Date(ditutupPada)).slice(0, 7);
+  return henti && henti < tutup ? henti : tutup;
 }
 
 /** Bulan mulai tagih anggota baru: input Januari sampai Mei menagih Januari tahun itu, selain itu Januari tahun depan. */

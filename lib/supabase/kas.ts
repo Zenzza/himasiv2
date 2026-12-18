@@ -9,6 +9,7 @@ import type {
   KasTransaksi,
   MetodeKas,
 } from "../utils/kas";
+import type { Kabinet } from "../types/kabinet";
 
 export const SQL_BELUM_ADA =
   "SQL Kas belum diterapkan. Jalankan supabase/migrations/20261215_kas.sql di SQL Editor Supabase, lalu muat ulang.";
@@ -45,7 +46,7 @@ export interface DataKas {
   anggota: AnggotaKas[];
 }
 
-export async function ambilKas(): Promise<DataKas> {
+export async function ambilKas(kabinet: Kabinet): Promise<DataKas> {
   // Tanpa hak, RLS menjawab 0 baris: tampak seperti kas kosong
   const hak = await supabase.rpc("can_access_tab", { tab: "kas" });
   if (hak.error) throw jadiGalat(hak.error);
@@ -55,11 +56,11 @@ export async function ambilKas(): Promise<DataKas> {
 
   const [transaksi, iuran, pengaturan, anggota] = await Promise.all([
     semua<KasTransaksi>((d, s) =>
-      supabase.from("kas_transaksi").select("*").order("tanggal", { ascending: false }).order("nomor", { ascending: false }).range(d, s)
+      supabase.from("kas_transaksi").select("*").eq("kabinet_id", kabinet.id).order("tanggal", { ascending: false }).order("nomor", { ascending: false }).range(d, s)
     ),
-    semua<KasIuran>((d, s) => supabase.from("kas_iuran").select("*").order("periode").order("id").range(d, s)),
-    supabase.from("kas_pengaturan").select("*").maybeSingle(),
-    supabase.from("pengurus").select("id, nim, nama, divisi, jabatan, created_at, is_active, keanggotaan, mulai_iuran, nonaktif_pada").order("nama"),
+    semua<KasIuran>((d, s) => supabase.from("kas_iuran").select("*").eq("kabinet_id", kabinet.id).order("periode").order("id").range(d, s)),
+    supabase.from("kas_pengaturan").select("*").eq("kabinet_id", kabinet.id).maybeSingle(),
+    supabase.from("anggota_kabinet").select("id, nim, nama, divisi, jabatan, created_at, is_active, status, mulai_iuran, nonaktif_pada").eq("kabinet_id", kabinet.id).order("nama"),
   ]);
   if (pengaturan.error) throw jadiGalat(pengaturan.error);
   if (anggota.error) throw jadiGalat(anggota.error);
@@ -76,7 +77,7 @@ export async function ambilKas(): Promise<DataKas> {
       .map((a) => ({
         ...a,
         is_active: a.is_active !== false,
-        keanggotaan: a.keanggotaan === "baru" ? "baru" : "lama",
+        keanggotaan: a.status === "baru" ? "baru" : "lama",
         mulai_iuran: a.mulai_iuran ? String(a.mulai_iuran).slice(0, 7) : null,
         nonaktif_pada: a.nonaktif_pada ?? null,
       })) as AnggotaKas[],
@@ -100,8 +101,9 @@ export interface IsianTransaksi {
   buktiPath: string | null;
 }
 
-export const catatKas = (x: IsianTransaksi) =>
+export const catatKas = (kabinetId: string, x: IsianTransaksi) =>
   panggil<KasTransaksi>("kas_catat", {
+    p_kabinet: kabinetId,
     p_jenis: x.jenis,
     p_tanggal: x.tanggal,
     p_kategori: x.kategori,
@@ -112,8 +114,9 @@ export const catatKas = (x: IsianTransaksi) =>
     p_bukti_path: x.buktiPath,
   });
 
-export const bayarIuran = (pengurusId: string, periode: string[], tanggal: string, metode: MetodeKas, buktiPath: string | null) =>
+export const bayarIuran = (kabinetId: string, pengurusId: string, periode: string[], tanggal: string, metode: MetodeKas, buktiPath: string | null) =>
   panggil<KasTransaksi>("kas_bayar_iuran", {
+    p_kabinet: kabinetId,
     p_pengurus_id: pengurusId,
     p_periode: periode.map((b) => `${b}-01`),
     p_tanggal: tanggal,
@@ -123,11 +126,11 @@ export const bayarIuran = (pengurusId: string, periode: string[], tanggal: strin
 
 export const batalkanKas = (id: string, alasan: string) => panggil("kas_batalkan", { p_id: id, p_alasan: alasan });
 export const batalkanRiwayat = (id: string, alasan: string) => panggil("kas_batalkan_riwayat", { p_iuran_id: id, p_alasan: alasan });
-export async function aturIuran(nominal: number, mulai: string, libur: number[], liburLama: number[]) {
-  await panggil("kas_atur_iuran", { p_nominal: nominal, p_mulai: `${mulai}-01` });
+export async function aturIuran(kabinetId: string, nominal: number, mulai: string, libur: number[], liburLama: number[]) {
+  await panggil("kas_atur_iuran", { p_kabinet: kabinetId, p_nominal: nominal, p_mulai: `${mulai}-01` });
   // Hanya bila berubah, agar tetap bisa disimpan sebelum 20261216
   if (libur.join() === liburLama.join()) return;
-  const { error } = await supabase.rpc("kas_atur_libur", { p_libur: libur });
+  const { error } = await supabase.rpc("kas_atur_libur", { p_kabinet: kabinetId, p_libur: libur });
   if (error) {
     if (belumAda(error)) {
       throw new Error("Nominal tersimpan, bulan libur belum. Jalankan supabase/migrations/20261216_kas_impor.sql, lalu simpan lagi.");
@@ -136,13 +139,14 @@ export async function aturIuran(nominal: number, mulai: string, libur: number[],
   }
 }
 
-export const imporRiwayat = (baris: BarisImpor[]) =>
+export const imporRiwayat = (kabinetId: string, baris: BarisImpor[]) =>
   panggil<{ tersimpan: number; dilewati: number }>("kas_impor_riwayat", {
+    p_kabinet: kabinetId,
     p_baris: baris.map((b) => ({ nim: b.nim, periode: `${b.periode}-01`, jumlah: b.jumlah })),
   });
 
-export async function imporTransaksi(baris: BarisTransaksi[]): Promise<{ tersimpan: number; dilewati: number }> {
-  const { data, error } = await supabase.rpc("kas_impor_transaksi", { p_baris: baris });
+export async function imporTransaksi(kabinetId: string, baris: BarisTransaksi[]): Promise<{ tersimpan: number; dilewati: number }> {
+  const { data, error } = await supabase.rpc("kas_impor_transaksi", { p_kabinet: kabinetId, p_baris: baris });
   if (error) {
     if (belumAda(error)) {
       throw new Error("Jalankan supabase/migrations/20261216_kas_impor.sql di SQL Editor Supabase, lalu coba lagi.");
@@ -157,21 +161,27 @@ export type IuranSaya =
   | { status: "belum_mulai"; mulai: string }
   | { status: "ok"; nominal: number; mulai: string; akhir?: string | null; lunas: string[]; libur?: number[] };
 
-/** null bila migrasi belum diterapkan. */
-export async function ambilIuranSaya(): Promise<IuranSaya | null> {
-  const { data, error } = await supabase.rpc("kas_iuran_saya");
+export type IuranKabinet = IuranSaya & { kabinetId: string | null; kabinetNama: string | null };
+
+/** Satu entri per kabinet yang diikuti akun; null bila migrasi belum diterapkan. */
+export async function ambilIuranSaya(): Promise<IuranKabinet[] | null> {
+  const { data, error } = await supabase.rpc("kas_iuran_saya_semua");
   if (error) {
     if (belumAda(error)) return null;
     throw new Error(error.message);
   }
-  return data as IuranSaya;
+  return ((data ?? []) as Array<IuranSaya & { kabinet_id?: string | null; kabinet_nama?: string | null }>).map(({ kabinet_id, kabinet_nama, ...sisa }) => ({
+    ...(sisa as IuranSaya),
+    kabinetId: kabinet_id ?? null,
+    kabinetNama: kabinet_nama ?? null,
+  }));
 }
 
-export async function unggahBukti(file: File): Promise<string> {
+export async function unggahBukti(kabinetKode: string, file: File): Promise<string> {
   const ekstensi = EKSTENSI[file.type];
   if (!ekstensi) throw new Error("Bukti harus JPG, PNG, WEBP, atau PDF.");
   if (file.size > 5 * 1024 * 1024) throw new Error("Ukuran bukti maksimal 5 MB.");
-  const path = `${new Date().getFullYear()}/${crypto.randomUUID()}.${ekstensi}`;
+  const path = `${kabinetKode}/${new Date().getFullYear()}/${crypto.randomUUID()}.${ekstensi}`;
   const { error } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type });
   if (error) throw new Error(`Gagal mengunggah bukti: ${error.message}`);
   return path;

@@ -27,7 +27,9 @@ import {
   ROLE_LABELS,
   ROLE_BADGE_STYLES,
 } from "@/lib/types/auth";
-import { getAllUserProfiles, updateUserRole } from "@/lib/supabase/users";
+import { getAllUserProfiles, updateUserKabinet, updateUserRole } from "@/lib/supabase/users";
+import { ambilKabinet } from "@/lib/supabase/kabinet";
+import type { Kabinet } from "@/lib/types/kabinet";
 import { getMaintenanceMode, setMaintenanceMode } from "@/lib/supabase/system-settings";
 import { recordAuditLog } from "@/lib/supabase/audit-log";
 import DashboardPageHeader from "@/components/dashboard/ui/dashboard-page-header";
@@ -57,6 +59,9 @@ const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
 export default function UserManager({ currentUserEmail, currentUserName }: UserManagerProps) {
   const actorName = currentUserName || currentUserEmail || "Super Admin";
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
+  const [kabinet, setKabinet] = useState<Kabinet[]>([]);
+  const [targetKabinetId, setTargetKabinetId] = useState("");
+  const namaKabinet = (u: UserProfile) => kabinet.find((k) => k.id === u.kabinet_id)?.nama ?? "Belum ada kabinet";
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<"all" | UserRole>("all");
@@ -187,9 +192,16 @@ export default function UserManager({ currentUserEmail, currentUserName }: UserM
     return counts;
   }, [profiles]);
 
+  useEffect(() => {
+    ambilKabinet()
+      .then(setKabinet)
+      .catch((err) => console.warn("[UserManager] Gagal memuat kabinet:", err));
+  }, []);
+
   const handleOpenRoleModal = (user: UserProfile) => {
     setSelectedUser(user);
     setTargetRole(user.role);
+    setTargetKabinetId(user.kabinet_id ?? "");
     setActionError(null);
   };
 
@@ -207,10 +219,14 @@ export default function UserManager({ currentUserEmail, currentUserName }: UserM
       );
 
       if (res.success) {
+        const kabinetBaru = targetKabinetId || null;
+        if (kabinetBaru !== (selectedUser.kabinet_id ?? null)) {
+          await updateUserKabinet(selectedUser.id, kabinetBaru);
+        }
         setActionSuccess(res.message);
         // Perbarui list lokal
         setProfiles((prev) =>
-          prev.map((p) => (p.id === selectedUser.id ? { ...p, role: targetRole } : p))
+          prev.map((p) => (p.id === selectedUser.id ? { ...p, role: targetRole, kabinet_id: kabinetBaru } : p))
         );
 
         recordAuditLog({
@@ -545,6 +561,7 @@ export default function UserManager({ currentUserEmail, currentUserName }: UserM
                           <ShieldCheck className="w-3 h-3" />
                           <span>{ROLE_LABELS[user.role] || user.role}</span>
                         </span>
+                        <span className="block mt-1 text-[11px] text-slate-500 dark:text-slate-400">{namaKabinet(user)}</span>
                       </td>
 
                       {/* Kolom 4: Status Akun */}
@@ -632,6 +649,7 @@ export default function UserManager({ currentUserEmail, currentUserName }: UserM
                       <ShieldCheck className="w-3 h-3" />
                       <span>{ROLE_LABELS[user.role] || user.role}</span>
                     </span>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">{namaKabinet(user)}</span>
                     {isPrimarySuperAdmin ? (
                       <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-500/30 px-2 py-0.5 rounded-none font-mono">
                         <Lock className="w-3 h-3" />
@@ -723,6 +741,30 @@ export default function UserManager({ currentUserEmail, currentUserName }: UserM
             <span>•</span>
             <span>{selectedUser.divisi}</span>
           </div>
+        </div>
+
+        {/* Kabinet akun */}
+        <div className="space-y-1.5">
+          <label htmlFor="kabinet-akun" className="block text-xs font-bold text-[#00296E] dark:text-white uppercase tracking-wider">
+            Kabinet yang dikelola:
+          </label>
+          <select
+            id="kabinet-akun"
+            aria-label="Kabinet akun"
+            value={targetKabinetId}
+            onChange={(e) => setTargetKabinetId(e.target.value)}
+            className="w-full px-3 py-2 max-lg:min-h-10 text-xs font-semibold rounded-none border border-[#00296E]/20 dark:border-white/15 bg-slate-50 dark:bg-[#001740] text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#00296E] cursor-pointer"
+          >
+            <option value="">Belum ada kabinet</option>
+            {kabinet.map((k) => (
+              <option key={k.id} value={k.id}>
+                {k.nama} {k.label_periode ?? ""}
+              </option>
+            ))}
+          </select>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            Super Admin membuka semua kabinet. Akun lain hanya mengelola kabinet ini, dan tanpa kabinet tidak melihat data kabinet apa pun.
+          </p>
         </div>
 
         {/* Pilihan Role */}

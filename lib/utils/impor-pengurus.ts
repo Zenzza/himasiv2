@@ -22,13 +22,14 @@ export interface BarisImporBermasalah {
 export interface HasilImporPengurus {
   valid: BarisPengurusImpor[];
   salah: BarisImporBermasalah[];
-  /** NIM yang sudah terdaftar; tidak diubah. */
+  /** NIM yang sudah menjadi anggota kabinet ini; tidak diubah. */
   dilewati: BarisImporBermasalah[];
 }
 
 export interface OpsiImporPengurus {
   divisi: string[];
-  nimAda: Iterable<string>;
+  /** NIM yang sudah anggota kabinet terpilih. NIM orang di kabinet lain tetap valid: database menambahkannya. */
+  anggotaKabinetNim: Iterable<string>;
   divisiBawaan?: string;
   keanggotaanBawaan?: KeanggotaanImpor | "";
 }
@@ -81,7 +82,7 @@ export function parseImporPengurus(teks: string, opsi: OpsiImporPengurus): Hasil
   const hasil: HasilImporPengurus = { valid: [], salah: [], dilewati: [] };
   const baris = teks.replace(/^\uFEFF/, "").split(/\r?\n/);
   const pemisah = pilihPemisah(teks);
-  const nimAda = new Set([...opsi.nimAda].map((n) => n.trim().toLowerCase()));
+  const nimAda = new Set([...opsi.anggotaKabinetNim].map((n) => n.trim().toLowerCase()));
   const nimBerkas = new Set<string>();
 
   let kolom = URUTAN_TANPA_KEPALA;
@@ -137,7 +138,7 @@ export function parseImporPengurus(teks: string, opsi: OpsiImporPengurus): Hasil
     }
     nimBerkas.add(kunciNim);
     if (nimAda.has(kunciNim)) {
-      hasil.dilewati.push({ baris: nomor, nim, nama, pesan: "NIM sudah terdaftar." });
+      hasil.dilewati.push({ baris: nomor, nim, nama, pesan: "Sudah menjadi anggota kabinet ini." });
       continue;
     }
 

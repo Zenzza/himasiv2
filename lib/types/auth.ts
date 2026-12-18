@@ -57,6 +57,8 @@ export interface UserProfile {
   divisi: string;
   role: UserRole;
   avatar_url?: string;
+  /** Kabinet yang dikelola akun ini; kosong = belum ditetapkan. */
+  kabinet_id?: string | null;
   created_at: string;
 }
 

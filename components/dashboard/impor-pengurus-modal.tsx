@@ -5,14 +5,15 @@ import { Check, ArrowClockwise, UploadSimple, FileText, CheckCircle } from "@pho
 import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
 import { DAFTAR_DIVISI } from "@/lib/data/pengurus";
 import { parseImporPengurus, type BarisPengurusImpor, type KeanggotaanImpor } from "@/lib/utils/impor-pengurus";
+import type { HasilImporAnggota } from "@/lib/supabase/kabinet";
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  /** NIM yang sudah terdaftar; baris dengan NIM ini dilewati. */
-  nimAda: string[];
+  /** NIM yang sudah anggota kabinet terpilih; baris dengan NIM ini dilewati. */
+  anggotaKabinetNim: string[];
   /** Melempar Error bila database menolak; tidak ada anggota yang tersimpan saat itu. */
-  onImpor: (baris: BarisPengurusImpor[]) => Promise<void>;
+  onImpor: (baris: BarisPengurusImpor[]) => Promise<HasilImporAnggota>;
 }
 
 const KELAS_SELECT =
@@ -20,17 +21,17 @@ const KELAS_SELECT =
 const KELAS_LABEL = "block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1";
 const SEL = "p-2 border-r border-[#00296E]/10 dark:border-white/5";
 
-export default function ImporPengurusModal({ isOpen, onClose, nimAda, onImpor }: Props) {
+export default function ImporPengurusModal({ isOpen, onClose, anggotaKabinetNim, onImpor }: Props) {
   const [teks, setTeks] = useState("");
   const [divisiBawaan, setDivisiBawaan] = useState("");
   const [keanggotaanBawaan, setKeanggotaanBawaan] = useState<KeanggotaanImpor | "">("");
   const [memproses, setMemproses] = useState(false);
   const [galat, setGalat] = useState("");
-  const [selesai, setSelesai] = useState<number | null>(null);
+  const [selesai, setSelesai] = useState<HasilImporAnggota | null>(null);
 
   const hasil = useMemo(
-    () => parseImporPengurus(teks, { divisi: DAFTAR_DIVISI, nimAda, divisiBawaan, keanggotaanBawaan }),
-    [teks, nimAda, divisiBawaan, keanggotaanBawaan]
+    () => parseImporPengurus(teks, { divisi: DAFTAR_DIVISI, anggotaKabinetNim, divisiBawaan, keanggotaanBawaan }),
+    [teks, anggotaKabinetNim, divisiBawaan, keanggotaanBawaan]
   );
 
   if (!isOpen) return null;
@@ -61,8 +62,7 @@ export default function ImporPengurusModal({ isOpen, onClose, nimAda, onImpor }:
     setMemproses(true);
     setGalat("");
     try {
-      await onImpor(hasil.valid);
-      setSelesai(hasil.valid.length);
+      setSelesai(await onImpor(hasil.valid));
       setTeks("");
     } catch (err) {
       setGalat(err instanceof Error ? err.message : "Impor gagal.");
@@ -111,9 +111,11 @@ export default function ImporPengurusModal({ isOpen, onClose, nimAda, onImpor }:
           <div className="p-5 bg-emerald-500/10 border border-emerald-500/30 text-center space-y-2">
             <CheckCircle className="w-8 h-8 text-emerald-600 dark:text-emerald-400 mx-auto" />
             <h4 className="font-bold text-slate-900 dark:text-white text-sm font-mono uppercase tracking-wider">
-              {selesai} anggota berhasil diimpor
+              {selesai.dibuat + selesai.ditambahkan} anggota berhasil diimpor
             </h4>
-            <p className="text-xs text-slate-600 dark:text-slate-300">Kartu QR sudah diterbitkan untuk semuanya.</p>
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              {selesai.dibuat} kartu QR baru diterbitkan, {selesai.ditambahkan} ditambahkan dari kabinet lain (kartu QR dan identitasnya tetap), {selesai.dilewati} dilewati.
+            </p>
             <button
               type="button"
               onClick={tutup}
@@ -131,7 +133,7 @@ export default function ImporPengurusModal({ isOpen, onClose, nimAda, onImpor }:
               </code>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 Wajib: <strong>nim</strong> dan <strong>nama</strong>. Divisi dan keanggotaan (lama/baru) boleh dikosongkan bila memilih bawaan di bawah.
-                Jabatan dan email diisi otomatis bila kosong. NIM yang sudah terdaftar dilewati. Anggota baru tidak tampil di Profil publik dan
+                Jabatan dan email diisi otomatis bila kosong. NIM yang sudah menjadi anggota kabinet ini dilewati. NIM yang sudah ada di kabinet lain otomatis dijadikan anggota kabinet ini tanpa mengubah kartu QR-nya. Anggota baru tidak tampil di Profil publik dan
                 iurannya ditagih mulai Januari. Sebelum menyalin dari Excel, ubah kolom NIM menjadi format Teks.
               </p>
             </div>

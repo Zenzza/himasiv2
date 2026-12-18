@@ -53,6 +53,34 @@ export interface AbsensiRecord {
   catatan?: string;
 }
 
+/**
+ * Menyimpan satu baris presensi. Mengembalikan pesan galat, atau null bila tersimpan.
+ * supabase-js tidak melempar error insert, jadi `error` wajib diperiksa. Di ponsel, sesi login bisa
+ * kedaluwarsa saat halaman lama di latar belakang (iOS membekukan timer): segarkan sekali lalu coba lagi.
+ */
+async function simpanLogAbsensi(baris: Record<string, string>): Promise<string | null> {
+  const coba = async () => {
+    try {
+      return (await supabase.from("absensi_log").insert([baris])).error?.message ?? null;
+    } catch (err) {
+      return err instanceof Error ? err.message : "Koneksi terputus.";
+    }
+  };
+  let galat = await coba();
+  if (galat) {
+    try {
+      const { error } = await supabase.auth.refreshSession();
+      if (!error) galat = await coba();
+    } catch {
+      // jaringan putus: pakai galat pertama
+    }
+  }
+  if (galat && /row-level security|permission denied|jwt/i.test(galat)) {
+    return "Sesi login habis atau tidak punya izin presensi. Masuk ulang, lalu scan lagi.";
+  }
+  return galat;
+}
+
 export default function AdminQrScanner({
   kegiatanAktif,
   kegiatanTanggal,
@@ -173,7 +201,6 @@ export default function AdminQrScanner({
         }
 
         scannedHistory.current.add(sessionKey);
-        playBeep("success");
 
         const currentDate = new Date();
         const waktuFormat = currentDate.toLocaleTimeString("id-ID", {
@@ -181,6 +208,32 @@ export default function AdminQrScanner({
           minute: "2-digit",
           second: "2-digit",
         });
+
+        const galat = await simpanLogAbsensi({
+          nama_pengurus: foundMember.nama,
+          nim: foundMember.nim,
+          divisi: foundMember.divisi,
+          nama_kegiatan: kegiatanAktif,
+          status: statusMode,
+          waktu_scan: currentDate.toISOString(),
+        });
+
+        if (galat) {
+          scannedHistory.current.delete(sessionKey);
+          playBeep("warning");
+          setCameraError(`Presensi ${foundMember.nama} GAGAL disimpan: ${galat.replace(/\.?$/, ".")} Scan ulang, atau catat manual lewat Rekap.`);
+          recordAuditLog({
+            pengurus_nama: currentUserName || "Admin Presensi",
+            pengurus_role: currentUserRole || "bph",
+            modul: "absensi",
+            aksi: `Gagal mencatat kehadiran QR: ${foundMember.nama} (${foundMember.nim})`,
+            status: "gagal",
+            detail: `Kegiatan: ${kegiatanAktif}, Galat: ${galat}`,
+          }).catch((err) => console.warn("[AdminQrScanner] Gagal mencatat audit log absensi:", err));
+          return;
+        }
+
+        playBeep("success");
 
         const newRecord: AbsensiRecord = {
           id: `scan-${Date.now()}`,
@@ -197,7 +250,6 @@ export default function AdminQrScanner({
 
         setLastScannedResult(newRecord);
 
-        // Catat entri ke Audit Log
         recordAuditLog({
           pengurus_nama: currentUserName || "Admin Presensi",
           pengurus_role: currentUserRole || "bph",
@@ -206,22 +258,6 @@ export default function AdminQrScanner({
           status: "berhasil",
           detail: `Peserta: ${foundMember.nama} (${foundMember.nim}), Jabatan: ${foundMember.jabatan}, Kegiatan: ${kegiatanAktif}, Status: ${statusMode}, Waktu: ${waktuFormat}`,
         }).catch((err) => console.warn("[AdminQrScanner] Gagal mencatat audit log absensi:", err));
-
-        // Simpan ke database Supabase
-        try {
-          await supabase.from("absensi_log").insert([
-            {
-              nama_pengurus: foundMember.nama,
-              nim: foundMember.nim,
-              divisi: foundMember.divisi,
-              nama_kegiatan: kegiatanAktif,
-              status: statusMode,
-              waktu_scan: currentDate.toISOString(),
-            },
-          ]);
-        } catch (err) {
-          console.warn("Catatan: Menyimpan log absensi ke Supabase:", err);
-        }
 
         if (onAttendanceSuccess) {
           onAttendanceSuccess(newRecord);
@@ -232,7 +268,7 @@ export default function AdminQrScanner({
         }, 800);
       }
     },
-    [kegiatanAktif, statusMode, playBeep, onAttendanceSuccess, pengurusList]
+    [kegiatanAktif, statusMode, playBeep, onAttendanceSuccess, pengurusList, currentUserName, currentUserRole]
   );
 
   // Ambil daftar kamera yang tersedia di perangkat

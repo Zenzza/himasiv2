@@ -6,6 +6,7 @@ import DashboardPageHeader from "@/components/dashboard/ui/dashboard-page-header
 import DashboardMetricStrip from "@/components/dashboard/ui/dashboard-metric-strip";
 import { recordAuditLog } from "@/lib/supabase/audit-log";
 import { ambilKas, type DataKas } from "@/lib/supabase/kas";
+import type { Kabinet } from "@/lib/types/kabinet";
 import {
   akhirTagih,
   formatRupiah,
@@ -25,6 +26,8 @@ import { AturModal, BatalModal, BayarModal, CatatModal, ImporModal, ImporTransak
 import { KELAS_KOTAK, KELAS_TOMBOL } from "./gaya";
 
 interface Props {
+  /** Kabinet yang dipilih; kosong bila akun belum ditetapkan ke kabinet. */
+  kabinet: Kabinet | null;
   currentUserName?: string;
   currentUserRole?: string;
 }
@@ -44,7 +47,7 @@ type Modal =
   | { jenis: "impor-transaksi" }
   | null;
 
-export default function KasManager({ currentUserName = "Pengurus", currentUserRole = "bph" }: Props) {
+export default function KasManager({ kabinet, currentUserName = "Pengurus", currentUserRole = "bph" }: Props) {
   const [data, setData] = useState<DataKas | null>(null);
   const [galat, setGalat] = useState<string | null>(null);
   const [pesan, setPesan] = useState<string | null>(null);
@@ -58,8 +61,10 @@ export default function KasManager({ currentUserName = "Pengurus", currentUserRo
   }, []);
 
   useEffect(() => {
+    // dipasang ulang per kabinet lewat key di halaman, jadi data kabinet sebelumnya tidak tersisa
+    if (!kabinet) return;
     let hidup = true;
-    ambilKas()
+    ambilKas(kabinet)
       .then((d) => {
         if (!hidup) return;
         setData(d);
@@ -71,7 +76,7 @@ export default function KasManager({ currentUserName = "Pengurus", currentUserRo
     return () => {
       hidup = false;
     };
-  }, [versi]);
+  }, [versi, kabinet]);
 
   const selesai = (aksi: string, detail: string) => {
     setPesan(`${aksi}. ${detail}`);
@@ -86,6 +91,7 @@ export default function KasManager({ currentUserName = "Pengurus", currentUserRo
     muatUlang();
   };
 
+  const tertutup = !!kabinet?.ditutup_pada;
   const bulanIni = tanggalHariIni().slice(0, 7);
   const transaksi = data?.transaksi ?? [];
   const sah = transaksi.filter((t) => !t.dibatalkan_pada);
@@ -95,7 +101,7 @@ export default function KasManager({ currentUserName = "Pengurus", currentUserRo
   const totalTunggakan = data?.pengaturan
     ? data.anggota.reduce((n, a) => {
         const lunas = data.iuran.filter((i) => i.pengurus_id === a.id && !i.batal).map((i) => i.periode);
-        return n + tunggakan(mulaiAnggota(data.pengaturan!, a), lunas, bulanIni, data.pengaturan!.bulan_libur, akhirTagih(a)).length * data.pengaturan!.nominal_iuran;
+        return n + tunggakan(mulaiAnggota(data.pengaturan!, a), lunas, bulanIni, data.pengaturan!.bulan_libur, akhirTagih(a, kabinet?.ditutup_pada)).length * data.pengaturan!.nominal_iuran;
       }, 0)
     : 0;
   const adaSaldoAwal = sah.some((t) => t.kategori === "Saldo Awal");
@@ -123,14 +129,24 @@ export default function KasManager({ currentUserName = "Pengurus", currentUserRo
       <div className="print:hidden no-print space-y-4 xl:space-y-6">
         <DashboardPageHeader
           title="Kas Organisasi"
-          subtitle="Kas masuk, kas keluar, dan iuran pengurus. Hanya Super Admin dan BPH."
+          subtitle={`Kas masuk, kas keluar, dan iuran pengurus${kabinet ? ` ${kabinet.nama}` : ""}. Hanya Super Admin dan BPH.`}
           onRefresh={muatUlang}
           refreshLoading={memuat}
-          extraAction={data ? { label: "Impor Transaksi", icon: <UploadSimple className="w-3.5 h-3.5" />, onClick: () => setModal({ jenis: "impor-transaksi" }) } : undefined}
-          primaryAction={data ? { label: "+ Kas Masuk", onClick: () => setModal({ jenis: "catat", kas: "masuk" }) } : undefined}
-          secondaryAction={data ? { label: "- Kas Keluar", onClick: () => setModal({ jenis: "catat", kas: "keluar" }) } : undefined}
+          extraAction={data ? { label: "Impor Transaksi", icon: <UploadSimple className="w-3.5 h-3.5" />, disabled: tertutup, onClick: () => setModal({ jenis: "impor-transaksi" }) } : undefined}
+          primaryAction={data ? { label: "+ Kas Masuk", disabled: tertutup, onClick: () => setModal({ jenis: "catat", kas: "masuk" }) } : undefined}
+          secondaryAction={data ? { label: "- Kas Keluar", disabled: tertutup, onClick: () => setModal({ jenis: "catat", kas: "keluar" }) } : undefined}
         />
 
+        {!kabinet && (
+          <p role="status" className="p-6 text-center text-xs border border-dashed border-[#00296E]/20 dark:border-white/20 text-slate-600 dark:text-slate-300">
+            Akun Anda belum ditetapkan ke kabinet. Hubungi Super Admin.
+          </p>
+        )}
+        {kabinet && tertutup && (
+          <p role="status" className="p-3 text-xs border bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/40 text-amber-800 dark:text-amber-300">
+            Kabinet ini sudah ditutup. Hanya pelunasan tunggakan dan pembatalan yang bisa dilakukan.
+          </p>
+        )}
         {galat && (
           <p role="alert" className="p-3 text-xs border bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/40 text-rose-700 dark:text-rose-300">
             {galat}
@@ -156,7 +172,7 @@ export default function KasManager({ currentUserName = "Pengurus", currentUserRo
                 { bungkus: true, order: "04.", label: "Total Tunggakan", value: formatRupiah(totalTunggakan), variant: totalTunggakan ? "danger" : "default", icon: <Users className="w-4 h-4" /> },
               ]}
             />
-            {!adaSaldoAwal && (
+            {!adaSaldoAwal && !tertutup && (
               <div className={`${KELAS_KOTAK} p-3 flex flex-col sm:flex-row sm:items-center gap-3`}>
                 <p className="flex-1 text-xs text-slate-600 dark:text-slate-400">
                   Saldo awal belum dicatat. Masukkan uang kas yang ada sekarang (termasuk iuran lama) sebagai Kas Masuk berkategori &quot;Saldo Awal&quot;.
@@ -199,20 +215,22 @@ export default function KasManager({ currentUserName = "Pengurus", currentUserRo
           onImpor={() => setModal({ jenis: "impor" })}
           onBayar={(anggota) => setModal({ jenis: "bayar", anggota })}
           onBatalIuran={batalIuran}
+          tertutup={tertutup}
+          ditutupPada={kabinet?.ditutup_pada ?? null}
         />
       )}
-      {data && tab === "laporan" && <LaporanTab transaksi={data.transaksi} anggota={data.anggota} />}
+      {data && kabinet && tab === "laporan" && <LaporanTab kabinet={kabinet} transaksi={data.transaksi} anggota={data.anggota} />}
 
-      {data && modal?.jenis === "catat" && <CatatModal jenis={modal.kas} adaSaldoAwal={adaSaldoAwal} onClose={tutup} onSelesai={selesai} />}
-      {data?.pengaturan && modal?.jenis === "bayar" && (
-        <BayarModal anggota={modal.anggota} pengaturan={data.pengaturan} iuran={data.iuran} onClose={tutup} onSelesai={selesai} />
+      {data && kabinet && modal?.jenis === "catat" && <CatatModal kabinet={kabinet} jenis={modal.kas} adaSaldoAwal={adaSaldoAwal} onClose={tutup} onSelesai={selesai} />}
+      {kabinet && data?.pengaturan && modal?.jenis === "bayar" && (
+        <BayarModal kabinet={kabinet} anggota={modal.anggota} pengaturan={data.pengaturan} iuran={data.iuran} onClose={tutup} onSelesai={selesai} />
       )}
-      {data && modal?.jenis === "atur" && <AturModal pengaturan={data.pengaturan} onClose={tutup} onSelesai={selesai} />}
-      {data?.pengaturan && modal?.jenis === "impor" && (
-        <ImporModal anggota={data.anggota} nominal={data.pengaturan.nominal_iuran} onClose={tutup} onSelesai={selesai} />
+      {data && kabinet && modal?.jenis === "atur" && <AturModal kabinet={kabinet} pengaturan={data.pengaturan} onClose={tutup} onSelesai={selesai} />}
+      {kabinet && data?.pengaturan && modal?.jenis === "impor" && (
+        <ImporModal kabinet={kabinet} anggota={data.anggota} nominal={data.pengaturan.nominal_iuran} onClose={tutup} onSelesai={selesai} />
       )}
-      {data && modal?.jenis === "impor-transaksi" && (
-        <ImporTransaksiModal transaksi={data.transaksi} saldo={saldo} onClose={tutup} onSelesai={selesai} />
+      {data && kabinet && modal?.jenis === "impor-transaksi" && (
+        <ImporTransaksiModal kabinet={kabinet} transaksi={data.transaksi} saldo={saldo} onClose={tutup} onSelesai={selesai} />
       )}
       {modal?.jenis === "batal" && <BatalModal target={modal.target} onClose={tutup} onSelesai={selesai} />}
     </div>

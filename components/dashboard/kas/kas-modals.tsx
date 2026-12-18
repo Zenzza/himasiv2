@@ -3,6 +3,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { ArrowClockwise, Check } from "@phosphor-icons/react";
 import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
+import type { Kabinet } from "@/lib/types/kabinet";
 import { aturIuran, bayarIuran, batalkanKas, batalkanRiwayat, catatKas, imporRiwayat, imporTransaksi, unggahBukti } from "@/lib/supabase/kas";
 import { bacaXlsx, barisKeTsv } from "@/lib/utils/baca-xlsx";
 import {
@@ -170,11 +171,13 @@ function IsianMetodeBukti({
 }
 
 export function CatatModal({
+  kabinet,
   jenis,
   adaSaldoAwal,
   onClose,
   onSelesai,
 }: {
+  kabinet: Kabinet;
   jenis: JenisKas;
   adaSaldoAwal: boolean;
   onClose: () => void;
@@ -208,8 +211,8 @@ export function CatatModal({
       }}
       onClose={onClose}
       onSimpan={async () => {
-        const buktiPath = file ? await unggahBukti(file) : null;
-        const t = await catatKas({ ...x, jenis, jumlah, metode, buktiPath });
+        const buktiPath = file ? await unggahBukti(kabinet.kode, file) : null;
+        const t = await catatKas(kabinet.id, { ...x, jenis, jumlah, metode, buktiPath });
         onSelesai(`Mencatat ${t.nomor}`, `${t.kategori}: ${formatRupiah(t.jumlah)}, ${t.uraian}`);
       }}
     >
@@ -246,12 +249,14 @@ export function CatatModal({
 }
 
 export function BayarModal({
+  kabinet,
   anggota,
   pengaturan,
   iuran,
   onClose,
   onSelesai,
 }: {
+  kabinet: Kabinet;
   anggota: AnggotaKas;
   pengaturan: KasPengaturan;
   iuran: KasIuran[];
@@ -260,7 +265,7 @@ export function BayarModal({
 }) {
   const bulanIni = tanggalHariIni().slice(0, 7);
   const lunas = new Set(iuran.filter((i) => i.pengurus_id === anggota.id && !i.batal).map((i) => i.periode));
-  const akhir = akhirTagih(anggota);
+  const akhir = akhirTagih(anggota, kabinet.ditutup_pada);
   const batas = akhir && akhir < geserBulan(bulanIni, 12) ? akhir : geserBulan(bulanIni, 12);
   const belum = daftarBulan(mulaiAnggota(pengaturan, anggota), batas).filter(
     (b) => !lunas.has(b) && !bulanLibur(b, pengaturan.bulan_libur)
@@ -292,8 +297,8 @@ export function BayarModal({
       bisaSimpan={pilih.length > 0 && pilih.length <= 36}
       onClose={onClose}
       onSimpan={async () => {
-        const buktiPath = file ? await unggahBukti(file) : null;
-        const t = await bayarIuran(anggota.id, pilih, tanggal, metode, buktiPath);
+        const buktiPath = file ? await unggahBukti(kabinet.kode, file) : null;
+        const t = await bayarIuran(kabinet.id, anggota.id, pilih, tanggal, metode, buktiPath);
         onSelesai(`Menerima iuran ${anggota.nama} (${t.nomor})`, `${pilih.length} bulan, ${formatRupiah(t.jumlah)}`);
       }}
     >
@@ -336,10 +341,12 @@ export function BayarModal({
 }
 
 export function AturModal({
+  kabinet,
   pengaturan,
   onClose,
   onSelesai,
 }: {
+  kabinet: Kabinet;
   pengaturan: KasPengaturan | null;
   onClose: () => void;
   onSelesai: Selesai;
@@ -366,7 +373,7 @@ export function AturModal({
       }}
       onClose={onClose}
       onSimpan={async () => {
-        await aturIuran(angka, mulai, libur, pengaturan?.bulan_libur ?? []);
+        await aturIuran(kabinet.id, angka, mulai, libur, pengaturan?.bulan_libur ?? []);
         const teksLibur = libur.length ? `, libur ${libur.map((n) => NAMA_BULAN[n - 1]).join(", ")}` : "";
         onSelesai("Mengubah pengaturan iuran", `${formatRupiah(angka)} per bulan, mulai ${labelBulan(mulai)}${teksLibur}`);
       }}
@@ -497,11 +504,13 @@ function DaftarSalah({ salah }: { salah: { baris: number; alasan: string }[] }) 
 }
 
 export function ImporTransaksiModal({
+  kabinet,
   transaksi,
   saldo,
   onClose,
   onSelesai,
 }: {
+  kabinet: Kabinet;
   transaksi: KasTransaksi[];
   saldo: number;
   onClose: () => void;
@@ -581,7 +590,7 @@ export function ImporTransaksiModal({
       bisaSimpan={baru.length > 0 && salah.length === 0 && !halangan}
       onClose={onClose}
       onSimpan={async () => {
-        const h = await imporTransaksi(valid);
+        const h = await imporTransaksi(kabinet.id, valid);
         onSelesai("Mengimpor transaksi kas", `${h.tersimpan} transaksi disimpan, ${h.dilewati} sudah ada sebelumnya`);
       }}
     >
@@ -653,11 +662,13 @@ export function ImporTransaksiModal({
 }
 
 export function ImporModal({
+  kabinet,
   anggota,
   nominal,
   onClose,
   onSelesai,
 }: {
+  kabinet: Kabinet;
   anggota: AnggotaKas[];
   nominal: number;
   onClose: () => void;
@@ -687,7 +698,7 @@ export function ImporModal({
       bisaSimpan={valid.length > 0 && salah.length === 0 && takCocok.length === 0}
       onClose={onClose}
       onSimpan={async () => {
-        const h = await imporRiwayat(valid);
+        const h = await imporRiwayat(kabinet.id, valid);
         onSelesai("Mengimpor riwayat iuran", `${h.tersimpan} bulan ditandai lunas, ${h.dilewati} sudah lunas sebelumnya`);
       }}
     >

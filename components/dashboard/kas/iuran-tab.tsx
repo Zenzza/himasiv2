@@ -28,9 +28,13 @@ interface Props {
   onImpor: () => void;
   onBayar: (a: AnggotaKas) => void;
   onBatalIuran: (i: KasIuran) => void;
+  /** Kabinet ditutup: atur iuran dan impor riwayat dimatikan; pelunasan tetap bisa. */
+  tertutup?: boolean;
+  /** Waktu penutupan kabinet: tagihan berhenti di bulan itu. */
+  ditutupPada?: string | null;
 }
 
-export default function IuranTab({ anggota, iuran, pengaturan, onAtur, onImpor, onBayar, onBatalIuran }: Props) {
+export default function IuranTab({ anggota, iuran, pengaturan, onAtur, onImpor, onBayar, onBatalIuran, tertutup = false, ditutupPada = null }: Props) {
   const bulanIni = tanggalHariIni().slice(0, 7);
   const [tahun, setTahun] = useState(bulanIni.slice(0, 4));
   const [cari, setCari] = useState("");
@@ -40,7 +44,7 @@ export default function IuranTab({ anggota, iuran, pengaturan, onAtur, onImpor, 
     return (
       <div className={`${KELAS_KOTAK} p-6 text-center space-y-3`}>
         <p className="text-xs text-slate-600 dark:text-slate-400">Isi nominal dan bulan mulai iuran sebelum menerima pembayaran.</p>
-        <button type="button" onClick={onAtur} className={KELAS_TOMBOL_UTAMA}>
+        <button type="button" onClick={onAtur} disabled={tertutup} className={KELAS_TOMBOL_UTAMA}>
           <GearSix className="w-3.5 h-3.5" /> Atur Iuran
         </button>
       </div>
@@ -57,7 +61,7 @@ export default function IuranTab({ anggota, iuran, pengaturan, onAtur, onImpor, 
     .map((a) => {
       const milik = iuran.filter((i) => i.pengurus_id === a.id && !i.batal);
       const mulai = mulaiAnggota(pengaturan, a);
-      const akhir = akhirTagih(a);
+      const akhir = akhirTagih(a, ditutupPada);
       return {
         a,
         mulai,
@@ -111,10 +115,10 @@ export default function IuranTab({ anggota, iuran, pengaturan, onAtur, onImpor, 
             </button>
           ))}
         </div>
-        <button type="button" onClick={onImpor} className={KELAS_TOMBOL}>
+        <button type="button" onClick={onImpor} disabled={tertutup} className={KELAS_TOMBOL}>
           <UploadSimple className="w-3.5 h-3.5" /> Impor Riwayat (Excel/CSV)
         </button>
-        <button type="button" onClick={onAtur} className={KELAS_TOMBOL}>
+        <button type="button" onClick={onAtur} disabled={tertutup} className={KELAS_TOMBOL}>
           <GearSix className="w-3.5 h-3.5" /> {formatRupiah(pengaturan.nominal_iuran)}/bln
         </button>
       </div>

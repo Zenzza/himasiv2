@@ -7,10 +7,13 @@ const publik = createClient(supabaseUrl, supabaseAnonKey, {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "himasi-publik" },
 });
 
-/** Daftar pengurus untuk halaman publik: hanya kolom yang aman dibaca siapa pun. */
+/**
+ * Daftar pengurus untuk halaman publik: hanya kolom yang aman dibaca siapa pun, dari tampilan
+ * pengurus_publik (anggota aktif kabinet yang ditandai tampil). Perubahan keanggotaan tampil setelah muat ulang.
+ */
 export async function ambilPengurusPublik() {
   const ambil = (kolom: string) =>
-    publik.from("pengurus").select(kolom).order("created_at", { ascending: true });
+    publik.from("pengurus_publik").select(kolom).order("created_at", { ascending: true });
   const hasil = await ambil(KOLOM_PENGURUS_PUBLIK);
   // database yang belum punya kolom urutan menjawab 42703; kolom itu ditambahkan oleh 20261209
   return hasil.error?.code === "42703" ? ambil(KOLOM_PENGURUS_PUBLIK.replace(",urutan", "")) : hasil;
