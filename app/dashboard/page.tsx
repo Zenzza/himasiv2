@@ -2864,26 +2864,13 @@ export default function DashboardPage() {
 
             {activeTab === "kartu-qr" && (
               <div className="space-y-5 animate-in fade-in duration-200">
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
-                  <div className="flex-1">
-                    <KabinetSelector
-                      kabinet={kabinetList}
-                      pilihan={kabinetPilihan}
-                      onPilih={pilihKabinet}
-                      bisaMemilih={currentUserRole === "super_admin"}
-                    />
-                  </div>
-                  {currentUserRole === "super_admin" && (
-                    <button
-                      type="button"
-                      onClick={() => setIsKelolaKabinetOpen(true)}
-                      className="max-lg:min-h-10 px-3.5 py-2 rounded-none border border-[#00296E]/30 dark:border-white/25 bg-white dark:bg-[#001740] text-[#00296E] dark:text-white hover:bg-slate-50 dark:hover:bg-white/5 text-xs font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <Users className="w-3.5 h-3.5" />
-                      <span>Kelola Kabinet</span>
-                    </button>
-                  )}
-                </div>
+                <KabinetSelector
+                  kabinet={kabinetList}
+                  pilihan={kabinetPilihan}
+                  onPilih={pilihKabinet}
+                  bisaMemilih={currentUserRole === "super_admin"}
+                  onKelola={currentUserRole === "super_admin" ? () => setIsKelolaKabinetOpen(true) : undefined}
+                />
                 {!kabinetPilihan && kabinetList.length > 0 && (
                   <div role="status" className="bg-white dark:bg-[#001438] border border-dashed border-[#00296E]/20 dark:border-white/20 p-6 text-center text-xs text-slate-600 dark:text-slate-300">
                     Akun Anda belum ditetapkan ke kabinet. Hubungi Super Admin.

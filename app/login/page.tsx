@@ -2,14 +2,10 @@
 
 import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { sanitizeRedirectUrl } from "@/lib/constants/error-configs";
 import {
-  Lock,
-  EnvelopeSimple,
   ArrowLeft,
-  ShieldCheck,
   Eye,
   EyeSlash,
   Spinner,
@@ -18,21 +14,21 @@ import {
   ArrowRight,
   X,
   Question,
+  Info,
 } from "@phosphor-icons/react";
 import { supabase } from "@/lib/supabase/client";
 
-// Gaya bersama. Varian `max-md:` = tampilan HP (foto + latar navy, field ramping);
-// kelas tanpa prefiks = desktop split-screen, tidak diubah.
+// Gaya bersama HP & desktop: field garis bawah, kartu terang di atas latar navy.
+// `lg:` = layar terbelah (form kiri, kolase kanan); tanpa prefiks = HP/tablet.
 const FIELD =
-  "w-full rounded-xl border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00296E] focus:border-transparent transition-all md:py-3 md:text-sm max-md:h-11 max-md:text-base max-md:border-[#6F95D6] max-md:bg-[#0A3C8F] max-md:text-white max-md:placeholder:text-sm max-md:placeholder:text-[#A9C1E8] max-md:focus:ring-[#7CCBFF]";
-const LABEL =
-  "block text-xs font-bold text-slate-700 mb-1.5 max-md:text-[13px] max-md:font-semibold max-md:text-white";
-const FIELD_ICON =
-  "w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none max-md:text-[#A9C1E8]";
+  "w-full h-12 rounded-none border-0 border-b border-[#7C8BA1] bg-transparent pl-0 text-base lg:text-[15px] text-slate-900 placeholder:text-sm placeholder:text-slate-500 focus:outline-none focus:border-b-2 focus:border-[#00296E] transition-colors";
+const LABEL = "block text-xs text-slate-500";
 const EYE_BTN =
-  "absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer p-1 max-md:right-0 max-md:flex max-md:size-11 max-md:items-center max-md:justify-center max-md:p-0 max-md:text-[#D6E6FF]";
+  "absolute -right-2 top-1/2 -translate-y-1/2 flex size-11 items-center justify-center rounded-xl text-slate-600 hover:text-slate-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#0094E0]";
 const SUBMIT_BTN =
-  "w-full mt-2 py-3 rounded-xl bg-[#00296E] hover:bg-[#001f54] text-white font-bold text-xs sm:text-sm shadow-sm hover:shadow transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed max-md:h-11 max-md:py-0 max-md:text-[15px] max-md:bg-white max-md:text-[#00296E] max-md:hover:bg-[#E8F1FF]";
+  "w-full h-12 rounded-[10px] bg-[#00296E] hover:bg-[#001f54] text-white font-semibold text-[15px] transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#0094E0] lg:w-auto lg:self-start lg:inline-flex lg:px-7 lg:h-11 lg:rounded-lg";
+const PILL =
+  "inline-flex items-center gap-1.5 min-h-11 lg:min-h-0 lg:h-9 px-3.5 rounded-[10px] lg:rounded-lg border border-slate-300 text-[13px] lg:text-xs font-medium text-slate-700 hover:border-[#00296E] hover:text-[#00296E] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#0094E0]";
 
 function LoginContent() {
   const router = useRouter();
@@ -181,238 +177,157 @@ function LoginContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] max-md:bg-[#00296E] flex flex-col justify-center items-center p-4 sm:p-6 max-md:p-0 lg:p-10 text-slate-800 font-sans relative overflow-x-hidden">
+    <div className="min-h-dvh bg-[#001A47] p-2.5 sm:p-6 lg:p-8 flex items-center justify-center text-slate-800 font-poppins relative overflow-x-hidden">
 
-      {/* Garis Aksen Halus di Paling Atas Layar (desktop saja; di HP tertutup foto) */}
-      <div className="max-md:hidden absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-[#00296E] via-[#0094E0] to-[#00296E]" />
+      {/* Kartu: HP/tablet satu kolom; lg+ layar terbelah (form kiri, kolase kanan) */}
+      <div className="w-full max-w-md lg:max-w-[68rem] min-h-[calc(100dvh-1.25rem)] sm:min-h-0 lg:min-h-[clamp(34rem,72dvh,40rem)] bg-[#F6F7F9] rounded-3xl overflow-hidden grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] relative z-10">
 
-      {/* Kontainer Utama Responsif: Desktop Split-Screen (md:grid) & Mobile layar penuh (shadow-none) */}
-      <div className="w-full max-w-4xl bg-white border border-slate-200 rounded-2xl md:rounded-3xl shadow-none md:shadow-xl overflow-hidden grid grid-cols-1 md:grid-cols-12 relative z-10 transition-all max-md:min-h-dvh max-md:max-w-none max-md:border-0 max-md:rounded-none max-md:bg-[#00296E]">
-        
-        {/* ======================================================== */}
-        {/* PANEL KIRI: MODERN SPLIT-SCREEN BRANDING (DESKTOP SAJA)  */}
-        {/* ======================================================== */}
-        <div className="hidden md:flex md:col-span-5 bg-gradient-to-br from-[#00296E] via-[#003893] to-[#0094E0] text-white p-8 lg:p-10 flex-col justify-between relative overflow-hidden">
-          
-          {/* Aksen visual halus latar belakang */}
-          <div className="absolute -bottom-16 -right-16 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-          <div className="absolute -top-12 -left-12 w-40 h-40 bg-sky-400/15 rounded-full blur-xl pointer-events-none" />
+        {/* KOLOM FORM */}
+        <div className="flex flex-col px-5 pt-3.5 pb-5 lg:px-12 lg:py-7">
 
-          {/* Top: Tombol Kembali ke Beranda & Badge */}
-          <div className="relative z-10">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-2 text-xs font-semibold text-white/80 hover:text-white transition-colors group cursor-pointer mb-6"
-            >
-              <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-1" />
-              <span>Kembali ke Beranda</span>
-            </Link>
+          {/* Bilah atas: logo kecil + tombol kecil beroutline */}
+          <div className="login-rise login-d1 flex items-center justify-between">
+            <img src="/logo-himasi.png" alt="Logo HIMASI ISB Atma Luhur" className="w-9 h-9 lg:w-10 lg:h-10 object-contain" />
+            <div className="flex items-center gap-2">
+              <Link href="/" className={PILL}>
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Beranda
+              </Link>
+              <button type="button" onClick={() => setIsContactModalOpen(true)} className={PILL}>
+                Bantuan
+              </button>
+            </div>
           </div>
 
-          {/* Center: Lambang Resmi & Tipografi Kabinet */}
-          <div className="relative z-10 my-8">
-            <div className="w-20 h-20 rounded-2xl bg-white/95 p-3 shadow-lg border border-white/30 flex items-center justify-center mb-5 backdrop-blur-xs">
-              <img
-                src="/logo-himasi.png"
-                alt="Logo HIMASI ISB Atma Luhur"
-                className="w-full h-full object-contain select-none"
-              />
-            </div>
-
-            <h1 className="text-2xl lg:text-3xl font-black tracking-tight leading-tight text-white">
-              {isInviteOrRecovery ? "Aktivasi Akun" : "Portal Pengurus"}
-            </h1>
-            <p className="text-sm font-semibold text-sky-200 mt-1">
-              Kabinet REKSABUDAYA • 2025/2026
-            </p>
-            <p className="text-xs text-sky-100/80 leading-relaxed mt-3 max-w-xs font-normal">
-              Sistem Informasi Manajemen Terpadu untuk menunjang kegiatan operasional dan aspirasi himpunan.
-            </p>
+          {/* Cover foto kegiatan (HP/tablet saja; desktop memakai kolase di kanan) */}
+          <div className="lg:hidden mt-3 h-[clamp(7rem,22dvh,11rem)] rounded-2xl overflow-hidden bg-[#00296E]">
+            <div
+              role="img"
+              aria-label="Pengurus HIMASI Kabinet REKSABUDAYA berdiri bersama di depan bangunan kampus"
+              className="login-photo h-full w-full bg-[url('/login-banner-strip.jpg')] bg-cover bg-center"
+            />
           </div>
 
-          {/* Bottom: Ticker Status Keamanan */}
-          <div className="relative z-10 pt-4 border-t border-white/15 text-[11px] font-mono text-sky-100/70 flex items-center justify-between">
-            <span>SECURE GATEWAY // V2</span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-400" />
-              RLS AKTIF
-            </span>
-          </div>
+          <div className="lg:my-auto lg:w-full lg:max-w-[28rem] lg:py-6">
 
-        </div>
-
-        {/* ======================================================== */}
-        {/* PANEL KANAN: FORMULIR AUTENTIKASI (RESPONSIF KEDUA MODE) */}
-        {/* ======================================================== */}
-        <div className="col-span-1 md:col-span-7 md:p-8 lg:p-10 flex flex-col justify-center max-md:justify-start bg-white max-md:bg-[#00296E] max-md:text-white">
-
-          {/* HERO KHUSUS MOBILE: foto kegiatan pengurus + judul (< md) */}
-          <header className="md:hidden relative h-[40dvh] min-h-[260px] max-h-[340px] bg-[#00296E] shrink-0">
-            <div className="absolute inset-0 overflow-hidden">
-              <Image
-                src="/hero-banner-mobile.jpg"
-                alt="Pengurus HIMASI Kabinet REKSABUDAYA berdiri bersama di depan bangunan kampus"
-                fill
-                priority
-                sizes="100vw"
-                className="login-photo object-cover object-[50%_86%]"
-              />
-            </div>
-            {/* Lapisan gradien sengaja lebih panjang 4px dari foto: tepi foto (pecahan piksel) tertutup navy penuh, tidak ada garis */}
-            <div className="pointer-events-none absolute inset-x-0 top-0 -bottom-1 bg-gradient-to-b from-[#001A47]/60 via-[#00296E]/0 via-30% to-[#00296E] to-90%" />
-            <Link
-              href="/"
-              className="absolute top-3 left-4 z-10 inline-flex items-center gap-2 min-h-11 pl-3 pr-4 rounded-full bg-[#001A47]/80 text-white text-sm font-medium focus-visible:outline-2 focus-visible:outline-[#7CCBFF]"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Beranda</span>
-            </Link>
-            <div className="login-rise login-d1 absolute z-10 left-6 right-6 bottom-3 flex items-end gap-3.5">
-              <div className="w-14 h-14 rounded-2xl bg-white p-1.5 flex items-center justify-center shrink-0">
-                <img
-                  src="/logo-himasi.png"
-                  alt="Logo HIMASI ISB Atma Luhur"
-                  className="w-full h-full object-contain"
-                />
-              </div>
-              <div>
-                <h1 className="text-2xl font-bold tracking-tight leading-tight text-white">
-                  {isInviteOrRecovery ? "Aktivasi Akun" : "Portal Pengurus"}
-                </h1>
-                <p className="text-[13px] text-[#C9DBF7] mt-0.5">
-                  Kabinet REKSABUDAYA · 2025/2026
-                </p>
-              </div>
-            </div>
-          </header>
-
-          <div className="max-md:flex max-md:flex-col max-md:flex-1 max-md:px-6 max-md:pt-4 max-md:pb-6">
-
-          {/* Keterangan singkat aktivasi (mobile saja; desktop punya header sendiri) */}
-          {isInviteOrRecovery && (
-            <p className="md:hidden text-[13px] text-[#C9DBF7] mb-4">
-              Tentukan kata sandi akun Anda untuk mulai mengakses sistem.
+            <p className="mt-5 mb-2 lg:mt-0 lg:mb-4 text-xs text-slate-500">
+              Portal Pengurus <span className="mx-1.5 text-slate-300">/</span> {isInviteOrRecovery ? "Aktivasi akun" : "Masuk"}
             </p>
-          )}
-
-          {/* HEADER KHUSUS DESKTOP (md+) */}
-          <div className="hidden md:block mb-6">
-            <h2 className="text-xl lg:text-2xl font-black text-[#00296E] tracking-tight">
+            <h1 className="text-[32px] lg:text-4xl font-normal leading-[1.1] tracking-tight text-[#0B1B3A]">
               {isInviteOrRecovery ? "Buat Kata Sandi Baru" : "Masuk ke Dashboard"}
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-500 mt-1">
+            </h1>
+            <p className="mt-3 mb-6 lg:mt-4 text-sm lg:text-base leading-relaxed text-slate-600">
               {isInviteOrRecovery
                 ? "Silakan tentukan kata sandi akun Anda untuk mulai mengakses sistem."
                 : "Masukkan kredensial akun pengurus resmi Anda di bawah ini."}
             </p>
-          </div>
 
-          {/* Notifikasi Alert Error */}
-          {errorMessage && (
-            <div className="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs max-md:text-sm flex items-start gap-2.5 animate-in fade-in duration-200">
-              <WarningCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-              <div className="flex-1 font-medium leading-relaxed">{errorMessage}</div>
-            </div>
-          )}
-
-          {/* Notifikasi Alert Success */}
-          {successMessage && (
-            <div className="mb-5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs max-md:text-sm flex items-start gap-2.5 animate-in fade-in duration-200">
-              <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-              <div className="flex-1 font-medium leading-relaxed">{successMessage}</div>
-            </div>
-          )}
-
-          {/* FORMULIR AKTIVASI PASSWORD (INVITE / RECOVERY) */}
-          {isInviteOrRecovery ? (
-            <form onSubmit={handleSetPassword} className="space-y-4">
-              
-              {/* Input Password Baru */}
-              <div className="login-rise login-d2">
-                <label className={LABEL}>
-                  Buat Kata Sandi Baru
-                  <span className="text-rose-500 max-md:text-rose-300 ml-1">*</span>
-                </label>
-                <div className="relative">
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="new-password"
-                    required
-                    minLength={6}
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Minimal 6 karakter"
-                    className={`${FIELD} pl-10 pr-10 max-md:pr-12`}
-                  />
-                  <Lock className={FIELD_ICON} />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className={EYE_BTN}
-                    aria-label={showPassword ? "Sembunyikan sandi" : "Tampilkan sandi"}
-                  >
-                    {showPassword ? <EyeSlash className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
+            {/* Notifikasi Alert Error */}
+            {errorMessage && (
+              <div role="alert" className="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-start gap-2.5">
+                <WarningCircle className="w-4 h-4 text-rose-600 shrink-0 mt-1" />
+                <div className="flex-1 font-medium leading-relaxed">{errorMessage}</div>
               </div>
+            )}
 
-              {/* Input Konfirmasi Password */}
-              <div className="login-rise login-d3">
-                <label className={LABEL}>
-                  Ulangi Kata Sandi Baru
-                  <span className="text-rose-500 max-md:text-rose-300 ml-1">*</span>
-                </label>
-                <div className="relative">
-                  <input
-                    type={showConfirmPassword ? "text" : "password"}
-                    autoComplete="new-password"
-                    required
-                    minLength={6}
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Ulangi kata sandi"
-                    className={`${FIELD} pl-10 pr-10 max-md:pr-12`}
-                  />
-                  <ShieldCheck className={FIELD_ICON} />
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className={EYE_BTN}
-                    aria-label={showConfirmPassword ? "Sembunyikan sandi" : "Tampilkan sandi"}
-                  >
-                    {showConfirmPassword ? <EyeSlash className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
+            {/* Notifikasi Alert Success */}
+            {successMessage && (
+              <div role="status" className="mb-5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-start gap-2.5">
+                <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0 mt-1" />
+                <div className="flex-1 font-medium leading-relaxed">{successMessage}</div>
               </div>
+            )}
 
-              {/* Submit Button */}
-              <button
-                type="submit"
-                disabled={isSettingPassword}
-                className={`${SUBMIT_BTN} login-rise login-d4`}
-              >
-                {isSettingPassword ? (
-                  <>
-                    <Spinner className="w-4 h-4 animate-spin text-white max-md:text-[#00296E]" />
-                    <span>Menyimpan Kata Sandi...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Simpan Kata Sandi &amp; Masuk Dashboard</span>
-                    <ArrowRight className="w-4 h-4 text-sky-300 max-md:hidden" />
-                  </>
-                )}
-              </button>
-            </form>
-          ) : (
-            /* FORMULIR LOGIN REGULER */
-            <form onSubmit={handleLogin} className="space-y-4">
-              
-              {/* Input Email */}
-              <div className="login-rise login-d2">
-                <label className={LABEL}>Email Akun Pengurus</label>
-                <div className="relative">
+            {/* FORMULIR AKTIVASI PASSWORD (INVITE / RECOVERY) */}
+            {isInviteOrRecovery ? (
+              <form onSubmit={handleSetPassword} className="space-y-5 lg:space-y-6">
+
+                {/* Input Password Baru */}
+                <div className="login-rise login-d2">
+                  <label htmlFor="new-password" className={LABEL}>
+                    Buat Kata Sandi Baru
+                    <span className="text-rose-600 ml-1">*</span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="new-password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      required
+                      minLength={6}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Minimal 6 karakter"
+                      className={`${FIELD} pr-12`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className={EYE_BTN}
+                      aria-label={showPassword ? "Sembunyikan sandi" : "Tampilkan sandi"}
+                    >
+                      {showPassword ? <EyeSlash className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Input Konfirmasi Password */}
+                <div className="login-rise login-d3">
+                  <label htmlFor="confirm-password" className={LABEL}>
+                    Ulangi Kata Sandi Baru
+                    <span className="text-rose-600 ml-1">*</span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="confirm-password"
+                      type={showConfirmPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      required
+                      minLength={6}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Ulangi kata sandi"
+                      className={`${FIELD} pr-12`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                      className={EYE_BTN}
+                      aria-label={showConfirmPassword ? "Sembunyikan sandi" : "Tampilkan sandi"}
+                    >
+                      {showConfirmPassword ? <EyeSlash className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Submit Button */}
+                <button
+                  type="submit"
+                  disabled={isSettingPassword}
+                  className={`${SUBMIT_BTN} login-rise login-d4`}
+                >
+                  {isSettingPassword ? (
+                    <>
+                      <Spinner className="w-4 h-4 animate-spin text-white" />
+                      <span>Menyimpan Kata Sandi...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Simpan Kata Sandi &amp; Masuk Dashboard</span>
+                      <ArrowRight className="w-4 h-4 text-sky-300" />
+                    </>
+                  )}
+                </button>
+              </form>
+            ) : (
+              /* FORMULIR LOGIN REGULER */
+              <form onSubmit={handleLogin} className="space-y-5 lg:space-y-6">
+
+                {/* Input Email */}
+                <div className="login-rise login-d2">
+                  <label htmlFor="email" className={LABEL}>Email Akun Pengurus</label>
                   <input
+                    id="email"
                     type="email"
                     name="email"
                     autoComplete="username"
@@ -422,81 +337,93 @@ function LoginContent() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="pengurus@himasi.web.id"
-                    className={`${FIELD} pl-10 pr-3`}
+                    className={FIELD}
                   />
-                  <EnvelopeSimple className={FIELD_ICON} />
                 </div>
-              </div>
 
-              {/* Input Password */}
-              <div className="login-rise login-d3">
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-bold text-slate-700 max-md:text-[13px] max-md:font-semibold max-md:text-white">Kata Sandi</label>
-                  <button
-                    type="button"
-                    onClick={() => setIsContactModalOpen(true)}
-                    className="text-[11px] font-semibold text-[#0094E0] hover:text-[#00296E] hover:underline cursor-pointer transition-colors max-md:text-[13px] max-md:text-[#8FD3FF] max-md:hover:text-white max-md:underline max-md:underline-offset-4 max-md:py-3 max-md:pl-3 max-md:-my-3"
-                  >
-                    Lupa sandi?
-                  </button>
+                {/* Input Password */}
+                <div className="login-rise login-d3">
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="password" className={LABEL}>Kata Sandi</label>
+                    <button
+                      type="button"
+                      onClick={() => setIsContactModalOpen(true)}
+                      className="text-[13px] font-semibold text-[#0077B6] underline underline-offset-4 hover:text-[#00296E] cursor-pointer transition-colors py-3 pl-3 -my-3 focus-visible:outline-2 focus-visible:outline-[#0094E0] rounded-lg"
+                    >
+                      Lupa sandi?
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      name="password"
+                      autoComplete="current-password"
+                      required
+                      minLength={6}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Kata sandi"
+                      className={`${FIELD} pr-12`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className={EYE_BTN}
+                      aria-label={showPassword ? "Sembunyikan sandi" : "Tampilkan sandi"}
+                    >
+                      {showPassword ? <EyeSlash className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
-                <div className="relative">
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    name="password"
-                    autoComplete="current-password"
-                    required
-                    minLength={6}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Kata sandi"
-                    className={`${FIELD} pl-10 pr-10 max-md:pr-12`}
-                  />
-                  <Lock className={FIELD_ICON} />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className={EYE_BTN}
-                    aria-label={showPassword ? "Sembunyikan sandi" : "Tampilkan sandi"}
-                  >
-                    {showPassword ? (
-                      <EyeSlash className="w-4 h-4" />
-                    ) : (
-                      <Eye className="w-4 h-4" />
-                    )}
-                  </button>
-                </div>
-              </div>
 
-              {/* Submit Button */}
-              <button
-                type="submit"
-                disabled={isLoading}
-                className={`${SUBMIT_BTN} login-rise login-d4`}
-              >
-                {isLoading ? (
-                  <>
-                    <Spinner className="w-4 h-4 animate-spin text-white max-md:text-[#00296E]" />
-                    <span>Memproses Autentikasi...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Masuk ke Dashboard</span>
-                    <ArrowRight className="w-4 h-4 text-sky-300 max-md:hidden" />
-                  </>
-                )}
-              </button>
-            </form>
-          )}
+                {/* Submit Button */}
+                <button
+                  type="submit"
+                  disabled={isLoading}
+                  className={`${SUBMIT_BTN} login-rise login-d4`}
+                >
+                  {isLoading ? (
+                    <>
+                      <Spinner className="w-4 h-4 animate-spin text-white" />
+                      <span>Memproses Autentikasi...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Masuk ke Dashboard</span>
+                      <ArrowRight className="w-4 h-4 text-sky-300" />
+                    </>
+                  )}
+                </button>
+              </form>
+            )}
+
+            {/* Catatan kecil di bawah tombol */}
+            <p className="flex items-start gap-2 mt-4 lg:mt-5 text-xs leading-relaxed text-slate-500">
+              <Info className="w-4 h-4 shrink-0" />
+              <span>Akun hanya untuk pengurus resmi HIMASI. Butuh bantuan? Hubungi Divisi Medkominfo.</span>
+            </p>
+
+          </div>
 
           {/* Footer Note Pengurus */}
-          <div className="login-rise login-d5 mt-8 pt-4 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400 max-md:mt-auto max-md:justify-center max-md:border-0 max-md:pt-6 max-md:pb-0 max-md:text-xs max-md:text-[#9FB8E3]">
-            <span>© 2025/2026 HIMASI ISB Atma Luhur</span>
-            <span className="font-mono max-md:hidden">PORTAL ADMIN</span>
-          </div>
+          <p className="login-rise login-d5 mt-auto pt-6 lg:mt-0 lg:pt-0 text-xs text-slate-500">
+            © 2025/2026 HIMASI ISB Atma Luhur
+          </p>
 
-          </div>
         </div>
+
+        {/* KOLASE KEGIATAN (lg+): satu foto besar bersudut membulat, setinggi kartu */}
+        <aside className="hidden lg:block p-3 pl-0">
+          {/* background-image CSS: foto tidak diunduh di HP (elemen display:none) */}
+          <div className="relative h-full min-h-[32rem] rounded-[20px] overflow-hidden bg-[#00296E]">
+            <div
+              role="img"
+              aria-label="Kolase kegiatan HIMASI: debat pemilihan ketua, foto bersama pengurus, bakti sosial, dan pengabdian masyarakat"
+              className="login-photo absolute inset-0 bg-[url('/login-cover.webp')] bg-cover bg-center"
+            />
+          </div>
+        </aside>
 
       </div>
 
