@@ -86,6 +86,7 @@ import {
   sortPengurusMembers,
   type PengurusMember,
 } from "@/lib/data/pengurus";
+import type { BarisPengurusImpor } from "@/lib/utils/impor-pengurus";
 import dynamic from "next/dynamic";
 import type { AbsensiRecord } from "@/components/absensi/admin-qr-scanner";
 import OverviewManager from "@/components/dashboard/overview-manager";
@@ -117,6 +118,7 @@ const AdminQrScanner = dynamic(() => import("@/components/absensi/admin-qr-scann
   loading: TabLoadingFallback,
   ssr: false,
 });
+const ImporPengurusModal = dynamic(() => import("@/components/dashboard/impor-pengurus-modal"), { ssr: false });
 const PengurusQrCard = dynamic(() => import("@/components/absensi/pengurus-qr-card"), {
   loading: TabLoadingFallback,
   ssr: false,
@@ -726,6 +728,7 @@ export default function DashboardPage() {
   }, []);
 
   const [isPengurusModalOpen, setIsPengurusModalOpen] = useState(false);
+  const [isImporPengurusOpen, setIsImporPengurusOpen] = useState(false);
   const [editingPengurus, setEditingPengurus] = useState<PengurusMember | null>(null);
   const [formPengurusNama, setFormPengurusNama] = useState("");
   const [formPengurusNim, setFormPengurusNim] = useState("");
@@ -1836,6 +1839,34 @@ export default function DashboardPage() {
 
     setSavingPengurus(false);
     setIsPengurusModalOpen(false);
+  };
+
+  const handleImporPengurus = async (baris: BarisPengurusImpor[]) => {
+    const { error } = await supabase.from("pengurus").insert(
+      baris.map((b) => ({
+        nim: b.nim,
+        nama: b.nama,
+        divisi: b.divisi,
+        jabatan: b.jabatan,
+        email: b.email,
+        foto_url: FOTO_DEFAULT,
+        qr_token: generateQrToken(b.nim),
+        keanggotaan: b.keanggotaan,
+      }))
+    );
+    if (error) throw new Error(error.message);
+
+    await fetchPengurus();
+    const baru = baris.filter((b) => b.keanggotaan === "baru").length;
+    showToast(`${baris.length} anggota berhasil diimpor.`);
+    recordAuditLog({
+      modul: "kartu-qr",
+      aksi: `Impor ${baris.length} anggota pengurus & menerbitkan kartu QR`,
+      pengurus_nama: currentUserName,
+      pengurus_role: currentUserRole,
+      status: "berhasil",
+      detail: `Anggota baru: ${baru}, anggota lama: ${baris.length - baru}`,
+    }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log impor pengurus:", err));
   };
 
   const handleKonfirmasiToggleAktif = async () => {
@@ -3065,8 +3096,8 @@ export default function DashboardPage() {
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 max-lg:grid max-lg:grid-cols-[2.75rem_minmax(0,1fr)] max-lg:w-full">
-                    <span className="text-xs font-mono text-slate-700 dark:text-slate-300 bg-[#00296E]/5 dark:bg-white/5 px-2.5 py-1.5 border border-[#00296E]/15 dark:border-white/10 max-lg:col-span-2 max-lg:text-center">
+                  <div className="flex flex-wrap items-center gap-2 max-lg:grid max-lg:grid-cols-[2.75rem_minmax(0,1fr)_minmax(0,1fr)] max-lg:w-full">
+                    <span className="text-xs font-mono text-slate-700 dark:text-slate-300 bg-[#00296E]/5 dark:bg-white/5 px-2.5 py-1.5 border border-[#00296E]/15 dark:border-white/10 max-lg:col-span-3 max-lg:text-center">
                       TOTAL: <strong className="text-[#00296E] dark:text-white">{pengurusList.length} ANGGOTA</strong>
                     </span>
 
@@ -3086,11 +3117,21 @@ export default function DashboardPage() {
 
                     <button
                       type="button"
+                      onClick={() => setIsImporPengurusOpen(true)}
+                      className="max-lg:min-h-10 max-lg:justify-center px-3.5 py-2 rounded-none border border-[#00296E]/30 dark:border-white/25 bg-white dark:bg-[#001740] text-[#00296E] dark:text-white hover:bg-slate-50 dark:hover:bg-white/5 text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <UploadSimple className="w-3.5 h-3.5" />
+                      <span>Impor</span>
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={handleOpenTambahPengurus}
                       className="max-lg:min-h-10 max-lg:justify-center px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer"
                     >
                       <UserPlus className="w-3.5 h-3.5 text-sky-300" />
-                      <span>+ Tambah Anggota</span>
+                      <span className="lg:hidden">Tambah</span>
+                      <span className="max-lg:hidden">+ Tambah Anggota</span>
                     </button>
                   </div>
                 </div>
@@ -4114,6 +4155,13 @@ export default function DashboardPage() {
           </div>
         )}
       </DashboardModal>
+
+      <ImporPengurusModal
+        isOpen={isImporPengurusOpen}
+        onClose={() => setIsImporPengurusOpen(false)}
+        nimAda={pengurusList.map((p) => p.nim)}
+        onImpor={handleImporPengurus}
+      />
 
       <DashboardModal
         open={isPengurusModalOpen}
