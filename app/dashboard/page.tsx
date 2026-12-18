@@ -89,7 +89,9 @@ import {
 import type { BarisPengurusImpor } from "@/lib/utils/impor-pengurus";
 import type { Kabinet } from "@/lib/types/kabinet";
 import { ambilAnggota, ambilKabinet, hapusAnggota, imporAnggota, setAktif, tambahAnggota, tampilkanPublik, tutupKabinet, ubahIdentitas, ubahKeanggotaan, type BarisImporRpc } from "@/lib/supabase/kabinet";
-import { TAB_KUNCI_REKSABUDAYA, kabinetEfektif, pilihKabinetAwal } from "@/lib/utils/kabinet";
+import { pilihKabinetAwal } from "@/lib/utils/kabinet";
+import { ambilKegiatan, ambilLogAbsensi, buatKegiatan, catatAbsensi, hapusKegiatan, hapusLogAbsensi, resetKegiatan } from "@/lib/supabase/absensi";
+import { logUntukKegiatan } from "@/lib/utils/presensi";
 import KabinetSelector from "@/components/dashboard/kabinet-selector";
 import KelolaKabinetModal from "@/components/dashboard/kelola-kabinet-modal";
 import dynamic from "next/dynamic";
@@ -713,14 +715,21 @@ export default function DashboardPage() {
 
   const [kabinetList, setKabinetList] = useState<Kabinet[]>([]);
   const [kabinetPilihan, setKabinetPilihan] = useState<Kabinet | null>(null);
-  const kabinetAktif = kabinetEfektif(activeTab, kabinetPilihan, kabinetList);
+  const kabinetAktif = kabinetPilihan;
   const kabinetAktifId = kabinetAktif?.id ?? null;
+  const kabinetAktifIdRef = useRef<string | null>(kabinetAktifId);
+  useEffect(() => {
+    kabinetAktifIdRef.current = kabinetAktifId;
+  }, [kabinetAktifId]);
   const kabinetTertutup = !!kabinetAktif?.ditutup_pada;
-  const reksabudayaId = kabinetList.find((k) => k.kode === "reksabudaya")?.id ?? null;
-  const modulTerkunci = TAB_KUNCI_REKSABUDAYA.includes(activeTab);
-  const kabinetTanpaAkses = modulTerkunci && reksabudayaId !== null && currentUserRole !== "super_admin" && currentUserKabinetId !== reksabudayaId;
 
   const pilihKabinet = (k: Kabinet) => {
+    if (k.id !== kabinetPilihan?.id) {
+      // data kabinet lama tidak boleh tampil (atau dipindai) selagi data kabinet baru dimuat
+      setKegiatanList([]);
+      setActiveKegiatan(null);
+      setAbsensiLogs([]);
+    }
     setKabinetPilihan(k);
     try {
       localStorage.setItem("himasi_kabinet_pilihan", k.id);
@@ -994,107 +1003,42 @@ export default function DashboardPage() {
   }, [activeTab, fetchOverviewAuditLogs, bolehMuatData]);
 
   const fetchKegiatan = useCallback(async () => {
+    if (!kabinetAktifId) {
+      setKegiatanList([]);
+      setActiveKegiatan(null);
+      setLoadingKegiatan(false);
+      return;
+    }
     setLoadingKegiatan(true);
     let loaded: KegiatanItem[] = [];
-
     try {
-      const { data, error } = await supabase
-        .from("kegiatan_absensi")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (!error && data) {
-        const seen = new Set<string>();
-        const uniqueItems: KegiatanItem[] = [];
-
-        for (const row of data) {
-          const key = `${(row.nama_kegiatan || "").trim().toLowerCase()}_${row.tanggal}`;
-          if (!seen.has(key)) {
-            seen.add(key);
-            uniqueItems.push({
-              id: row.id,
-              nama: row.nama_kegiatan,
-              tanggal: row.tanggal,
-              jam: row.jam || row.keterangan || "09:00 WIB",
-            });
-          }
-        }
-        loaded = uniqueItems;
-      }
+      loaded = await ambilKegiatan(kabinetAktifId);
     } catch (err) {
-      console.warn("Koneksi Supabase kegiatan_absensi:", err);
+      console.warn("Gagal memuat kegiatan presensi:", err);
     }
-
+    if (kabinetAktifIdRef.current !== kabinetAktifId) return; // respons kabinet sebelumnya
     setKegiatanList(loaded);
-
-    if (loaded.length > 0) {
-      setActiveKegiatan((prev) => {
-        if (prev && loaded.some((k) => k.id === prev.id)) return prev;
-        return loaded[0];
-      });
-    } else {
-      setActiveKegiatan(null);
-    }
+    setActiveKegiatan((prev) => (prev && loaded.some((k) => k.id === prev.id) ? prev : loaded[0] ?? null));
     setLoadingKegiatan(false);
-  }, []);
+  }, [kabinetAktifId]);
 
   const fetchAbsensiLogs = useCallback(async () => {
-    let logs: AbsensiRecord[] = [];
-
-    try {
-      const { data, error } = await supabase
-        .from("absensi_log")
-        .select("*")
-        .order("waktu_scan", { ascending: false });
-
-      if (!error && data) {
-        const currentPengurus =
-          pengurusListRef.current && pengurusListRef.current.length > 0
-            ? pengurusListRef.current
-            : DAFTAR_PENGURUS_HIMASI;
-
-        logs = data.map((row) => {
-          const pengurus =
-            currentPengurus.find(
-              (p) =>
-                p.nim === row.nim ||
-                p.nama.toLowerCase() === row.nama_pengurus.toLowerCase()
-            ) ||
-            DAFTAR_PENGURUS_HIMASI.find(
-              (p) =>
-                p.nim === row.nim ||
-                p.nama.toLowerCase() === row.nama_pengurus.toLowerCase()
-            );
-          const scanTime = new Date(row.waktu_scan);
-          const waktuFormat = isNaN(scanTime.getTime())
-            ? "-"
-            : scanTime.toLocaleTimeString("id-ID", {
-                hour: "2-digit",
-                minute: "2-digit",
-                second: "2-digit",
-              });
-
-          return {
-            id: row.id,
-            pengurusId: pengurus?.id || `pengurus-${row.nim}`,
-            nama: row.nama_pengurus,
-            nim: row.nim,
-            divisi: row.divisi || pengurus?.divisi || "HIMASI",
-            jabatan: pengurus?.jabatan || "Pengurus HIMASI",
-            image: pengurus?.image || FOTO_DEFAULT,
-            kegiatan: row.nama_kegiatan,
-            waktu: waktuFormat,
-            status: (row.status as AbsensiRecord["status"]) || "Hadir",
-            catatan: row.catatan || undefined,
-          };
-        });
-      }
-    } catch (err) {
-      console.warn("Koneksi Supabase absensi_log:", err);
+    if (!kabinetAktifId) {
+      setAbsensiLogs([]);
+      return;
     }
+    try {
+      const logs = await ambilLogAbsensi(kabinetAktifId, pengurusListRef.current);
+      if (kabinetAktifIdRef.current === kabinetAktifId) setAbsensiLogs(logs);
+    } catch (err) {
+      console.warn("Gagal memuat catatan presensi:", err);
+    }
+  }, [kabinetAktifId]);
 
-    setAbsensiLogs(logs);
-  }, []);
+  // foto dan jabatan pada catatan diambil dari daftar anggota; muat ulang saat daftar itu tiba atau berubah
+  useEffect(() => {
+    if (bolehMuatData) fetchAbsensiLogs();
+  }, [pengurusList, bolehMuatData, fetchAbsensiLogs]);
 
   const fetchPengurus = useCallback(async () => {
     if (!kabinetAktifId) {
@@ -1215,63 +1159,24 @@ export default function DashboardPage() {
   /** Koreksi manual dari Rekap bila scanner bermasalah. Tidak optimistis: galat dilempar agar modal menampilkannya. */
   const handleSimpanAbsensiManual = async (
     anggota: { id: string; nim: string; nama: string; divisi: string; jabatan: string; image: string },
-    namaKegiatan: string,
+    kegiatanId: string,
     status: "Hadir" | "Terlambat" | "Izin" | "Sakit" | "Belum Hadir",
     catatan: string
   ) => {
-    const kunci = namaKegiatan.trim().toLowerCase();
-    const ada = absensiLogs.find((l) => l.nim === anggota.nim && l.kegiatan.trim().toLowerCase() === kunci);
-    const namaDb = ada?.kegiatan ?? namaKegiatan.trim();
+    if (kabinetTertutup) throw new Error("Kabinet ini sudah ditutup.");
+    const kegiatan = kegiatanList.find((k) => k.id === kegiatanId);
+    if (!kegiatan) throw new Error("Kegiatan tidak ditemukan.");
+    const ada = absensiLogs.find((l) => l.nim === anggota.nim && l.kegiatanId === kegiatanId);
 
     if (status === "Belum Hadir") {
       if (ada) {
-        const { error } = await supabase.from("absensi_log").delete().eq("nim", anggota.nim).eq("nama_kegiatan", namaDb);
-        if (error) throw new Error(error.message);
+        await hapusLogAbsensi(kegiatanId, anggota.nim);
         setAbsensiLogs((prev) => prev.filter((l) => l !== ada));
       }
     } else {
       const catatanFinal = `Manual oleh ${currentUserName}${catatan.trim() ? `: ${catatan.trim()}` : ""}`.slice(0, 300);
-      if (ada) {
-        const { error } = await supabase
-          .from("absensi_log")
-          .update({ status, catatan: catatanFinal })
-          .eq("nim", anggota.nim)
-          .eq("nama_kegiatan", namaDb);
-        if (error) throw new Error(error.message);
-        setAbsensiLogs((prev) => prev.map((l) => (l === ada ? { ...l, status, catatan: catatanFinal } : l)));
-      } else {
-        const sekarang = new Date();
-        const { data, error } = await supabase
-          .from("absensi_log")
-          .insert([
-            {
-              nama_pengurus: anggota.nama,
-              nim: anggota.nim,
-              divisi: anggota.divisi,
-              nama_kegiatan: namaDb,
-              status,
-              waktu_scan: sekarang.toISOString(),
-              catatan: catatanFinal,
-            },
-          ])
-          .select("id")
-          .single();
-        if (error) throw new Error(error.message);
-        const record: AbsensiRecord = {
-          id: String(data?.id ?? `manual-${Date.now()}`),
-          pengurusId: anggota.id,
-          nama: anggota.nama,
-          nim: anggota.nim,
-          divisi: anggota.divisi,
-          jabatan: anggota.jabatan,
-          image: anggota.image,
-          kegiatan: namaDb,
-          waktu: sekarang.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
-          status,
-          catatan: catatanFinal,
-        };
-        setAbsensiLogs((prev) => [record, ...prev]);
-      }
+      await catatAbsensi(kegiatanId, anggota.nim, status, { manual: true, catatan: catatanFinal });
+      await fetchAbsensiLogs();
     }
 
     recordAuditLog({
@@ -1280,84 +1185,47 @@ export default function DashboardPage() {
       pengurus_nama: currentUserName,
       pengurus_role: currentUserRole,
       status: "berhasil",
-      detail: `Kegiatan: ${namaDb}, Status: ${ada?.status ?? "Belum Hadir"} menjadi ${status}${catatan.trim() ? `, Catatan: ${catatan.trim()}` : ""}`,
+      detail: `Kabinet: ${kabinetAktif?.nama}, Kegiatan: ${kegiatan.nama}, Status: ${ada?.status ?? "Belum Hadir"} menjadi ${status}${catatan.trim() ? `, Catatan: ${catatan.trim()}` : ""}`,
     }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log presensi manual:", err));
     showToast(`Presensi ${anggota.nama} diubah menjadi ${status}.`);
+  };
+
+  const bukaTambahKegiatan = () => {
+    if (kabinetBolehDiubah()) setIsTambahKegiatanModalOpen(true);
   };
 
   const handleSimpanKegiatan = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formNamaKegiatan.trim()) return;
+    if (!kabinetBolehDiubah() || !kabinetAktifId) return;
 
     const namaTrim = formNamaKegiatan.trim();
     const tglVal = formTanggalKegiatan || new Date().toISOString().split("T")[0];
     const jamVal = formJamKegiatan.trim() || "09:00 WIB";
 
-    let generatedId = `keg-${Date.now()}`;
-    let isDbSaved = false;
-
     setSavingKegiatan(true);
     try {
-      const { data, error } = await supabase
-        .from("kegiatan_absensi")
-        .insert([
-          {
-            nama_kegiatan: namaTrim,
-            tanggal: tglVal,
-            jam: jamVal,
-            keterangan: jamVal,
-          },
-        ])
-        .select();
-
-      if (!error && data && data.length > 0 && data[0].id) {
-        generatedId = data[0].id;
-        isDbSaved = true;
-      } else if (error) {
-        console.warn("Catatan simpan kegiatan ke Supabase:", error.message);
-      }
+      const baru = await buatKegiatan(kabinetAktifId, { nama: namaTrim, tanggal: tglVal, jam: jamVal });
+      setKegiatanList((prev) => [baru, ...prev]);
+      setActiveKegiatan(baru);
+      setFormNamaKegiatan("");
+      setFormTanggalKegiatan(new Date().toISOString().split("T")[0]);
+      setFormJamKegiatan("09:00 WIB");
+      setIsTambahKegiatanModalOpen(false);
+      showToast(`Kegiatan "${namaTrim}" berhasil dibuat di ${kabinetAktif?.nama}.`);
+      recordAuditLog({
+        modul: "absensi",
+        aksi: `Membuat kegiatan presensi baru: "${namaTrim}"`,
+        pengurus_nama: currentUserName,
+        pengurus_role: currentUserRole,
+        status: "berhasil",
+        detail: `Kabinet: ${kabinetAktif?.nama}, Tanggal: ${tglVal}, Jam: ${jamVal}`,
+      }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log buat kegiatan:", err));
     } catch (err) {
-      console.warn("Catatan simpan kegiatan ke Supabase:", err);
+      showToast(`Gagal menyimpan kegiatan: ${err instanceof Error ? err.message : "kesalahan tidak dikenal"}`);
     } finally {
       setSavingKegiatan(false);
     }
-
-    const newKegiatan: KegiatanItem = {
-      id: generatedId,
-      nama: namaTrim,
-      tanggal: tglVal,
-      jam: jamVal,
-    };
-
-    setKegiatanList((prev) => {
-      const filtered = prev.filter(
-        (k) =>
-          k.id !== generatedId &&
-          !(k.nama.trim().toLowerCase() === namaTrim.toLowerCase() && k.tanggal === tglVal)
-      );
-      return [newKegiatan, ...filtered];
-    });
-    setActiveKegiatan(newKegiatan);
-
-    setFormNamaKegiatan("");
-    setFormTanggalKegiatan(new Date().toISOString().split("T")[0]);
-    setFormJamKegiatan("09:00 WIB");
-    setIsTambahKegiatanModalOpen(false);
-
-    if (isDbSaved) {
-      showToast(`Kegiatan "${namaTrim}" berhasil disimpan ke Database Cloud Supabase!`);
-    } else {
-      showToast(`Kegiatan "${namaTrim}" berhasil dibuat.`);
-    }
-
-    recordAuditLog({
-      modul: "absensi",
-      aksi: `Membuat kegiatan presensi baru: "${namaTrim}"`,
-      pengurus_nama: currentUserName,
-      pengurus_role: currentUserRole,
-      status: "berhasil",
-      detail: `Tanggal: ${tglVal}, Jam: ${jamVal}, DB: ${isDbSaved ? "Cloud" : "Lokal"}`,
-    }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log buat kegiatan:", err));
   };
 
   const handleRequestDeleteKegiatan = (id: string) => {
@@ -1375,56 +1243,24 @@ export default function DashboardPage() {
 
   const handleConfirmDeleteKegiatan = async () => {
     if (!kegiatanToDelete) return;
+    if (!kabinetBolehDiubah()) return;
     setDeletingKegiatan(true);
 
     const targetId = kegiatanToDelete.id;
     const targetNama = kegiatanToDelete.nama.trim();
-    const targetNamaLower = targetNama.toLowerCase();
-
-    setKegiatanList((prev) =>
-      prev.filter(
-        (k) => k.id !== targetId && k.nama.trim().toLowerCase() !== targetNamaLower
-      )
-    );
-
-    setAbsensiLogs((prev) =>
-      prev.filter((l) => l.kegiatan.trim().toLowerCase() !== targetNamaLower)
-    );
-
-    if (typeof window !== "undefined") {
-      try {
-        localStorage.removeItem("himasi_kegiatan_list");
-        localStorage.removeItem("himasi_absensi_logs");
-      } catch {}
-    }
-
-    setActiveKegiatan((prev) => {
-      if (!prev) return null;
-      if (prev.id === targetId || prev.nama.trim().toLowerCase() === targetNamaLower) {
-        const remaining = kegiatanList.filter(
-          (k) => k.id !== targetId && k.nama.trim().toLowerCase() !== targetNamaLower
-        );
-        return remaining.length > 0 ? remaining[0] : null;
-      }
-      return prev;
-    });
 
     try {
-      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId);
-      if (isUuid) {
-        await supabase.from("kegiatan_absensi").delete().eq("id", targetId);
-      }
-      if (targetNama) {
-        await supabase.from("kegiatan_absensi").delete().ilike("nama_kegiatan", targetNama);
-        await supabase.from("absensi_log").delete().ilike("nama_kegiatan", targetNama);
-      }
+      await hapusKegiatan(targetId);
     } catch (err) {
-      console.warn("Catatan hapus kegiatan dari Supabase:", err);
-    } finally {
       setDeletingKegiatan(false);
-      setKegiatanToDelete(null);
-      showToast(`Kegiatan "${targetNama}" berhasil dihapus.`);
+      showToast(`Gagal menghapus kegiatan: ${err instanceof Error ? err.message : "kesalahan tidak dikenal"}`);
+      return;
     }
+
+    await Promise.all([fetchKegiatan(), fetchAbsensiLogs()]);
+    setDeletingKegiatan(false);
+    setKegiatanToDelete(null);
+    showToast(`Kegiatan "${targetNama}" berhasil dihapus.`);
 
     recordAuditLog({
       modul: "absensi",
@@ -1432,29 +1268,19 @@ export default function DashboardPage() {
       pengurus_nama: currentUserName,
       pengurus_role: currentUserRole,
       status: "berhasil",
-      detail: `ID: ${targetId}`,
+      detail: `Kabinet: ${kabinetAktif?.nama}, ID: ${targetId}`,
     }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log hapus kegiatan:", err));
   };
 
-  const handleDeleteSingleAbsensiLog = async (nim: string, namaKegiatan: string) => {
-    const updatedLogs = absensiLogs.filter(
-      (l) =>
-        !(
-          l.nim === nim &&
-          l.kegiatan.trim().toLowerCase() === namaKegiatan.trim().toLowerCase()
-        )
-    );
-    setAbsensiLogs(updatedLogs);
-
+  const handleDeleteSingleAbsensiLog = async (nim: string, kegiatanId: string) => {
+    if (!kabinetBolehDiubah()) return;
     try {
-      await supabase
-        .from("absensi_log")
-        .delete()
-        .eq("nim", nim)
-        .ilike("nama_kegiatan", namaKegiatan.trim());
+      await hapusLogAbsensi(kegiatanId, nim);
     } catch (err) {
-      console.warn("Gagal hapus log dari Supabase:", err);
+      showToast(`Gagal mereset presensi: ${err instanceof Error ? err.message : "kesalahan tidak dikenal"}`);
+      return;
     }
+    setAbsensiLogs((prev) => prev.filter((l) => !(l.nim === nim && l.kegiatanId === kegiatanId)));
 
     recordAuditLog({
       modul: "absensi",
@@ -1462,36 +1288,33 @@ export default function DashboardPage() {
       pengurus_nama: currentUserName,
       pengurus_role: currentUserRole,
       status: "berhasil",
-      detail: `Kegiatan: ${namaKegiatan}`,
+      detail: `Kabinet: ${kabinetAktif?.nama}, Kegiatan: ${kegiatanList.find((k) => k.id === kegiatanId)?.nama ?? kegiatanId}`,
     }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log reset presensi pengurus:", err));
 
     showToast(`Presensi pengurus NIM ${nim} berhasil direset.`);
   };
 
-  const handleResetAllAbsensiLogs = async (namaKegiatan: string) => {
-    const updatedLogs = absensiLogs.filter(
-      (l) => l.kegiatan.trim().toLowerCase() !== namaKegiatan.trim().toLowerCase()
-    );
-    setAbsensiLogs(updatedLogs);
-
+  const handleResetAllAbsensiLogs = async (kegiatanId: string) => {
+    if (!kabinetBolehDiubah()) return;
+    const nama = kegiatanList.find((k) => k.id === kegiatanId)?.nama ?? "kegiatan ini";
     try {
-      await supabase
-        .from("absensi_log")
-        .delete()
-        .ilike("nama_kegiatan", namaKegiatan.trim());
+      await resetKegiatan(kegiatanId);
     } catch (err) {
-      console.warn("Gagal reset log dari Supabase:", err);
+      showToast(`Gagal mereset presensi kegiatan: ${err instanceof Error ? err.message : "kesalahan tidak dikenal"}`);
+      return;
     }
+    setAbsensiLogs((prev) => prev.filter((l) => l.kegiatanId !== kegiatanId));
 
     recordAuditLog({
       modul: "absensi",
-      aksi: `Mereset seluruh data presensi untuk kegiatan "${namaKegiatan}"`,
+      aksi: `Mereset seluruh data presensi untuk kegiatan "${nama}"`,
       pengurus_nama: currentUserName,
       pengurus_role: currentUserRole,
       status: "berhasil",
+      detail: `Kabinet: ${kabinetAktif?.nama}`,
     }).catch((err) => console.warn("[dashboard] Gagal mencatat audit log reset all presensi:", err));
 
-    showToast(`Seluruh presensi kegiatan "${namaKegiatan}" berhasil dikosongkan.`);
+    showToast(`Seluruh presensi kegiatan "${nama}" berhasil dikosongkan.`);
   };
 
   const handleUpdateStatus = async (
@@ -2117,11 +1940,7 @@ export default function DashboardPage() {
   }, [pengurusList, divisiFilterCard, searchPengurus, tampilkanDemisioner]);
 
   const countBaru = aspirasiList.filter((a) => a.status === "baru").length;
-  const currentLogs = activeKegiatan
-    ? absensiLogs.filter(
-        (l) => l.kegiatan.trim().toLowerCase() === activeKegiatan.nama.trim().toLowerCase()
-      )
-    : [];
+  const currentLogs = activeKegiatan ? logUntukKegiatan(absensiLogs, activeKegiatan) : [];
   const totalHadir = currentLogs.filter((l) => l.status === "Hadir").length;
   const totalTerlambat = currentLogs.filter((l) => l.status === "Terlambat").length;
 
@@ -2875,7 +2694,7 @@ export default function DashboardPage() {
                 activeKegiatan={activeKegiatan}
                 setActiveKegiatan={setActiveKegiatan}
                 onNavigateTab={handleTabChange}
-                onOpenTambahKegiatan={() => setIsTambahKegiatanModalOpen(true)}
+                onOpenTambahKegiatan={bukaTambahKegiatan}
                 onRequestDeleteKegiatan={setKegiatanToDelete}
                 overviewAuditLogs={overviewAuditLogs}
                 loadingOverviewAuditLogs={loadingOverviewAuditLogs}
@@ -2893,9 +2712,14 @@ export default function DashboardPage() {
               />
             )}
 
-            {modulTerkunci && (
+            {(activeTab === "absensi" || activeTab === "rekap-absensi") && (
               <div className="mb-5">
-                <KabinetSelector kabinet={kabinetList} pilihan={kabinetAktif} onPilih={pilihKabinet} bisaMemilih={false} terkunci tanpaAkses={kabinetTanpaAkses} />
+                <KabinetSelector kabinet={kabinetList} pilihan={kabinetPilihan} onPilih={pilihKabinet} bisaMemilih={currentUserRole === "super_admin"} />
+                {!kabinetPilihan && kabinetList.length > 0 && (
+                  <p role="status" className="mt-2 p-4 text-center text-xs border border-dashed border-[#00296E]/20 dark:border-white/20 text-slate-600 dark:text-slate-300">
+                    Akun Anda belum ditetapkan ke kabinet. Hubungi Super Admin.
+                  </p>
+                )}
               </div>
             )}
 
@@ -2933,7 +2757,7 @@ export default function DashboardPage() {
 
                     <button
                       type="button"
-                      onClick={() => setIsTambahKegiatanModalOpen(true)}
+                      onClick={bukaTambahKegiatan}
                       className={`max-lg:min-h-11 max-lg:justify-center px-3.5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${activeKegiatan ? "" : "max-lg:col-span-2"}`}
                     >
                       <Plus className="w-3.5 h-3.5 text-sky-300" />
@@ -2954,7 +2778,7 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
-                {!activeKegiatan || kegiatanList.length === 0 ? (
+                {!activeKegiatan || kegiatanList.length === 0 || activeKegiatan.kabinetId !== kabinetAktifId ? (
                   <div className="bg-white dark:bg-[#001438] border border-[#00296E]/15 dark:border-white/10 p-8 sm:p-12 text-center max-w-xl mx-auto shadow-none">
                     <div className="w-12 h-12 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-[#00296E]/5 dark:bg-white/5 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center mx-auto mb-3">
                       <Scan className="w-6 h-6" />
@@ -2965,7 +2789,7 @@ export default function DashboardPage() {
                     </p>
                     <button
                       type="button"
-                      onClick={() => setIsTambahKegiatanModalOpen(true)}
+                      onClick={bukaTambahKegiatan}
                       className="mt-4 px-4 py-2 rounded-none bg-[#00296E] hover:bg-[#001f54] text-white text-xs font-semibold uppercase tracking-wider transition-colors inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5 text-sky-300" />
@@ -3003,6 +2827,7 @@ export default function DashboardPage() {
 
                     <AdminQrScanner
                       ringkasan={ringkasanPresensi(true)}
+                      kegiatanId={activeKegiatan.id}
                       kegiatanAktif={activeKegiatan.nama}
                       kegiatanTanggal={formatTanggalIndo(activeKegiatan.tanggal)}
                       kegiatanJam={activeKegiatan.jam}
@@ -3027,7 +2852,7 @@ export default function DashboardPage() {
                   kegiatanList={kegiatanList}
                   activeKegiatan={activeKegiatan}
                   onSelectKegiatan={setActiveKegiatan}
-                  onOpenTambahModal={() => setIsTambahKegiatanModalOpen(true)}
+                  onOpenTambahModal={bukaTambahKegiatan}
                   onDeleteKegiatan={handleDeleteKegiatan}
                   onDeleteAbsensiLog={handleDeleteSingleAbsensiLog}
                   onSimpanAbsensiManual={handleSimpanAbsensiManual}

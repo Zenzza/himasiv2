@@ -6,6 +6,7 @@ import type { DashboardTabKey } from "@/lib/types/auth";
 import type { KegiatanItem } from "@/components/absensi/rekap-absensi-view";
 import type { AbsensiRecord } from "@/components/absensi/admin-qr-scanner";
 import { hitungRasioKabinet } from "@/lib/utils/dashboard-personal";
+import { logUntukKegiatan } from "@/lib/utils/presensi";
 import { DataCard, DataCardList } from "@/components/dashboard/ui/data-card";
 
 interface PresensiSectionProps {
@@ -135,9 +136,7 @@ export default function PresensiSection({
             ) : (
               filteredKegiatan.map((k, index) => {
                 const isActive = activeKegiatan?.id === k.id;
-                const logCount = absensiLogs.filter(
-                  (l) => l.kegiatan.trim().toLowerCase() === k.nama.trim().toLowerCase()
-                ).length;
+                const logCount = logUntukKegiatan(absensiLogs, k).length;
 
                 return (
                   <tr
@@ -233,9 +232,7 @@ export default function PresensiSection({
       >
         {filteredKegiatan.map((k, index) => {
           const isActive = activeKegiatan?.id === k.id;
-          const logCount = absensiLogs.filter(
-            (l) => l.kegiatan.trim().toLowerCase() === k.nama.trim().toLowerCase()
-          ).length;
+          const logCount = logUntukKegiatan(absensiLogs, k).length;
 
           return (
             <div key={k.id} className={isActive ? "bg-[#00296E]/5 dark:bg-white/5" : undefined}>

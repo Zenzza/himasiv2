@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
+import { logUntukKegiatan } from "@/lib/utils/presensi";
 import {
   Printer,
   MagnifyingGlass,
@@ -159,6 +160,7 @@ export interface KegiatanItem {
   nama: string;
   tanggal: string;
   jam: string;
+  kabinetId?: string;
 }
 
 export function formatTanggalIndo(dateStr: string): string {
@@ -200,14 +202,14 @@ interface RekapAbsensiViewProps {
   onSelectKegiatan: (kegiatan: KegiatanItem) => void;
   onOpenTambahModal: () => void;
   onDeleteKegiatan?: (id: string) => void;
-  onDeleteAbsensiLog?: (nim: string, kegiatanNama: string) => void;
+  onDeleteAbsensiLog?: (nim: string, kegiatanId: string) => void;
   onSimpanAbsensiManual?: (
     anggota: Omit<AnggotaRekap, "status">,
-    kegiatanNama: string,
+    kegiatanId: string,
     status: StatusManual,
     catatan: string
   ) => Promise<void>;
-  onResetAllAbsensiLogs?: (kegiatanNama: string) => void;
+  onResetAllAbsensiLogs?: (kegiatanId: string) => void;
   pengurusList?: PengurusMember[];
 }
 
@@ -244,14 +246,7 @@ export default function RekapAbsensiView({
   }, [previewMode, activeKegiatan?.id]);
 
   // Filter Log berdasarkan Kegiatan Terpilih
-  const logsForKegiatan = useMemo(() => {
-    if (!activeKegiatan?.nama) return [];
-    const cleanAktif = activeKegiatan.nama.trim().toLowerCase();
-    if (!cleanAktif) return logs;
-    return logs.filter(
-      (log) => log.kegiatan.trim().toLowerCase() === cleanAktif
-    );
-  }, [logs, activeKegiatan]);
+  const logsForKegiatan = useMemo(() => (activeKegiatan ? logUntukKegiatan(logs, activeKegiatan) : []), [logs, activeKegiatan]);
 
   // Demisioner hanya ikut bila tercatat hadir di kegiatan ini
   const masterAktif = useMemo(
@@ -432,7 +427,7 @@ export default function RekapAbsensiView({
                 {onResetAllAbsensiLogs && totalPresensi > 0 && activeKegiatan && (
                   <button
                     type="button"
-                    onClick={() => onResetAllAbsensiLogs(activeKegiatan.nama)}
+                    onClick={() => onResetAllAbsensiLogs(activeKegiatan.id)}
                     className="max-lg:min-h-10 max-lg:inline-flex max-lg:items-center text-[11px] font-bold text-amber-600 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300 flex items-center gap-1 transition-colors cursor-pointer"
                     title={`Kosongkan presensi untuk "${activeKegiatan.nama}"`}
                   >
@@ -602,7 +597,7 @@ export default function RekapAbsensiView({
                         {onDeleteAbsensiLog && item.status !== "Belum Hadir" && (
                           <button
                             type="button"
-                            onClick={() => onDeleteAbsensiLog(item.nim, activeKegiatan.nama)}
+                            onClick={() => onDeleteAbsensiLog(item.nim, activeKegiatan.id)}
                             className="p-1 rounded-none text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                             title={`Reset / Hapus kehadiran ${item.nama}`}
                           >
@@ -658,7 +653,7 @@ export default function RekapAbsensiView({
                     {onDeleteAbsensiLog && item.status !== "Belum Hadir" && (
                     <button
                       type="button"
-                      onClick={() => onDeleteAbsensiLog(item.nim, activeKegiatan.nama)}
+                      onClick={() => onDeleteAbsensiLog(item.nim, activeKegiatan.id)}
                       className="px-3 rounded-none text-xs font-semibold text-rose-600 dark:text-rose-400 border border-rose-300 dark:border-rose-600/40 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer gap-1.5"
                       title={`Reset / Hapus kehadiran ${item.nama}`}
                     >
@@ -787,7 +782,7 @@ export default function RekapAbsensiView({
           item={ubah}
           kegiatan={activeKegiatan.nama}
           onClose={() => setUbah(null)}
-          onSimpan={(status, catatan) => onSimpanAbsensiManual(ubah, activeKegiatan.nama, status, catatan)}
+          onSimpan={(status, catatan) => onSimpanAbsensiManual(ubah, activeKegiatan.id, status, catatan)}
         />
       )}
     </div>
