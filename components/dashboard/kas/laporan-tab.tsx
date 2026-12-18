@@ -2,15 +2,17 @@
 
 import { useState } from "react";
 import { DownloadSimple, Printer } from "@phosphor-icons/react";
+import type { Kabinet } from "@/lib/types/kabinet";
 import { buatCsv, formatRupiah, labelBulan, ringkasKas, tanggalHariIni, type AnggotaKas, type KasTransaksi } from "@/lib/utils/kas";
 import { KELAS_INPUT, KELAS_KOTAK, KELAS_LABEL, KELAS_TOMBOL, KELAS_TOMBOL_UTAMA } from "./gaya";
 
 interface Props {
+  kabinet: Kabinet;
   transaksi: KasTransaksi[];
   anggota: AnggotaKas[];
 }
 
-export default function LaporanTab({ transaksi, anggota }: Props) {
+export default function LaporanTab({ kabinet, transaksi, anggota }: Props) {
   const bulanIni = tanggalHariIni().slice(0, 7);
   const [dari, setDari] = useState(`${bulanIni.slice(0, 4)}-01`);
   const [sampai, setSampai] = useState(bulanIni);
@@ -36,7 +38,7 @@ export default function LaporanTab({ transaksi, anggota }: Props) {
     const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = `kas-himasi-${dari}-sd-${sampai}.csv`;
+    a.download = `kas-himasi-${kabinet.kode}-${dari}-sd-${sampai}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -77,7 +79,7 @@ export default function LaporanTab({ transaksi, anggota }: Props) {
 
       <div id="laporan-kas" className="bg-white text-slate-900 border border-slate-300 p-6 sm:p-10 max-w-[794px] mx-auto print:border-none print:p-0 print:max-w-none text-xs">
         <header className="text-center border-b-2 border-slate-900 pb-3">
-          <h3 className="font-bold text-base uppercase">Laporan Keuangan Kas</h3>
+          <h3 className="font-bold text-base uppercase">Laporan Keuangan Kas {kabinet.nama}</h3>
           <p>Himpunan Mahasiswa Sistem Informasi (HIMASI) ISB Atma Luhur</p>
           <p className="font-semibold">Periode {periode}</p>
         </header>

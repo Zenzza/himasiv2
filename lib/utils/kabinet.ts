@@ -1,8 +1,8 @@
 // Pemilihan kabinet tanpa database, agar bisa diuji.
 import type { Kabinet } from "../types/kabinet";
 
-/** Modul yang belum per kabinet (tahap 2 dan 3): selalu memakai Reksabudaya. */
-export const TAB_KUNCI_REKSABUDAYA: readonly string[] = ["kas", "absensi", "rekap-absensi"];
+/** Modul yang belum per kabinet (tahap 3): selalu memakai Reksabudaya. */
+export const TAB_KUNCI_REKSABUDAYA: readonly string[] = ["absensi", "rekap-absensi"];
 
 export function kabinetEfektif(tab: string, pilihan: Kabinet | null, daftar: Kabinet[]): Kabinet | null {
   if (TAB_KUNCI_REKSABUDAYA.includes(tab)) return daftar.find((k) => k.kode === "reksabudaya") ?? null;

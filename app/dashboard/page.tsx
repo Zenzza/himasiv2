@@ -3397,7 +3397,8 @@ export default function DashboardPage() {
 
             {activeTab === "kas" && canAccessTab(currentUserRole, "kas") && (
               <div className="space-y-5 animate-in fade-in duration-200">
-                <KasManager currentUserName={currentUserName} currentUserRole={currentUserRole} />
+                <KabinetSelector kabinet={kabinetList} pilihan={kabinetPilihan} onPilih={pilihKabinet} bisaMemilih={currentUserRole === "super_admin"} />
+                <KasManager key={kabinetAktif?.id ?? "tanpa-kabinet"} kabinet={kabinetAktif} currentUserName={currentUserName} currentUserRole={currentUserRole} />
               </div>
             )}
 
