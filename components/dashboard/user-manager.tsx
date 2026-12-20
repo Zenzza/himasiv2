@@ -123,6 +123,8 @@ export default function UserManager({ currentUserEmail, currentUserName }: UserM
       setTimeout(() => setMaintenanceToast(null), 4000);
     } catch (err) {
       console.error("Gagal mengubah mode maintenance:", err);
+      setMaintenanceToast(`Gagal mengubah mode pemeliharaan: ${err instanceof Error ? err.message : "kesalahan tidak dikenal"}`);
+      setTimeout(() => setMaintenanceToast(null), 6000);
     } finally {
       setSavingMaintenance(false);
     }
@@ -131,7 +133,12 @@ export default function UserManager({ currentUserEmail, currentUserName }: UserM
   const handleUpdateEstimatedTime = async (newTime: string) => {
     setMaintenanceEstimated(newTime);
     if (maintenanceEnabled) {
-      await setMaintenanceMode(true, undefined, newTime);
+      try {
+        await setMaintenanceMode(true, undefined, newTime);
+      } catch (err) {
+        setMaintenanceToast(`Gagal menyimpan estimasi: ${err instanceof Error ? err.message : "kesalahan tidak dikenal"}`);
+        setTimeout(() => setMaintenanceToast(null), 6000);
+      }
     }
   };
 

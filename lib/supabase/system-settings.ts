@@ -96,7 +96,8 @@ export function saveClientMaintenanceMode(
 }
 
 /**
- * Fetch maintenance mode status from Supabase (system_settings table) with client-side fallback
+ * Status pemeliharaan dari database (system_settings). Database adalah sumber kebenaran: baris tidak ada berarti
+ * pemeliharaan mati. Simpanan browser hanya dipakai bila database tidak terjangkau.
  */
 export async function getMaintenanceMode(): Promise<MaintenanceSettings> {
   const fallback = getClientMaintenanceMode();
@@ -107,13 +108,14 @@ export async function getMaintenanceMode(): Promise<MaintenanceSettings> {
       .eq("key", "maintenance_mode")
       .maybeSingle();
 
-    if (!error && data?.value) {
-      const parsed = parseMaintenancePayload(data.value);
+    if (!error) {
+      const parsed = parseMaintenancePayload(data?.value);
       if (typeof window !== "undefined") {
         saveClientMaintenanceMode(parsed.enabled, parsed.message, parsed.estimatedEnd);
       }
       return parsed;
     }
+    console.warn("Gagal membaca pengaturan pemeliharaan, memakai simpanan browser:", error.message);
   } catch (err) {
     console.warn("Could not load maintenance settings from Supabase, using fallback:", err);
   }
@@ -122,27 +124,27 @@ export async function getMaintenanceMode(): Promise<MaintenanceSettings> {
 }
 
 /**
- * Update maintenance mode status in Supabase and client storage
+ * Menyimpan status pemeliharaan ke database. Galat dilempar (tabel tidak ada, bukan Super Admin); simpanan
+ * browser diperbarui hanya setelah database menerima.
  */
 export async function setMaintenanceMode(
   enabled: boolean,
   message?: string,
   estimatedEnd?: string
 ): Promise<MaintenanceSettings> {
-  const payload = saveClientMaintenanceMode(enabled, message, estimatedEnd);
+  const payload: MaintenanceSettings = {
+    enabled,
+    message: message || DEFAULT_MAINTENANCE_STATE.message,
+    estimatedEnd: estimatedEnd || DEFAULT_MAINTENANCE_STATE.estimatedEnd,
+    updatedAt: new Date().toISOString(),
+  };
 
-  try {
-    await supabase.from("system_settings").upsert(
-      {
-        key: "maintenance_mode",
-        value: payload,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "key" }
-    );
-  } catch (err) {
-    console.warn("Could not sync maintenance settings to Supabase:", err);
-  }
+  const { error } = await supabase.from("system_settings").upsert(
+    { key: "maintenance_mode", value: payload, updated_at: payload.updatedAt },
+    { onConflict: "key" }
+  );
+  if (error) throw new Error(error.message);
 
+  saveClientMaintenanceMode(payload.enabled, payload.message, payload.estimatedEnd);
   return payload;
 }
