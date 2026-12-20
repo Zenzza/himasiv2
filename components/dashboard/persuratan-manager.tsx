@@ -58,6 +58,7 @@ import {
 import { recordAuditLog } from "@/lib/supabase/audit-log";
 import TautanBerkasSurat from "@/components/dashboard/tautan-berkas-surat";
 import { type UserRole, ROLE_LABELS } from "@/lib/types/auth";
+import type { Kabinet } from "@/lib/types/kabinet";
 import DashboardPageHeader from "@/components/dashboard/ui/dashboard-page-header";
 import DashboardMetricStrip from "@/components/dashboard/ui/dashboard-metric-strip";
 import DashboardModal from "@/components/dashboard/ui/dashboard-modal";
@@ -65,23 +66,29 @@ import FilterChipsRow from "@/components/dashboard/ui/filter-chips-row";
 import { DataCard, DataCardList } from "@/components/dashboard/ui/data-card";
 
 export interface PersuratanManagerProps {
+  /** Kabinet pemilik surat yang dikelola; null bila akun belum ditetapkan ke kabinet. */
+  kabinet: Kabinet | null;
   currentUserRole?: UserRole;
   currentUserName?: string;
 }
 
 export default function PersuratanManager({
+  kabinet,
   currentUserRole = "bph",
   currentUserName = "Pengurus HIMASI",
 }: PersuratanManagerProps) {
   const isBphOrAdmin = currentUserRole === "bph" || currentUserRole === "super_admin";
+  const kabinetId = kabinet?.id ?? null;
+  const tertutup = !!kabinet?.ditutup_pada;
+  const bolehUbah = !!kabinetId && !tertutup;
   const actorName = currentUserName || (currentUserRole === "super_admin" ? "Super Admin" : "Sekretaris HIMASI");
 
   // Data utama persuratan
   const [suratList, setSuratList] = useState<SuratArsipItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [nextNomorData, setNextNomorData] = useState<{ nomor_urut: number; nomor_surat: string }>({
-    nomor_urut: 15,
-    nomor_surat: "015/SU/HIMASI/XI/2026",
+    nomor_urut: 1,
+    nomor_surat: "",
   });
 
   // Tab & Filter
@@ -138,22 +145,41 @@ export default function PersuratanManager({
     }, 3500);
   }, []);
 
+  const pesanGalat = (awal: string, err: unknown) =>
+    `${awal}: ${err instanceof Error ? err.message : "kesalahan tidak dikenal"}`;
+
+  // Semua aksi tulis berhenti di sini bila kabinet ditutup atau akun belum punya kabinet
+  const periksaBoleh = (): boolean => {
+    if (bolehUbah) return true;
+    showToast(kabinetId ? "Kabinet ini sudah ditutup." : "Akun Anda belum ditetapkan ke kabinet. Hubungi Super Admin.");
+    return false;
+  };
+
+  const mintaHapus = (item: SuratArsipItem) => {
+    if (periksaBoleh()) setSuratToDelete(item);
+  };
+
   // 1. Ambil data surat & nomor urut berikutnya secara stabil tanpa re-fetch berkedip saat modal input berubah
   const loadData = useCallback(async () => {
+    if (!kabinetId) {
+      setSuratList([]);
+      setIsLoading(false);
+      return;
+    }
     setIsLoading(true);
     try {
-      const items = await getDaftarSurat();
+      const items = await getDaftarSurat(kabinetId);
       setSuratList(items);
 
-      const next = await getNextNomorUrut("SU", new Date().toISOString());
+      const next = await getNextNomorUrut(kabinetId, "SU", new Date().toISOString());
       setNextNomorData(next);
     } catch (err) {
       console.error("[persuratan] Gagal memuat data persuratan:", err);
-      showToast("Gagal menyinkronkan data persuratan.");
+      showToast(pesanGalat("Gagal memuat data persuratan", err));
     } finally {
       setIsLoading(false);
     }
-  }, [showToast]);
+  }, [showToast, kabinetId]);
 
   useEffect(() => {
     let isMounted = true;
@@ -171,8 +197,9 @@ export default function PersuratanManager({
   useEffect(() => {
     let isCancelled = false;
     async function updateNextNumberPreview() {
+      if (!kabinetId) return;
       try {
-        const next = await getNextNomorUrut(keluarKodeJenis, keluarTanggal);
+        const next = await getNextNomorUrut(kabinetId, keluarKodeJenis, keluarTanggal);
         if (!isCancelled) {
           setNextNomorData(next);
         }
@@ -184,7 +211,7 @@ export default function PersuratanManager({
     return () => {
       isCancelled = true;
     };
-  }, [keluarKodeJenis, keluarTanggal]);
+  }, [kabinetId, keluarKodeJenis, keluarTanggal]);
 
   // Sinkronkan form disposisi saat modal detail dibuka
   useEffect(() => {
@@ -347,6 +374,8 @@ export default function PersuratanManager({
 
   // 6. Buat Surat Keluar (Draf vs Ajukan ke BPH)
   const handleSubmitSuratKeluar = async (asDraft: boolean) => {
+    if (!periksaBoleh()) return;
+    if (!kabinet || !kabinetId) return;
     if (!keluarPerihal.trim()) {
       showToast("Perihal surat wajib diisi.");
       return;
@@ -360,12 +389,12 @@ export default function PersuratanManager({
     try {
       let fileData: { url: string; fileName: string; fileSize?: string } | null = null;
       if (keluarFile) {
-        fileData = await uploadBerkasSurat(keluarFile);
+        fileData = await uploadBerkasSurat(keluarFile, kabinet.kode);
       }
 
       const kategoriLabel = KODE_JENIS_SURAT_MAP[keluarKodeJenis]?.label || "Lainnya";
 
-      const created = await createSurat({
+      const created = await createSurat(kabinetId, {
         jenis_surat: "keluar",
         kode_jenis: keluarKodeJenis,
         kategori_label: kategoriLabel,
@@ -404,7 +433,7 @@ export default function PersuratanManager({
       await loadData();
     } catch (err) {
       console.error("Gagal membuat surat keluar:", err);
-      showToast("Terjadi kesalahan saat menyimpan surat.");
+      showToast(pesanGalat("Gagal menyimpan surat", err));
     } finally {
       setIsSubmittingKeluar(false);
     }
@@ -413,6 +442,8 @@ export default function PersuratanManager({
   // 7. Catat Surat Masuk
   const handleSubmitSuratMasuk = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!periksaBoleh()) return;
+    if (!kabinet || !kabinetId) return;
     if (!masukPengirim.trim()) {
       showToast("Instansi pengirim wajib diisi.");
       return;
@@ -426,12 +457,12 @@ export default function PersuratanManager({
     try {
       let fileData: { url: string; fileName: string; fileSize?: string } | null = null;
       if (masukFile) {
-        fileData = await uploadBerkasSurat(masukFile);
+        fileData = await uploadBerkasSurat(masukFile, kabinet.kode);
       }
 
       const kategoriLabel = KODE_JENIS_SURAT_MAP[masukKodeJenis]?.label || "Lainnya";
 
-      const createdMasuk = await createSurat({
+      const createdMasuk = await createSurat(kabinetId, {
         jenis_surat: "masuk",
         kode_jenis: masukKodeJenis,
         kategori_label: kategoriLabel,
@@ -469,7 +500,7 @@ export default function PersuratanManager({
       await loadData();
     } catch (err) {
       console.error("Gagal mencatat surat masuk:", err);
-      showToast("Terjadi kesalahan saat mencatat surat masuk.");
+      showToast(pesanGalat("Gagal mencatat surat masuk", err));
     } finally {
       setIsSubmittingMasuk(false);
     }
@@ -477,6 +508,7 @@ export default function PersuratanManager({
 
   // 8. Workflow Aksi BPH: Setujui TTD
   const handleApproveTtd = async (item: SuratArsipItem) => {
+    if (!periksaBoleh()) return;
     setIsProcessingAction(true);
     try {
       const updated = await updateStatusSurat(item.id, "terkirim");
@@ -495,7 +527,7 @@ export default function PersuratanManager({
       await loadData();
     } catch (err) {
       console.error("Gagal menyetujui TTD:", err);
-      showToast("Gagal menyetujui tanda tangan.");
+      showToast(pesanGalat("Gagal menyetujui tanda tangan", err));
     } finally {
       setIsProcessingAction(false);
     }
@@ -503,6 +535,7 @@ export default function PersuratanManager({
 
   // 9. Workflow Aksi BPH: Number Recycling (Tolak / Tarik kembali ke Draf)
   const handleRevertToDraft = async (item: SuratArsipItem) => {
+    if (!periksaBoleh()) return;
     setIsProcessingAction(true);
     try {
       const reverted = await revertSuratToDraft(item.id);
@@ -523,7 +556,7 @@ export default function PersuratanManager({
       await loadData();
     } catch (err) {
       console.error("Gagal menarik nomor surat:", err);
-      showToast("Gagal mengembalikan surat ke draf.");
+      showToast(pesanGalat("Gagal mengembalikan surat ke draf", err));
     } finally {
       setIsProcessingAction(false);
     }
@@ -531,6 +564,7 @@ export default function PersuratanManager({
 
   // 10. Pengajuan dari Draf ke Menunggu TTD (Alokasi Nomor Baru)
   const handlePromoteDraftToMenungguTtd = async (item: SuratArsipItem) => {
+    if (!periksaBoleh()) return;
     setIsProcessingAction(true);
     try {
       const updated = await updateStatusSurat(item.id, "menunggu_ttd");
@@ -549,7 +583,7 @@ export default function PersuratanManager({
       await loadData();
     } catch (err) {
       console.error("Gagal mengajukan draf:", err);
-      showToast("Gagal mengajukan draf surat.");
+      showToast(pesanGalat("Gagal mengajukan draf surat", err));
     } finally {
       setIsProcessingAction(false);
     }
@@ -557,6 +591,7 @@ export default function PersuratanManager({
 
   // 11. Simpan Perubahan Disposisi Surat Masuk
   const handleSaveDisposisi = async () => {
+    if (!periksaBoleh()) return;
     if (!selectedSurat) return;
     setIsUpdatingDisposisi(true);
     try {
@@ -579,7 +614,7 @@ export default function PersuratanManager({
       await loadData();
     } catch (err) {
       console.error("Gagal memperbarui disposisi:", err);
-      showToast("Gagal memperbarui disposisi.");
+      showToast(pesanGalat("Gagal memperbarui disposisi", err));
     } finally {
       setIsUpdatingDisposisi(false);
     }
@@ -587,10 +622,12 @@ export default function PersuratanManager({
 
   // 12. Upload Lampiran Berkas di Modal Detail
   const handleUploadDetailFile = async () => {
+    if (!periksaBoleh()) return;
+    if (!kabinet || !kabinetId) return;
     if (!selectedSurat || !detailFileToUpload) return;
     setIsUploadingDetailFile(true);
     try {
-      const fileData = await uploadBerkasSurat(detailFileToUpload);
+      const fileData = await uploadBerkasSurat(detailFileToUpload, kabinet.kode);
       if (fileData) {
         const updated = await updateSurat(selectedSurat.id, {
           file_url: fileData.url,
@@ -606,7 +643,7 @@ export default function PersuratanManager({
       await loadData();
     } catch (err) {
       console.error("Gagal mengunggah berkas lampiran:", err);
-      showToast("Gagal melampirkan berkas PDF.");
+      showToast(pesanGalat("Gagal melampirkan berkas PDF", err));
     } finally {
       setIsUploadingDetailFile(false);
     }
@@ -614,6 +651,7 @@ export default function PersuratanManager({
 
   // 13. Hapus Surat
   const handleConfirmDelete = async () => {
+    if (!periksaBoleh()) return;
     if (!suratToDelete) return;
     setIsProcessingAction(true);
     try {
@@ -635,7 +673,7 @@ export default function PersuratanManager({
       await loadData();
     } catch (err) {
       console.error("Gagal menghapus surat:", err);
-      showToast("Gagal menghapus arsip surat.");
+      showToast(pesanGalat("Gagal menghapus arsip surat", err));
     } finally {
       setIsProcessingAction(false);
     }
@@ -665,6 +703,7 @@ export default function PersuratanManager({
         }}
         primaryAction={{
           label: activeTab === "masuk" ? "+ Catat Surat Masuk" : "+ Buat Surat",
+          disabled: !bolehUbah,
           onClick: () => {
             if (activeTab === "masuk") {
               setIsModalMasukOpen(true);
@@ -674,6 +713,12 @@ export default function PersuratanManager({
           },
         }}
       />
+
+      {tertutup && (
+        <p role="status" className="px-4 py-3 text-xs border border-amber-500/40 text-amber-700 dark:text-amber-400 bg-amber-500/5">
+          Kabinet ini sudah ditutup. Surat hanya bisa dibaca.
+        </p>
+      )}
 
       {/* 2. EMPAT KARTU METRIK OPERASIONAL (SWISS HAIRLINE STRIP) */}
       <DashboardMetricStrip
@@ -762,8 +807,9 @@ export default function PersuratanManager({
 
         <button
           type="button"
+          disabled={!bolehUbah}
           onClick={() => setIsModalKeluarOpen(true)}
-          className="max-lg:min-h-10 max-lg:items-end pb-3 flex items-center gap-1.5 text-slate-400 dark:text-slate-500 hover:text-[#00296E] dark:hover:text-[#38BDF8] transition-colors cursor-pointer uppercase tracking-wider ml-auto font-mono text-xs"
+          className="max-lg:min-h-10 max-lg:items-end pb-3 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 text-slate-400 dark:text-slate-500 hover:text-[#00296E] dark:hover:text-[#38BDF8] transition-colors cursor-pointer uppercase tracking-wider ml-auto font-mono text-xs"
         >
           <Plus className="w-3.5 h-3.5 text-[#0094E0]" />
           <span>Buat Surat Baru</span>
@@ -993,7 +1039,7 @@ export default function PersuratanManager({
                             {isBphOrAdmin && (
                               <button
                                 type="button"
-                                onClick={() => setSuratToDelete(item)}
+                                onClick={() => mintaHapus(item)}
                                 className="p-1.5 rounded-none border border-red-500/20 hover:bg-red-500/10 text-red-500 transition-colors"
                                 title="Hapus Arsip Surat"
                               >
@@ -1132,7 +1178,7 @@ export default function PersuratanManager({
                             {isBphOrAdmin && (
                               <button
                                 type="button"
-                                onClick={() => setSuratToDelete(item)}
+                                onClick={() => mintaHapus(item)}
                                 className="p-1.5 rounded-none border border-red-500/20 hover:bg-red-500/10 text-red-500 transition-colors"
                                 title="Hapus Arsip Surat"
                               >
@@ -1254,7 +1300,7 @@ export default function PersuratanManager({
                         {isBphOrAdmin && (
                           <button
                             type="button"
-                            onClick={() => setSuratToDelete(item)}
+                            onClick={() => mintaHapus(item)}
                             className="p-1.5 min-w-10 justify-center rounded-none border border-red-500/20 hover:bg-red-500/10 text-red-500 transition-colors"
                             title="Hapus Arsip Surat"
                             aria-label="Hapus Arsip Surat"
@@ -1337,7 +1383,7 @@ export default function PersuratanManager({
                       {isBphOrAdmin && (
                         <button
                           type="button"
-                          onClick={() => setSuratToDelete(item)}
+                          onClick={() => mintaHapus(item)}
                           className="p-1.5 min-w-10 justify-center rounded-none border border-red-500/20 hover:bg-red-500/10 text-red-500 transition-colors"
                           title="Hapus Arsip Surat"
                           aria-label="Hapus Arsip Surat"
@@ -1702,7 +1748,7 @@ export default function PersuratanManager({
             {isBphOrAdmin && (
               <button
                 type="button"
-                disabled={isProcessingAction}
+                disabled={isProcessingAction || !bolehUbah}
                 onClick={() => {
                   const toDel = selectedSurat;
                   setSelectedSurat(null);
@@ -1861,7 +1907,7 @@ export default function PersuratanManager({
                         {detailFileToUpload && (
                           <button
                             type="button"
-                            disabled={isUploadingDetailFile}
+                            disabled={isUploadingDetailFile || !bolehUbah}
                             onClick={handleUploadDetailFile}
                             className="px-3 py-1 rounded-none bg-[#00296E] text-white font-mono text-xs font-bold"
                           >
@@ -1907,7 +1953,7 @@ export default function PersuratanManager({
   
                           <button
                             type="button"
-                            disabled={isUpdatingDisposisi}
+                            disabled={isUpdatingDisposisi || !bolehUbah}
                             onClick={handleSaveDisposisi}
                             className="px-4 py-1.5 rounded-none bg-[#00296E] hover:bg-[#001f52] text-white font-mono font-bold text-xs"
                           >
@@ -1934,7 +1980,7 @@ export default function PersuratanManager({
                         </p>
                         <button
                           type="button"
-                          disabled={isProcessingAction}
+                          disabled={isProcessingAction || !bolehUbah}
                           onClick={() => handlePromoteDraftToMenungguTtd(selectedSurat)}
                           className="px-4 py-2 rounded-none bg-[#00296E] hover:bg-[#001f52] text-white font-bold uppercase tracking-wider text-xs flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
                         >
@@ -1956,7 +2002,7 @@ export default function PersuratanManager({
                         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-1">
                           <button
                             type="button"
-                            disabled={isProcessingAction}
+                            disabled={isProcessingAction || !bolehUbah}
                             onClick={() => handleRevertToDraft(selectedSurat)}
                             className="px-3.5 py-2 rounded-none border border-red-500/30 hover:bg-red-500/10 text-red-600 dark:text-red-400 font-bold uppercase tracking-wider text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                             title="Tarik kembali nomor urut ke antrean tanpa nomor bolong"
@@ -1967,7 +2013,7 @@ export default function PersuratanManager({
   
                           <button
                             type="button"
-                            disabled={isProcessingAction}
+                            disabled={isProcessingAction || !bolehUbah}
                             onClick={() => handleApproveTtd(selectedSurat)}
                             className="px-4 py-2 rounded-none bg-emerald-600 hover:bg-emerald-700 text-white font-bold uppercase tracking-wider text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                           >
@@ -1985,7 +2031,7 @@ export default function PersuratanManager({
                         </p>
                         <button
                           type="button"
-                          disabled={isProcessingAction}
+                          disabled={isProcessingAction || !bolehUbah}
                           onClick={() => handleRevertToDraft(selectedSurat)}
                           className="px-3 py-1.5 rounded-none border border-slate-300 dark:border-white/10 hover:bg-red-500/10 hover:text-red-600 text-slate-600 dark:text-slate-400 font-bold uppercase tracking-wider text-[11px] flex items-center justify-center gap-1 shrink-0 cursor-pointer"
                         >

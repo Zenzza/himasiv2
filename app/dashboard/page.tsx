@@ -2686,6 +2686,7 @@ export default function DashboardPage() {
 
             {activeTab === "overview" && (
               <OverviewManager
+                kabinetId={kabinetAktifId}
                 beritaList={beritaList}
                 aspirasiList={aspirasiList}
                 kegiatanList={kegiatanList}
@@ -3077,7 +3078,20 @@ export default function DashboardPage() {
             )}
 
             {activeTab === "persuratan" && (
-              <PersuratanManager currentUserRole={currentUserRole} currentUserName={currentUserName} />
+              <div className="space-y-5 animate-in fade-in duration-200">
+                <KabinetSelector kabinet={kabinetList} pilihan={kabinetPilihan} onPilih={pilihKabinet} bisaMemilih={currentUserRole === "super_admin"} />
+                {!kabinetPilihan && kabinetList.length > 0 && (
+                  <p role="status" className="p-4 text-center text-xs border border-dashed border-[#00296E]/20 dark:border-white/20 text-slate-600 dark:text-slate-300">
+                    Akun Anda belum ditetapkan ke kabinet. Hubungi Super Admin.
+                  </p>
+                )}
+                <PersuratanManager
+                  key={kabinetAktif?.id ?? "tanpa-kabinet"}
+                  kabinet={kabinetAktif}
+                  currentUserRole={currentUserRole}
+                  currentUserName={currentUserName}
+                />
+              </div>
             )}
 
             {activeTab === "voting" && (

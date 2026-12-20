@@ -22,7 +22,7 @@ interface OverviewData {
 const KOSONG: OverviewData = { suratList: [], submisiList: [], agendaList: [], contentPlans: [], loading: true };
 
 // Memuat daftar yang belum dimuat page, hanya untuk section yang dimiliki role
-export function useOverviewData(sections: OverviewSectionKey[]): OverviewData {
+export function useOverviewData(sections: OverviewSectionKey[], kabinetId: string | null): OverviewData {
   const [data, setData] = useState<OverviewData>(KOSONG);
   const kunci = sections.join(",");
 
@@ -32,7 +32,7 @@ export function useOverviewData(sections: OverviewSectionKey[]): OverviewData {
     const kosong = <T,>(): Promise<T[]> => Promise.resolve([]);
 
     Promise.allSettled([
-      punya("surat_tanda_tangan") ? getDaftarSurat() : kosong<SuratArsipItem>(),
+      punya("surat_tanda_tangan") && kabinetId ? getDaftarSurat(kabinetId) : kosong<SuratArsipItem>(),
       punya("apresiasi_baru") ? getAllApresiasiSubmisi().then((r) => r.data) : kosong<ApresiasiSubmisiItem>(),
       punya("agenda_kalender") ? getAgendaKalender() : kosong<AgendaKalender>(),
       punya("konten_saya") || punya("konten_minggu_ini") ? getContentPlans() : kosong<ContentPlanItem>(),
@@ -51,7 +51,7 @@ export function useOverviewData(sections: OverviewSectionKey[]): OverviewData {
     return () => {
       batal = true;
     };
-  }, [kunci]);
+  }, [kunci, kabinetId]);
 
   return data;
 }

@@ -56,6 +56,8 @@ export interface OverviewManagerProps {
   onRefresh?: () => void;
   // Agar daftar pengurus di page ikut berubah setelah nama/foto diubah
   onPengurusDiubah?: (id: string, perubahan: { nama: string; image?: string }) => void;
+  /** Kabinet yang ringkasannya ditampilkan (daftar surat per kabinet). */
+  kabinetId?: string | null;
 }
 
 // Section tabel selebar baris; section daftar berbagi dua kolom
@@ -81,9 +83,10 @@ export default function OverviewManager({
   formatTanggalIndo,
   onRefresh,
   onPengurusDiubah,
+  kabinetId,
 }: OverviewManagerProps) {
   const sections = getOverviewSections(currentUserRole);
-  const { suratList, submisiList, agendaList, contentPlans } = useOverviewData(sections);
+  const { suratList, submisiList, agendaList, contentPlans } = useOverviewData(sections, kabinetId ?? null);
   const pengurusSaya = useMemo(
     () => findPengurusByEmail(studentPengurusList, currentUserEmail),
     [studentPengurusList, currentUserEmail]
