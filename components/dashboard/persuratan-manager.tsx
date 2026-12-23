@@ -56,7 +56,10 @@ import {
   uploadBerkasSurat,
 } from "@/lib/supabase/persuratan";
 import { recordAuditLog } from "@/lib/supabase/audit-log";
+import PratinjauBerkasSurat from "@/components/dashboard/pratinjau-berkas-surat";
+import SuratMasukModal, { BERKAS_SURAT_MASUK } from "@/components/dashboard/surat-masuk-modal";
 import TautanBerkasSurat from "@/components/dashboard/tautan-berkas-surat";
+import { adalahDocx, periksaDocx } from "@/lib/utils/nomor-docx";
 import { type UserRole, ROLE_LABELS } from "@/lib/types/auth";
 import type { Kabinet } from "@/lib/types/kabinet";
 import DashboardPageHeader from "@/components/dashboard/ui/dashboard-page-header";
@@ -110,18 +113,8 @@ export default function PersuratanManager({
   const [keluarTanggal, setKeluarTanggal] = useState(new Date().toISOString().slice(0, 10));
   const [keluarFile, setKeluarFile] = useState<File | null>(null);
   const [isSubmittingKeluar, setIsSubmittingKeluar] = useState(false);
-
-  // Form State: Catat Surat Masuk
-  const [masukPengirim, setMasukPengirim] = useState("");
-  const [masukNomorAsal, setMasukNomorAsal] = useState("");
-  const [masukPerihal, setMasukPerihal] = useState("");
-  const [masukKodeJenis, setMasukKodeJenis] = useState<KodeJenisSurat>("SU");
-  const [masukTanggalSurat, setMasukTanggalSurat] = useState(new Date().toISOString().slice(0, 10));
-  const [masukTanggalDiterima, setMasukTanggalDiterima] = useState(new Date().toISOString().slice(0, 10));
-  const [masukStatus, setMasukStatus] = useState<StatusSuratMasuk>("belum_disposisi");
-  const [masukCatatan, setMasukCatatan] = useState("");
-  const [masukFile, setMasukFile] = useState<File | null>(null);
-  const [isSubmittingMasuk, setIsSubmittingMasuk] = useState(false);
+  const [memeriksaBerkas, setMemeriksaBerkas] = useState(false);
+  const [galatBerkasKeluar, setGalatBerkasKeluar] = useState<string | null>(null);
 
   // State Disposisi & File di Modal Detail
   const [editDisposisiNotes, setEditDisposisiNotes] = useState("");
@@ -372,7 +365,26 @@ export default function PersuratanManager({
     showToast(`Rekapitulasi ${isKeluar ? "surat keluar" : "surat masuk"} berhasil diekspor.`);
   }, [activeTab, filteredKeluar, filteredMasuk, showToast]);
 
-  // 6. Buat Surat Keluar (Draf vs Ajukan ke BPH)
+  // Berkas diperiksa saat dipilih, sebelum surat disimpan dan sebelum nomor resmi diambil
+  const handlePilihBerkasKeluar = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const file = input.files?.[0];
+    setKeluarFile(null);
+    setGalatBerkasKeluar(null);
+    if (!file) return;
+    setMemeriksaBerkas(true);
+    try {
+      await periksaDocx(file);
+      setKeluarFile(file);
+    } catch (err) {
+      input.value = "";
+      setGalatBerkasKeluar(err instanceof Error ? err.message : "Berkas tidak bisa diperiksa. Coba lagi.");
+    } finally {
+      setMemeriksaBerkas(false);
+    }
+  };
+
+  // 6. Buat Surat Keluar (Draf vs Ajukan ke Pimpinan)
   const handleSubmitSuratKeluar = async (asDraft: boolean) => {
     if (!periksaBoleh()) return;
     if (!kabinet || !kabinetId) return;
@@ -382,6 +394,11 @@ export default function PersuratanManager({
     }
     if (!keluarTujuan.trim()) {
       showToast("Pihak tujuan surat wajib diisi.");
+      return;
+    }
+
+    if (!asDraft && galatBerkasKeluar) {
+      showToast("Berkas surat belum diterima. Pilih berkas .docx yang benar sebelum mengajukan.");
       return;
     }
 
@@ -421,7 +438,7 @@ export default function PersuratanManager({
       showToast(
         asDraft
           ? "Draf surat keluar tersimpan (tanpa memakan nomor urut)."
-          : `Surat diajukan ke BPH dengan nomor resmi ${created.nomor_surat}.`
+          : `Surat diajukan ke Pimpinan dengan nomor resmi ${created.nomor_surat}.`
       );
 
       // Reset form & tutup modal
@@ -436,73 +453,6 @@ export default function PersuratanManager({
       showToast(pesanGalat("Gagal menyimpan surat", err));
     } finally {
       setIsSubmittingKeluar(false);
-    }
-  };
-
-  // 7. Catat Surat Masuk
-  const handleSubmitSuratMasuk = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!periksaBoleh()) return;
-    if (!kabinet || !kabinetId) return;
-    if (!masukPengirim.trim()) {
-      showToast("Instansi pengirim wajib diisi.");
-      return;
-    }
-    if (!masukPerihal.trim()) {
-      showToast("Perihal surat masuk wajib diisi.");
-      return;
-    }
-
-    setIsSubmittingMasuk(true);
-    try {
-      let fileData: { url: string; fileName: string; fileSize?: string } | null = null;
-      if (masukFile) {
-        fileData = await uploadBerkasSurat(masukFile, kabinet.kode);
-      }
-
-      const kategoriLabel = KODE_JENIS_SURAT_MAP[masukKodeJenis]?.label || "Lainnya";
-
-      const createdMasuk = await createSurat(kabinetId, {
-        jenis_surat: "masuk",
-        kode_jenis: masukKodeJenis,
-        kategori_label: kategoriLabel,
-        nomor_surat: masukNomorAsal.trim() || "—",
-        perihal: masukPerihal.trim(),
-        tujuan_pengirim: masukPengirim.trim(),
-        tanggal_surat: masukTanggalSurat,
-        tanggal_diterima: masukTanggalDiterima,
-        status: masukStatus,
-        catatan_disposisi: masukCatatan.trim() || null,
-        file_url: fileData?.url || null,
-        file_name: fileData?.fileName || null,
-        file_size: fileData?.fileSize || null,
-      });
-
-      recordAuditLog({
-        pengurus_nama: actorName,
-        pengurus_role: currentUserRole,
-        modul: "persuratan",
-        aksi: `Membuat surat masuk / mencatat agenda dari ${masukPengirim.trim()}`,
-        status: "berhasil",
-        detail: `No. Surat: ${masukNomorAsal.trim() || "—"}, Perihal: ${masukPerihal.trim()}`,
-      }).catch((err) => console.warn("[PersuratanManager] Gagal mencatat audit log surat masuk:", err));
-
-      showToast("Surat masuk berhasil dicatat ke dalam buku agenda.");
-
-      // Reset form
-      setMasukPengirim("");
-      setMasukNomorAsal("");
-      setMasukPerihal("");
-      setMasukCatatan("");
-      setMasukFile(null);
-      setIsModalMasukOpen(false);
-
-      await loadData();
-    } catch (err) {
-      console.error("Gagal mencatat surat masuk:", err);
-      showToast(pesanGalat("Gagal mencatat surat masuk", err));
-    } finally {
-      setIsSubmittingMasuk(false);
     }
   };
 
@@ -550,7 +500,9 @@ export default function PersuratanManager({
           detail: `Nomor surat ditarik kembali (recycling). Perihal: ${reverted.perihal}`,
         }).catch((err) => console.warn("[PersuratanManager] Gagal mencatat audit log revert draft:", err));
         showToast(
-          "Nomor surat berhasil ditarik kembali ke antrean (Number Recycling aktif) & surat kembali ke status Draf."
+          reverted.file_url && !adalahDocx(reverted.file_name)
+            ? "Surat kembali ke Draf. Berkas PDF masih memuat nomor lama. Ganti dengan .docx sebelum surat diajukan lagi."
+            : "Nomor surat berhasil ditarik kembali ke antrean (Number Recycling aktif) & surat kembali ke status Draf."
         );
       }
       await loadData();
@@ -565,6 +517,10 @@ export default function PersuratanManager({
   // 10. Pengajuan dari Draf ke Menunggu TTD (Alokasi Nomor Baru)
   const handlePromoteDraftToMenungguTtd = async (item: SuratArsipItem) => {
     if (!periksaBoleh()) return;
+    if (item.file_url && !adalahDocx(item.file_name)) {
+      showToast("Berkas surat ini PDF, jadi nomornya tidak bisa diisikan. Ganti dengan .docx, lalu ajukan lagi.");
+      return;
+    }
     setIsProcessingAction(true);
     try {
       const updated = await updateStatusSurat(item.id, "menunggu_ttd");
@@ -627,6 +583,9 @@ export default function PersuratanManager({
     if (!selectedSurat || !detailFileToUpload) return;
     setIsUploadingDetailFile(true);
     try {
+      if (selectedSurat.jenis_surat === "keluar" && !/\.pdf$/i.test(detailFileToUpload.name)) {
+        await periksaDocx(detailFileToUpload);
+      }
       const fileData = await uploadBerkasSurat(detailFileToUpload, kabinet.kode);
       if (fileData) {
         const updated = await updateSurat(selectedSurat.id, {
@@ -643,7 +602,7 @@ export default function PersuratanManager({
       await loadData();
     } catch (err) {
       console.error("Gagal mengunggah berkas lampiran:", err);
-      showToast(pesanGalat("Gagal melampirkan berkas PDF", err));
+      showToast(pesanGalat("Gagal melampirkan berkas", err));
     } finally {
       setIsUploadingDetailFile(false);
     }
@@ -1018,8 +977,7 @@ export default function PersuratanManager({
 
                             {item.file_url ? (
                               <TautanBerkasSurat
-                                url={item.file_url}
-                                nama={item.file_name}
+                                surat={item}
                                 className="p-1.5 rounded-none border border-[#00296E]/20 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 text-[#00296E] dark:text-[#38BDF8] transition-colors"
                                 title={`Unduh Berkas: ${item.file_name || "Surat"}`}
                               >
@@ -1030,7 +988,7 @@ export default function PersuratanManager({
                                 type="button"
                                 onClick={() => setSelectedSurat(item)}
                                 className="p-1.5 rounded-none border border-dashed border-slate-300 dark:border-white/20 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
-                                title="Lampirkan Dokumen PDF"
+                                title="Lampirkan berkas"
                               >
                                 <UploadSimple className="w-3.5 h-3.5" />
                               </button>
@@ -1166,8 +1124,7 @@ export default function PersuratanManager({
 
                             {item.file_url && (
                               <TautanBerkasSurat
-                                url={item.file_url}
-                                nama={item.file_name}
+                                surat={item}
                                 className="p-1.5 rounded-none border border-[#00296E]/20 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 text-[#00296E] dark:text-[#38BDF8] transition-colors"
                                 title={`Unduh Berkas: ${item.file_name || "Surat"}`}
                               >
@@ -1277,8 +1234,7 @@ export default function PersuratanManager({
 
                         {item.file_url ? (
                           <TautanBerkasSurat
-                            url={item.file_url}
-                            nama={item.file_name}
+                            surat={item}
                             className="p-1.5 min-w-10 justify-center rounded-none border border-[#00296E]/20 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 text-[#00296E] dark:text-[#38BDF8] transition-colors"
                             title={`Unduh Berkas: ${item.file_name || "Surat"}`}
                             aria-label={`Unduh Berkas: ${item.file_name || "Surat"}`}
@@ -1290,8 +1246,8 @@ export default function PersuratanManager({
                             type="button"
                             onClick={() => setSelectedSurat(item)}
                             className="p-1.5 min-w-10 justify-center rounded-none border border-dashed border-slate-300 dark:border-white/20 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
-                            title="Lampirkan Dokumen PDF"
-                            aria-label="Lampirkan Dokumen PDF"
+                            title="Lampirkan berkas"
+                            aria-label="Lampirkan berkas"
                           >
                             <UploadSimple className="w-3.5 h-3.5" />
                           </button>
@@ -1370,8 +1326,7 @@ export default function PersuratanManager({
 
                       {item.file_url && (
                         <TautanBerkasSurat
-                          url={item.file_url}
-                          nama={item.file_name}
+                          surat={item}
                           className="p-1.5 min-w-10 justify-center rounded-none border border-[#00296E]/20 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 text-[#00296E] dark:text-[#38BDF8] transition-colors"
                           title={`Unduh Berkas: ${item.file_name || "Surat"}`}
                           aria-label={`Unduh Berkas: ${item.file_name || "Surat"}`}
@@ -1438,7 +1393,7 @@ export default function PersuratanManager({
             </button>
             <button
               type="button"
-              disabled={isSubmittingKeluar}
+              disabled={isSubmittingKeluar || memeriksaBerkas}
               onClick={() => handleSubmitSuratKeluar(true)}
               className="px-4 py-2 rounded-none border border-[#00296E]/30 dark:border-white/20 bg-white dark:bg-[#001740] hover:bg-slate-100 dark:hover:bg-white/10 text-[#00296E] dark:text-white font-bold uppercase tracking-wider text-xs disabled:opacity-50"
             >
@@ -1446,7 +1401,7 @@ export default function PersuratanManager({
             </button>
             <button
               type="button"
-              disabled={isSubmittingKeluar}
+              disabled={isSubmittingKeluar || memeriksaBerkas}
               onClick={() => handleSubmitSuratKeluar(false)}
               className="px-4 py-2 rounded-none bg-[#00296E] hover:bg-[#001f52] text-white font-bold uppercase tracking-wider text-xs flex items-center gap-1.5 disabled:opacity-50"
             >
@@ -1455,7 +1410,7 @@ export default function PersuratanManager({
               ) : (
                 <>
                   <PaperPlaneTilt className="w-3.5 h-3.5" />
-                  <span>Ajukan ke BPH</span>
+                  <span>Ajukan ke Pimpinan</span>
                 </>
               )}
             </button>
@@ -1535,22 +1490,31 @@ export default function PersuratanManager({
             />
           </div>
 
-          {/* Lampiran Berkas PDF */}
+          {/* Berkas surat Word: nomor diisi sistem */}
           <div>
-            <label className="block font-bold uppercase tracking-wider font-mono text-slate-700 dark:text-slate-300 mb-1">
-              Unggah Berkas PDF Dokumen Resmi (Opsional saat Draf)
+            <label htmlFor="berkas-surat-keluar" className="block font-bold uppercase tracking-wider font-mono text-slate-700 dark:text-slate-300 mb-1">
+              Berkas Surat Word (.docx), nomor dikosongkan
             </label>
             <input
+              id="berkas-surat-keluar"
               type="file"
-              accept="application/pdf"
-              onChange={(e) => setKeluarFile(e.target.files?.[0] || null)}
+              accept=".docx"
+              disabled={isSubmittingKeluar || memeriksaBerkas}
+              onChange={handlePilihBerkasKeluar}
+              aria-describedby="status-berkas-keluar"
               className="w-full px-3 py-2 rounded-none border border-dashed border-[#00296E]/30 dark:border-white/20 bg-slate-50 dark:bg-[#001740] text-slate-600 dark:text-slate-300 font-mono text-xs file:mr-3 file:py-1 file:px-2 file:border-0 file:text-xs file:font-bold file:bg-[#00296E] file:text-white"
             />
-            {keluarFile && (
-              <p className="mt-1 text-[11px] font-mono text-emerald-600 dark:text-emerald-400">
-                Berkas terpilih: {keluarFile.name} ({(keluarFile.size / 1024).toFixed(0)} KB)
-              </p>
-            )}
+            <div id="status-berkas-keluar" role="status" className="mt-1 text-[11px] font-mono">
+              {memeriksaBerkas && <p className="text-slate-500 dark:text-slate-400">Memeriksa berkas...</p>}
+              {galatBerkasKeluar && <p className="text-red-600 dark:text-red-400">{galatBerkasKeluar}</p>}
+              {keluarFile && (
+                <p className="text-emerald-700 dark:text-emerald-400">
+                  Siap dinomori: {keluarFile.name} ({(keluarFile.size / 1024).toFixed(0)} KB)
+                  <br />
+                  Nomor : {livePreviewNomor} (perkiraan)
+                </p>
+              )}
+            </div>
           </div>
         </div>
       </DashboardModal>
@@ -1558,178 +1522,16 @@ export default function PersuratanManager({
       {/* =================================================================== */}
       {/* 7. MODAL 2: FORMULIR CATAT SURAT MASUK */}
       {/* =================================================================== */}
-      <DashboardModal
+      <SuratMasukModal
         open={isModalMasukOpen}
         onClose={() => setIsModalMasukOpen(false)}
-        busy={isSubmittingMasuk}
-        size="xl"
-        subtitle="Buku Agenda Masuk"
-        title="Catat Surat Masuk Baru"
-        footer={
-          <>
-            <button
-              type="button"
-              disabled={isSubmittingMasuk}
-              onClick={() => setIsModalMasukOpen(false)}
-              className="px-4 py-2 rounded-none border border-slate-300 dark:border-white/20 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider text-xs disabled:opacity-50"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              form="persuratan-masuk-form"
-              disabled={isSubmittingMasuk}
-              className="px-5 py-2 rounded-none bg-[#00296E] hover:bg-[#001f52] text-white font-bold uppercase tracking-wider text-xs flex items-center gap-1.5 disabled:opacity-50"
-            >
-              <Tray className="w-3.5 h-3.5 text-[#0094E0]" />
-              <span>{isSubmittingMasuk ? "Menyimpan..." : "Simpan Surat Masuk"}</span>
-            </button>
-          </>
-        }
-      >
-        <form id="persuratan-masuk-form" onSubmit={handleSubmitSuratMasuk}>
-          <div className="space-y-4 text-xs">
-            {/* Instansi Pengirim */}
-            <div>
-              <label className="block font-bold uppercase tracking-wider font-mono text-slate-700 dark:text-slate-300 mb-1">
-                Instansi / Pihak Pengirim *
-              </label>
-              <input
-                type="text"
-                required
-                value={masukPengirim}
-                onChange={(e) => setMasukPengirim(e.target.value)}
-                placeholder="Contoh: Badan Eksekutif Mahasiswa (BEM) ISB Atma Luhur"
-                className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/10 bg-slate-50 dark:bg-[#001740] text-slate-800 dark:text-slate-100 text-xs focus:outline-none focus:border-[#00296E]"
-              />
-            </div>
-
-            {/* Nomor Asal Surat */}
-            <div>
-              <label className="block font-bold uppercase tracking-wider font-mono text-slate-700 dark:text-slate-300 mb-1">
-                Nomor Surat Asal Dokumen *
-              </label>
-              <input
-                type="text"
-                required
-                value={masukNomorAsal}
-                onChange={(e) => setMasukNomorAsal(e.target.value)}
-                placeholder="Contoh: 045/BEM-ISBAL/E/X/2026"
-                className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/10 bg-slate-50 dark:bg-[#001740] text-slate-800 dark:text-slate-100 font-mono text-xs focus:outline-none focus:border-[#00296E]"
-              />
-            </div>
-
-            {/* Perihal */}
-            <div>
-              <label className="block font-bold uppercase tracking-wider font-mono text-slate-700 dark:text-slate-300 mb-1">
-                Perihal Pokok Surat Masuk *
-              </label>
-              <input
-                type="text"
-                required
-                value={masukPerihal}
-                onChange={(e) => setMasukPerihal(e.target.value)}
-                placeholder="Contoh: Undangan Pembukaan Pekan Olahraga & Seni Mahasiswa"
-                className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/10 bg-slate-50 dark:bg-[#001740] text-slate-800 dark:text-slate-100 text-xs focus:outline-none focus:border-[#00296E]"
-              />
-            </div>
-
-            {/* Klasifikasi Kategori */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block font-bold uppercase tracking-wider font-mono text-slate-700 dark:text-slate-300 mb-1">
-                  Kategori Surat
-                </label>
-                <select
-                  value={masukKodeJenis}
-                  onChange={(e) => setMasukKodeJenis(e.target.value as KodeJenisSurat)}
-                  className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/10 bg-slate-50 dark:bg-[#001740] text-slate-800 dark:text-slate-100 font-mono text-xs focus:outline-none focus:border-[#00296E]"
-                >
-                  {KLASIFIKASI_SURAT_LIST.map((k) => (
-                    <option key={k.kode} value={k.kode}>
-                      {k.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block font-bold uppercase tracking-wider font-mono text-slate-700 dark:text-slate-300 mb-1">
-                  Status Disposisi Awal
-                </label>
-                <select
-                  value={masukStatus}
-                  onChange={(e) => setMasukStatus(e.target.value as StatusSuratMasuk)}
-                  className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/10 bg-slate-50 dark:bg-[#001740] text-slate-800 dark:text-slate-100 font-mono text-xs focus:outline-none focus:border-[#00296E]"
-                >
-                  <option value="belum_disposisi">Belum Disposisi</option>
-                  <option value="didisposisi">Didisposisi</option>
-                  <option value="selesai">Selesai</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Tanggal Surat & Tanggal Diterima */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block font-bold uppercase tracking-wider font-mono text-slate-700 dark:text-slate-300 mb-1">
-                  Tanggal Surat Asal
-                </label>
-                <input
-                  type="date"
-                  value={masukTanggalSurat}
-                  onChange={(e) => setMasukTanggalSurat(e.target.value)}
-                  className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/10 bg-slate-50 dark:bg-[#001740] text-slate-800 dark:text-slate-100 font-mono text-xs focus:outline-none focus:border-[#00296E]"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold uppercase tracking-wider font-mono text-slate-700 dark:text-slate-300 mb-1">
-                  Tanggal Diterima Fisik/Email
-                </label>
-                <input
-                  type="date"
-                  value={masukTanggalDiterima}
-                  onChange={(e) => setMasukTanggalDiterima(e.target.value)}
-                  className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/10 bg-slate-50 dark:bg-[#001740] text-slate-800 dark:text-slate-100 font-mono text-xs focus:outline-none focus:border-[#00296E]"
-                />
-              </div>
-            </div>
-
-            {/* Catatan Disposisi Awal */}
-            <div>
-              <label className="block font-bold uppercase tracking-wider font-mono text-slate-700 dark:text-slate-300 mb-1">
-                Instruksi / Catatan Disposisi (Opsional)
-              </label>
-              <textarea
-                rows={2}
-                value={masukCatatan}
-                onChange={(e) => setMasukCatatan(e.target.value)}
-                placeholder="Contoh: Diteruskan ke Departemen Humas untuk koordinasi delegasi..."
-                className="w-full px-3 py-2 rounded-none border border-[#00296E]/20 dark:border-white/10 bg-slate-50 dark:bg-[#001740] text-slate-800 dark:text-slate-100 text-xs focus:outline-none focus:border-[#00296E]"
-              />
-            </div>
-
-            {/* Berkas PDF */}
-            <div>
-              <label className="block font-bold uppercase tracking-wider font-mono text-slate-700 dark:text-slate-300 mb-1">
-                Unggah Berkas Pindaian / PDF Surat Masuk
-              </label>
-              <input
-                type="file"
-                accept="application/pdf"
-                onChange={(e) => setMasukFile(e.target.files?.[0] || null)}
-                className="w-full px-3 py-2 rounded-none border border-dashed border-[#00296E]/30 dark:border-white/20 bg-slate-50 dark:bg-[#001740] text-slate-600 dark:text-slate-300 font-mono text-xs file:mr-3 file:py-1 file:px-2 file:border-0 file:text-xs file:font-bold file:bg-[#00296E] file:text-white"
-              />
-              {masukFile && (
-                <p className="mt-1 text-[11px] font-mono text-emerald-600 dark:text-emerald-400">
-                  Berkas: {masukFile.name} ({(masukFile.size / 1024).toFixed(0)} KB)
-                </p>
-              )}
-            </div>
-          </div>
-        </form>
-      </DashboardModal>
+        kabinet={kabinet}
+        periksaBoleh={periksaBoleh}
+        showToast={showToast}
+        namaPelaku={actorName}
+        peran={currentUserRole}
+        onTersimpan={loadData}
+      />
 
       {/* =================================================================== */}
       {/* 8. MODAL 3: DETAIL LENGKAP & WORKFLOW NUMBER RECYCLING */}
@@ -1871,7 +1673,7 @@ export default function PersuratanManager({
                     BERKAS LAMPIRAN DOKUMEN
                   </span>
   
-                  {selectedSurat.file_url ? (
+                  {selectedSurat.file_url && (
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-2">
                         <FileText className="w-5 h-5 text-[#0094E0]" />
@@ -1886,39 +1688,59 @@ export default function PersuratanManager({
                       </div>
   
                       <TautanBerkasSurat
-                        url={selectedSurat.file_url}
-                        nama={selectedSurat.file_name}
+                        surat={selectedSurat}
                         className="px-3 py-1.5 rounded-none bg-[#00296E] hover:bg-[#001f52] text-white font-mono text-xs font-bold flex items-center gap-1.5"
                       >
                         <DownloadSimple className="w-3.5 h-3.5" />
                         <span>Unduh Dokumen</span>
                       </TautanBerkasSurat>
                     </div>
-                  ) : (
-                    <div className="space-y-2">
-                      <p className="text-slate-500 italic">Belum ada berkas PDF yang dilampirkan.</p>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="file"
-                          accept="application/pdf"
-                          onChange={(e) => setDetailFileToUpload(e.target.files?.[0] || null)}
-                          className="text-xs file:mr-2 file:py-1 file:px-2 file:border-0 file:bg-slate-200 dark:file:bg-white/10 file:font-mono file:text-xs"
-                        />
+                  )}
+
+                  {selectedSurat.file_url && (
+                    <PratinjauBerkasSurat
+                      key={`${selectedSurat.id}|${selectedSurat.file_url}|${selectedSurat.nomor_surat}`}
+                      surat={selectedSurat}
+                    />
+                  )}
+
+                  {(!selectedSurat.file_url || (selectedSurat.jenis_surat === "keluar" && bolehUbah)) && (
+                    <div className={selectedSurat.file_url ? "mt-3" : "space-y-2"}>
+                      {!selectedSurat.file_url && (
+                        <p className="text-slate-500 italic">Belum ada berkas yang dilampirkan.</p>
+                      )}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 max-lg:min-h-11 border border-[#00296E]/30 dark:border-white/20 bg-white dark:bg-[#001438] text-[#00296E] dark:text-white font-mono text-xs font-bold cursor-pointer hover:bg-slate-100 dark:hover:bg-white/10 focus-within:ring-2 focus-within:ring-[#0094E0]">
+                          <UploadSimple className="w-3.5 h-3.5" />
+                          <span>{selectedSurat.file_url ? "Ganti berkas" : "Pilih berkas"}</span>
+                          <input
+                            type="file"
+                            accept={selectedSurat.jenis_surat === "keluar" ? ".docx,application/pdf" : BERKAS_SURAT_MASUK}
+                            onChange={(e) => {
+                              setDetailFileToUpload(e.target.files?.[0] || null);
+                              e.target.value = "";
+                            }}
+                            className="sr-only"
+                          />
+                        </label>
                         {detailFileToUpload && (
-                          <button
-                            type="button"
-                            disabled={isUploadingDetailFile || !bolehUbah}
-                            onClick={handleUploadDetailFile}
-                            className="px-3 py-1 rounded-none bg-[#00296E] text-white font-mono text-xs font-bold"
-                          >
-                            {isUploadingDetailFile ? "Mengunggah..." : "Unggah"}
-                          </button>
+                          <>
+                            <span className="min-w-0 truncate text-[11px] font-mono text-slate-600 dark:text-slate-300">{detailFileToUpload.name}</span>
+                            <button
+                              type="button"
+                              disabled={isUploadingDetailFile || !bolehUbah}
+                              onClick={handleUploadDetailFile}
+                              className="px-3 py-1.5 max-lg:min-h-11 rounded-none bg-[#00296E] text-white font-mono text-xs font-bold disabled:opacity-50"
+                            >
+                              {isUploadingDetailFile ? "Mengunggah..." : "Unggah"}
+                            </button>
+                          </>
                         )}
                       </div>
                     </div>
                   )}
                 </div>
-  
+
                 {/* Bagian Disposisi (Khusus Surat Masuk) */}
                 {selectedSurat.jenis_surat === "masuk" && (
                   <div className="p-4 bg-slate-50 dark:bg-[#001740] border border-[#00296E]/20 dark:border-white/10 space-y-3">

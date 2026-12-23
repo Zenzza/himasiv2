@@ -65,5 +65,9 @@ pnpm-debug.log*
 *.tsbuildinfo
 next-env.d.ts
 /docs/
-scripts/
+scripts/*
+!scripts/salin-pembaca-surat.mjs
 test/
+
+# mesin pembaca surat masuk, disalin saat dev/build
+/public/pembaca-surat/

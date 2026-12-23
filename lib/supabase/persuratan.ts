@@ -13,6 +13,7 @@ import {
   KODE_JENIS_SURAT_MAP,
   kodeSuratBaru,
 } from "@/lib/types/persuratan";
+import { adalahDocx, isiNomorDocx } from "@/lib/utils/nomor-docx";
 
 /**
  * Mengubah ukuran byte menjadi format terukur (KB/MB)
@@ -210,4 +211,31 @@ export async function uploadBerkasSurat(
     if (publik?.publicUrl) return { url: publik.publicUrl, fileName: file.name, fileSize: formattedSize };
   }
   throw new Error("Berkas surat tidak dapat diunggah. Bucket penyimpanan surat belum tersedia.");
+}
+
+const BUCKET_PRIVAT = "storage://surat-arsip/";
+
+/**
+ * 9. Mengambil berkas surat untuk dilihat atau diunduh. Yang tersimpan adalah berkas asli tanpa nomor; nomor yang
+ * sedang tercatat di arsip diisikan di sini, jadi nomor di berkas tidak bisa berbeda dari arsip.
+ */
+export async function siapkanBerkasSurat(
+  surat: Pick<SuratArsipItem, "jenis_surat" | "nomor_urut" | "nomor_surat" | "file_url" | "file_name">
+): Promise<Blob> {
+  if (!surat.file_url) throw new Error("Surat ini belum punya berkas.");
+  let berkas: Blob;
+  if (surat.file_url.startsWith(BUCKET_PRIVAT)) {
+    const { data, error } = await supabase.storage.from("surat-arsip").download(surat.file_url.slice(BUCKET_PRIVAT.length));
+    if (error) throw new Error(`Berkas tidak bisa diambil. ${error.message}`);
+    berkas = data;
+  } else {
+    const respons = await fetch(surat.file_url);
+    if (!respons.ok) throw new Error(`Berkas tidak bisa diambil (${respons.status}).`);
+    berkas = await respons.blob();
+  }
+
+  if (surat.jenis_surat === "keluar" && surat.nomor_urut !== null && adalahDocx(surat.file_name)) {
+    return isiNomorDocx(await berkas.arrayBuffer(), surat.nomor_surat);
+  }
+  return berkas;
 }
