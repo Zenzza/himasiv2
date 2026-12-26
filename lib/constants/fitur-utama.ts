@@ -45,7 +45,7 @@ export const DEFAULT_FITUR_UTAMA: FiturUtamaSectionConfig = {
     {
       id: "informasi",
       title: "Pusat Informasi",
-      href: "/prestasi",
+      href: "/informasi",
       iconName: "Trophy",
       isOpen: false,
       statusOpenText: "Lihat Selengkapnya",
