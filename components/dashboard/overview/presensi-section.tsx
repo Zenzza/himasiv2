@@ -49,7 +49,7 @@ export default function PresensiSection({
 
   return (
     <div className="bg-white dark:bg-[#001438] border border-[#00296E]/20 dark:border-white/10 overflow-hidden shadow-none">
-      <div className="p-4 sm:p-5 border-b border-[#00296E]/15 dark:border-white/10 bg-[#FAFBFC] dark:bg-[#001233] flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="p-4 sm:p-5 border-b border-[#00296E]/15 dark:border-white/10 bg-[#FAFBFC] dark:bg-[#001233] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0 max-lg:grid max-lg:grid-cols-[2.5rem_minmax(0,1fr)] max-lg:gap-y-1">
           <div className="w-8 h-8 max-lg:w-10 max-lg:h-10 rounded-none border border-[#00296E]/15 dark:border-white/10 bg-[#00296E]/5 dark:bg-white/5 text-[#00296E] dark:text-[#38BDF8] flex items-center justify-center shrink-0">
             <CalendarBlank className="w-4 h-4 text-[#00296E] dark:text-[#38BDF8]" />

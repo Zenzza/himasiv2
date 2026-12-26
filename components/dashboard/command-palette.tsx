@@ -27,6 +27,7 @@ import {
   Compass,
   Certificate,
   Coins,
+  Megaphone,
 } from "@phosphor-icons/react";
 import {
   type DashboardTabKey,
@@ -103,6 +104,16 @@ export default function CommandPalette({
         tabKey: "berita",
         keywords: ["berita", "artikel", "warta", "post", "news", "publikasi"],
         onExecute: () => onNavigateTab("berita"),
+      },
+      {
+        id: "nav-informasi",
+        title: "Pusat Informasi",
+        subtitle: "Info lomba, beasiswa, langganan gratis, workshop, dan bootcamp",
+        category: "Navigasi Modul",
+        icon: <Megaphone className="w-4 h-4 text-sky-600" />,
+        tabKey: "informasi",
+        keywords: ["informasi", "lomba", "beasiswa", "workshop", "bootcamp", "gratis"],
+        onExecute: () => onNavigateTab("informasi"),
       },
       {
         id: "nav-kalender",

@@ -32,6 +32,7 @@ export type DashboardTabKey =
   | "shortlink"
   | "sertifikat"
   | "kas"
+  | "informasi"
   | "voting";
 
 export type TabKey = DashboardTabKey;

@@ -105,7 +105,7 @@ import FilterChipsRow from "@/components/dashboard/ui/filter-chips-row";
 
 // Sumber tunggal kelompok navigasi: tab atas dan sidebar
 const KELOMPOK_TAB = {
-  berita: ["berita", "apresiasi", "aspirasi"],
+  berita: ["berita", "informasi", "apresiasi", "aspirasi"],
   organisasi: ["kartu-qr", "kalender", "dokumen", "persuratan", "kas", "voting", "content-planner", "shortlink", "sertifikat"],
   presensi: ["absensi", "rekap-absensi"],
   sistem: ["banner", "database", "users", "audit-log"],
@@ -149,6 +149,9 @@ const AuditLogManager = dynamic(() => import("@/components/dashboard/audit-log-m
   loading: TabLoadingFallback,
 });
 const ShortlinkManager = dynamic(() => import("@/components/dashboard/shortlink-manager"), {
+  loading: TabLoadingFallback,
+});
+const InformasiManager = dynamic(() => import("@/components/dashboard/informasi-manager"), {
   loading: TabLoadingFallback,
 });
 const SertifikatManager = dynamic(() => import("@/components/dashboard/sertifikat-manager"), {
@@ -274,6 +277,7 @@ const TAB_TITLES: Record<string, { label: string; code: string }> = {
   users: { label: "Manajemen Pengguna", code: "17. USR" },
   "audit-log": { label: "Audit Log Aktivitas", code: "18. LOG" },
   sertifikat: { label: "Sertifikat", code: "19. SRF" },
+  informasi: { label: "Pusat Informasi", code: "20. INF" },
 };
 
 const FITUR_LOAD_ERROR =
@@ -2266,6 +2270,21 @@ export default function DashboardPage() {
                   </button>
                 )}
 
+                {canAccessTab(currentUserRole, "informasi") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("informasi")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "informasi"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Pusat Informasi</span>
+                    {activeTab === "informasi" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
+
                 {canAccessTab(currentUserRole, "apresiasi") && (
                   <button
                     type="button"
@@ -2726,7 +2745,7 @@ export default function DashboardPage() {
 
             {activeTab === "absensi" && (
               <div className="space-y-5 animate-in fade-in duration-200">
-                <div className="bg-white dark:bg-[#001438] p-4 sm:p-5 border border-[#00296E]/15 dark:border-white/10 shadow-none flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div className="bg-white dark:bg-[#001438] p-4 sm:p-5 border border-[#00296E]/15 dark:border-white/10 shadow-none flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
                   <div>
                     <h2 className="text-base sm:text-lg font-semibold text-[#00296E] dark:text-white uppercase tracking-wider">
                       Scan QR Code Absensi Pengurus
@@ -2878,7 +2897,7 @@ export default function DashboardPage() {
                   </div>
                 )}
                 
-                <div className="bg-white dark:bg-[#001438] p-4 sm:p-5 border border-[#00296E]/15 dark:border-white/10 shadow-none flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div className="bg-white dark:bg-[#001438] p-4 sm:p-5 border border-[#00296E]/15 dark:border-white/10 shadow-none flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
                   <div>
                     <h2 className="text-base sm:text-lg font-semibold text-[#00296E] dark:text-white uppercase tracking-wider">
                       Kartu Identitas Digital &amp; QR Code Anggota
@@ -3212,6 +3231,12 @@ export default function DashboardPage() {
             {activeTab === "shortlink" && canAccessTab(currentUserRole, "shortlink") && (
               <div className="space-y-5 animate-in fade-in duration-200">
                 <ShortlinkManager currentUserName={currentUserName} currentUserRole={currentUserRole} />
+              </div>
+            )}
+
+            {activeTab === "informasi" && canAccessTab(currentUserRole, "informasi") && (
+              <div className="space-y-5 animate-in fade-in duration-200">
+                <InformasiManager currentUserName={currentUserName} currentUserRole={currentUserRole} />
               </div>
             )}
 

@@ -132,104 +132,30 @@ export function resetContentPlansStorageToDefault(): ContentPlanItem[] {
   return initial;
 }
 
-/**
- * Helper pemfilteran lokal berdasarkan parameter platform, tahun, dan bulan
- */
-function filterLocalPlans(params?: {
-  platform?: string;
-  year?: number;
-  month?: number;
-}): ContentPlanItem[] {
-  let items = getLocalContentPlans();
-
-  if (params?.platform && params.platform !== "All") {
-    items = items.filter((item) => item.platform === params.platform);
-  }
-
-  if (params?.year) {
-    items = items.filter((item) => {
-      const itemYear = parseInt(item.tanggal.slice(0, 4), 10);
-      return itemYear === params.year;
-    });
-  }
-
-  if (params?.month) {
-    items = items.filter((item) => {
-      const itemMonth = parseInt(item.tanggal.slice(5, 7), 10);
-      return itemMonth === params.month;
-    });
-  }
-
-  return items.sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+function filterLocalPlans(rentang?: { dari: string; sampai: string }): ContentPlanItem[] {
+  return getLocalContentPlans()
+    .filter((item) => !rentang || (item.tanggal >= rentang.dari && item.tanggal <= rentang.sampai))
+    .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
 }
 
 /**
- * 1. Mengambil daftar rencana konten dari Supabase (dengan fallback offline terisolasi)
+ * 1. Mengambil daftar rencana konten. Bila Supabase terpasang, kegagalan dilempar:
+ * data contoh tidak boleh tampil seolah-olah data asli.
  */
-export async function getContentPlans(params?: {
-  platform?: string;
-  year?: number;
-  month?: number;
-}): Promise<ContentPlanItem[]> {
-  // Jika Supabase belum dikonfigurasi, gunakan fallback lokal secara transparan
-  if (!isSupabaseConfigured()) {
-    return filterLocalPlans(params);
-  }
+export async function getContentPlans(rentang?: { dari: string; sampai: string }): Promise<ContentPlanItem[]> {
+  if (!isSupabaseConfigured()) return filterLocalPlans(rentang);
 
-  try {
-    let query = supabase.from("content_plans").select("*");
+  let query = supabase.from("content_plans").select("*");
+  if (rentang) query = query.gte("tanggal", rentang.dari).lte("tanggal", rentang.sampai);
 
-    if (params?.platform && params.platform !== "All") {
-      query = query.eq("platform", params.platform);
-    }
+  const { data, error } = await query
+    .order("tanggal", { ascending: true })
+    .order("calendar_week", { ascending: true })
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
 
-    if (params?.year && params?.month) {
-      const m = String(params.month).padStart(2, "0");
-      const lastDay = new Date(params.year, params.month, 0).getDate();
-      query = query
-        .gte("tanggal", `${params.year}-${m}-01`)
-        .lte("tanggal", `${params.year}-${m}-${String(lastDay).padStart(2, "0")}`);
-    } else if (params?.year) {
-      query = query
-        .gte("tanggal", `${params.year}-01-01`)
-        .lte("tanggal", `${params.year}-12-31`);
-    }
-
-    query = query
-      .order("tanggal", { ascending: true })
-      .order("calendar_week", { ascending: true })
-      .order("created_at", { ascending: true });
-
-    const { data, error } = await query;
-
-    if (error) {
-      console.warn("[content-planner] Supabase error, fallback offline:", error.message);
-      return filterLocalPlans(params);
-    }
-
-    // Jika tabel ada tapi kosong dan tanpa parameter filter spesifik, inisialisasi dari lokal
-    if ((!data || data.length === 0) && !params?.platform && !params?.year && !params?.month) {
-      return filterLocalPlans(params);
-    }
-
-    if (!data) {
-      return [];
-    }
-
-    const items: ContentPlanItem[] = data.map((row) =>
-      mapRowToItem(row as Record<string, unknown>)
-    );
-
-    // Jika query tanpa filter, sinkronkan ke local storage
-    if (!params?.platform && !params?.year && !params?.month && items.length > 0) {
-      saveLocalContentPlans(items);
-    }
-
-    return items;
-  } catch (err) {
-    console.warn("[content-planner] Exception query Supabase, fallback lokal:", err);
-    return filterLocalPlans(params);
-  }
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => mapRowToItem(row as Record<string, unknown>));
 }
 
 /**
@@ -265,45 +191,29 @@ export async function createContentPlan(input: ContentPlanInput): Promise<Conten
     return newItem;
   }
 
-  try {
-    const { data, error } = await supabase
-      .from("content_plans")
-      .insert({
-        id: newItem.id,
-        tanggal: newItem.tanggal,
-        calendar_week: newItem.calendar_week,
-        day_of_week: newItem.day_of_week,
-        platform: newItem.platform,
-        tipe_konten: newItem.tipe_konten,
-        topik: newItem.topik,
-        konsep: newItem.konsep,
-        objektif: newItem.objektif,
-        status: newItem.status,
-        referensi_url: newItem.referensi_url,
-        progress: newItem.progress,
-        is_done: newItem.is_done,
-        catatan: newItem.catatan,
-      })
-      .select()
-      .single();
+  const { data, error } = await supabase
+    .from("content_plans")
+    .insert({
+      id: newItem.id,
+      tanggal: newItem.tanggal,
+      calendar_week: newItem.calendar_week,
+      day_of_week: newItem.day_of_week,
+      platform: newItem.platform,
+      tipe_konten: newItem.tipe_konten,
+      topik: newItem.topik,
+      konsep: newItem.konsep,
+      objektif: newItem.objektif,
+      status: newItem.status,
+      referensi_url: newItem.referensi_url,
+      progress: newItem.progress,
+      is_done: newItem.is_done,
+      catatan: newItem.catatan,
+    })
+    .select()
+    .single();
 
-    if (error) {
-      console.warn("[content-planner] Supabase insert error, fallback offline:", error.message);
-    } else if (data) {
-      const created = mapRowToItem(data as Record<string, unknown>);
-      const currentLocal = getLocalContentPlans();
-      saveLocalContentPlans([created, ...currentLocal.filter((p) => p.id !== created.id)]);
-      return created;
-    }
-  } catch (err) {
-    console.warn("[content-planner] Supabase insert failed, fallback offline:", err);
-  }
-
-  // Fallback offline penyimpanan lokal
-  const currentLocal = getLocalContentPlans();
-  const updatedLocal = [...currentLocal, newItem];
-  saveLocalContentPlans(updatedLocal);
-  return newItem;
+  if (error) throw new Error(error.message);
+  return mapRowToItem(data as Record<string, unknown>);
 }
 
 /**
@@ -338,50 +248,18 @@ export async function updateContentPlan(
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { created_by: _abaikan, ...updatesAman } = updates;
 
-  try {
-    const { data, error } = await supabase
-      .from("content_plans")
-      .update({
-        ...updatesAman,
-        updated_at: now,
-      })
-      .eq("id", id)
-      .select()
-      .single();
+  const { data, error } = await supabase
+    .from("content_plans")
+    .update({
+      ...updatesAman,
+      updated_at: now,
+    })
+    .eq("id", id)
+    .select()
+    .single();
 
-    if (error) {
-      console.warn("[content-planner] Supabase update error, fallback offline:", error.message);
-    } else if (data) {
-      const updated = mapRowToItem(data as Record<string, unknown>);
-      const currentLocal = getLocalContentPlans();
-      const index = currentLocal.findIndex((p) => p.id === id);
-      if (index !== -1) {
-        currentLocal[index] = updated;
-        saveLocalContentPlans(currentLocal);
-      }
-      return updated;
-    }
-  } catch (err) {
-    console.warn("[content-planner] Supabase update failed, fallback offline:", err);
-  }
-
-  // Fallback offline pembaruan lokal
-  const currentLocal = getLocalContentPlans();
-  const index = currentLocal.findIndex((p) => p.id === id);
-  if (index === -1) {
-    throw new Error(`Rencana konten dengan ID ${id} tidak ditemukan`);
-  }
-
-  const existing = currentLocal[index];
-  const updated: ContentPlanItem = {
-    ...existing,
-    ...updates,
-    updated_at: now,
-  };
-
-  currentLocal[index] = updated;
-  saveLocalContentPlans(currentLocal);
-  return updated;
+  if (error) throw new Error(error.message);
+  return mapRowToItem(data as Record<string, unknown>);
 }
 
 /**
@@ -417,26 +295,10 @@ export async function deleteContentPlan(id: string): Promise<boolean> {
     return true;
   }
 
-  try {
-    const { error } = await supabase
-      .from("content_plans")
-      .delete()
-      .eq("id", id);
-
-    if (error) {
-      console.warn("[content-planner] Supabase delete error, fallback offline:", error.message);
-    } else {
-      const currentLocal = getLocalContentPlans();
-      saveLocalContentPlans(currentLocal.filter((p) => p.id !== id));
-      return true;
-    }
-  } catch (err) {
-    console.warn("[content-planner] Supabase delete failed, fallback offline:", err);
-  }
-
-  // Fallback offline penghapusan lokal
-  const currentLocal = getLocalContentPlans();
-  saveLocalContentPlans(currentLocal.filter((p) => p.id !== id));
+  // Aturan akses yang menolak hapus tidak memberi galat, hanya nol baris
+  const { data, error } = await supabase.from("content_plans").delete().eq("id", id).select("id");
+  if (error) throw new Error(error.message);
+  if (!data?.length) throw new Error("Rencana konten tidak ditemukan atau tidak boleh dihapus");
   return true;
 }
 
