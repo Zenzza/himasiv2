@@ -382,7 +382,7 @@ export default function Home() {
       {/* 0. Popup Pengumuman Beranda (Muncul saat pertama kali dibuka) */}
       <HomepagePopup />
       
-      <section className="relative -mb-px w-full overflow-hidden h-[calc(100dvh-64px)] min-h-[calc(100dvh-64px)] sm:h-auto sm:min-h-[92vh] flex flex-col justify-center items-center">
+      <section data-scrollbar-track="#00296e" className="relative -mb-px w-full overflow-hidden h-[calc(100dvh-64px)] min-h-[calc(100dvh-64px)] sm:h-auto sm:min-h-[92vh] flex flex-col justify-center items-center">
         
         {/* 1. Responsive Hero Banner System (Background Desktop & Mobile Berbeda) */}
         <HeroBannerImage />
@@ -437,19 +437,19 @@ export default function Home() {
       </section>
 
       {/* SECTION: TENTANG KAMI & COMPANY PROFILE VIDEO (Sesuai Referensi) */}
-      <section id="ikhtisar" className="relative py-16 sm:py-18 px-4 sm:px-6 lg:px-12 bg-white w-full overflow-hidden scroll-mt-16">
+      <section id="ikhtisar" className="relative py-16 sm:py-18 px-4 sm:px-6 lg:px-12 bg-white w-full overflow-x-clip scroll-mt-16">
 
         <ScrollReveal className="relative max-w-6xl mx-auto">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-center">
             
             {/* Kiri: Video Mockup Card (YouTube Player Style) */}
-            <div className="lg:col-span-7">
+            <div className="lg:col-span-7 lapis [--geser:20px]">
               <div className="relative group">
                 <div
                   onClick={() => {
                     if (!isPlayingInline) setIsPlayingInline(true);
                   }}
-                  className="relative w-full aspect-video rounded-2xl sm:rounded-3xl border-4 sm:border-[6px] border-slate-900 bg-slate-950 overflow-hidden shadow-2xl hover:shadow-[0_20px_50px_rgba(0,41,110,0.25)] transition-all duration-300 cursor-pointer select-none"
+                  className="relative w-full aspect-video rounded-2xl sm:rounded-3xl border-4 sm:border-[6px] border-slate-900 bg-slate-950 overflow-clip shadow-2xl hover:shadow-[0_20px_50px_rgba(0,41,110,0.25)] transition-all duration-300 cursor-pointer select-none"
                   role="button"
                   tabIndex={0}
                   aria-label="Tonton Company Profile HIMASI"
@@ -478,7 +478,7 @@ export default function Home() {
                         onError={() => {
                           setThumbSrc(`https://img.youtube.com/vi/${videoId}/hqdefault.jpg`);
                         }}
-                        className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+                        className="absolute inset-x-0 -top-[8%] w-full h-[116%] lapis-foto object-cover object-center group-hover:scale-105 transition-transform duration-500"
                       />
 
                       {/* Gradient Overlays */}
@@ -545,7 +545,7 @@ export default function Home() {
             </div>
 
             {/* Kanan: Deskripsi Tentang Kami (Persis Sesuai Referensi) */}
-            <div className="lg:col-span-5 flex flex-col items-start justify-center text-left">
+            <div className="lg:col-span-5 flex flex-col items-start justify-center text-left lapis [--geser:64px]">
               {/* Badge: TENTANG KAMI */}
               <span className="inline-block px-3.5 py-1 rounded-full bg-[#e0f2fe] text-[#0284c7] font-extrabold text-[11px] sm:text-xs tracking-wider uppercase mb-3 sm:mb-4">
                 TENTANG KAMI
@@ -576,7 +576,7 @@ export default function Home() {
       </section>
 
       {/* SECTION: HIMASI DALAM ANGKA */}
-      <section id="himasi-angka" className="relative py-12 sm:py-16 px-4 sm:px-6 lg:px-12 bg-white w-full overflow-hidden scroll-mt-16">
+      <section id="himasi-angka" className="relative py-12 sm:py-16 px-4 sm:px-6 lg:px-12 bg-white w-full overflow-x-clip scroll-mt-16">
         <div className="relative max-w-6xl mx-auto">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 items-stretch">
             
@@ -598,6 +598,7 @@ export default function Home() {
               {
                 number: "",
                 icon: CalendarBlank,
+                geser: "[--geser:24px]",
                 title: "Est. 2010",
                 subtitle: "16 tahun telah bersama dalam mengembangkan bakat dan minat mahasiswa Sistem Informasi.",
                 iconStyle: "bg-[#0c2340] border border-[#0094E0]/40 text-[#0094E0]",
@@ -605,6 +606,7 @@ export default function Home() {
               {
                 number: "",
                 icon: Users,
+                geser: "[--geser:52px]",
                 title: "3 Divisi",
                 subtitle: "Divisi yang telah bersatu dalam mengembangkan HIMASI dan Sistem Informasi.",
                 iconStyle: "bg-[#0094E0] text-[#002257] shadow-md shadow-[#0094E0]/25",
@@ -612,6 +614,7 @@ export default function Home() {
               {
                 number: "",
                 icon: Medal,
+                geser: "[--geser:80px]",
                 title: "30 Anggota Aktif",
                 subtitle: "30 anggota yang aktif dalam mengembangkan HIMASI dan Sistem Informasi.",
                 iconStyle: "bg-[#0c2340] border border-[#0094E0]/40 text-[#0094E0]",
@@ -623,7 +626,7 @@ export default function Home() {
                   key={idx}
                   direction="card-pop"
                   delay={idx * 160}
-                  className="h-full"
+                  className={`h-full lapis ${card.geser}`}
                 >
                   <div
                     className="h-full relative rounded-2xl bg-[#00296E] border border-white/10 p-5 sm:p-6 flex flex-col justify-between shadow-xl hover:-translate-y-1 hover:border-[#0094E0]/40 transition-all duration-300 group"
@@ -658,13 +661,13 @@ export default function Home() {
       </section>
 
       {/* SECTION: VISI & MISI KABINET (PERSIS SESUAI PROFILE PAGE) */}
-      <section id="visi-misi" className="relative py-12 sm:py-16 px-4 sm:px-6 lg:px-12 bg-gradient-to-b from-white via-[#f7faff] to-white w-full overflow-hidden scroll-mt-16">
+      <section id="visi-misi" className="relative py-12 sm:py-16 px-4 sm:px-6 lg:px-12 bg-gradient-to-b from-white via-[#f7faff] to-white w-full overflow-x-clip scroll-mt-16">
         <div className="max-w-6xl mx-auto">
           
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
             
             {/* Kolom Kiri: VISI (Bentuk Trapesium Presisi Sesuai Profile Page - Card Pop) */}
-            <ScrollReveal direction="card-pop" className="lg:col-span-5 h-full">
+            <ScrollReveal direction="card-pop" className="lg:col-span-5 h-full lapis [--geser:56px]">
               <div className="relative flex flex-col justify-between p-7 sm:p-9 lg:p-10 min-h-[380px] drop-shadow-2xl group overflow-hidden rounded-2xl h-full">
                 {/* Background SVG Trapesium with exact path - Single Solid Color #00296E */}
                 <svg

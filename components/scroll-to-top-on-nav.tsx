@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
+import { afterOpening } from "@/lib/utils/opening";
 
 /**
  * ScrollToTopOnNav
@@ -17,10 +18,12 @@ export default function ScrollToTopOnNav() {
         const targetId = window.location.hash.replace("#", "");
         const el = document.getElementById(targetId);
         if (el) {
-          setTimeout(() => {
-            el.scrollIntoView({ behavior: "smooth", block: "start" });
-          }, 100);
-          return;
+          // Layar loading menahan halaman di puncak, jadi tunggu sampai selesai
+          return afterOpening(() => {
+            setTimeout(() => {
+              el.scrollIntoView({ behavior: "smooth", block: "start" });
+            }, 100);
+          });
         }
       }
 

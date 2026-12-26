@@ -23,7 +23,7 @@ export default function Footer() {
   };
 
   return (
-    <footer className="relative w-full overflow-hidden bg-gradient-to-b from-white via-[#eaf2fc] to-[#c7ddf5] text-slate-800 pt-16 sm:pt-24 pb-8 sm:pb-12">
+    <footer data-scrollbar-track="#ffffff #c7ddf5" className="relative w-full overflow-hidden bg-gradient-to-b from-white via-[#eaf2fc] to-[#c7ddf5] text-slate-800 pt-16 sm:pt-24 pb-8 sm:pb-12">
       
       {/* Container Utama Konten Footer */}
       <div className="relative max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 z-10">

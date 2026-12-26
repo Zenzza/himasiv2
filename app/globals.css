@@ -46,24 +46,95 @@ body {
   position: relative;
 }
 
-/* Custom scrollbar for modern feel */
+/* Scrollbar: a slim rounded bar in the brand blues. The transparent border keeps it off the edges */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 12px;
+  height: 12px;
 }
 
-::-webkit-scrollbar-track {
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
   background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #0094e0;
+  min-width: 48px;
+  min-height: 48px;
+  border: 3px solid transparent;
   border-radius: 9999px;
-  opacity: 0.5;
+  background: linear-gradient(to bottom, #38bdf8, #0094e0) padding-box;
+}
+
+::-webkit-scrollbar-thumb:horizontal {
+  background: linear-gradient(to right, #38bdf8, #0094e0) padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #00296e;
+  border-width: 2px;
+}
+
+/* The page bar rests slim, then widens and brightens while scrolling or with the mouse near it (lib/utils/scrollbar.ts).
+   body carries the transition, because a scrollbar part cannot. Not inherited, so the rest of the page is not restyled */
+@property --scrollbar-gap {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 4px;
+}
+
+@property --scrollbar-top {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #0094e0;
+}
+
+/* Track colours: lib/utils/scrollbar.ts sets them on body to match the section on screen */
+@property --scrollbar-track-top {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+
+@property --scrollbar-track-bottom {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+
+body::-webkit-scrollbar-track {
+  --scrollbar-track-top: inherit;
+  --scrollbar-track-bottom: inherit;
+  background: linear-gradient(to bottom, var(--scrollbar-track-top), var(--scrollbar-track-bottom));
+}
+
+body[data-scrollbar-active] {
+  --scrollbar-gap: 2px;
+  --scrollbar-top: #38bdf8;
+}
+
+body::-webkit-scrollbar-thumb,
+body::-webkit-scrollbar-thumb:hover {
+  --scrollbar-gap: inherit;
+  --scrollbar-top: inherit;
+  border-width: var(--scrollbar-gap);
+  background: linear-gradient(to bottom, var(--scrollbar-top), #0094e0) padding-box;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body {
+    transition: --scrollbar-gap 700ms ease-out, --scrollbar-top 700ms ease-out,
+      --scrollbar-track-top 300ms ease-out, --scrollbar-track-bottom 300ms ease-out;
+  }
+
+  body[data-scrollbar-active] {
+    transition-duration: 300ms;
+  }
+}
+
+/* Firefox. Not for Chrome: there scrollbar-color would switch the bar above off */
+@supports not selector(::-webkit-scrollbar) {
+  html {
+    scrollbar-color: #0094e0 transparent;
+  }
 }
 
 /* Infinite Text Carousel / Marquee (GPU Accelerated) */
@@ -129,6 +200,38 @@ body {
     .hero-parallax-text {
       animation-name: heroParallaxText, heroParallaxTextFade;
       animation-range: 0 100vh, 20vh 30vh;
+    }
+  }
+}
+
+/* Homepage layers: each element sits at its own place mid-screen and drifts vertically by --geser.
+   translate, not transform: ScrollReveal already animates transform on the same elements */
+@keyframes lapisGeser {
+  from {
+    translate: 0 var(--geser);
+  }
+  to {
+    translate: 0 calc(var(--geser) * -1);
+  }
+}
+
+.lapis-foto {
+  --geser: -6%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .lapis-foto {
+      animation: lapisGeser 1ms linear both;
+      animation-timeline: view();
+    }
+
+    /* Below 1024px the cards stack or share a column, so they would overlap */
+    @media (min-width: 1024px) {
+      .lapis {
+        animation: lapisGeser 1ms linear both;
+        animation-timeline: view();
+      }
     }
   }
 }
@@ -566,9 +669,35 @@ body {
    HIMASI Cyber-Luxe Intro Loading Screen Animations (Walbi-inspired)
    ========================================================================== */
 
-/* Preloader State: Kunci background solid #00296E */
-body:has(#himasi-preloader-root) {
+/* Preloader State: Kunci background solid #00296E, sampai layar loading mulai larut */
+body:has(#himasi-preloader-root:not([data-keluar])) {
+  /* Over the colours that the script sets for the page behind the loading screen */
+  --scrollbar-track-top: #00296e !important;
+  --scrollbar-track-bottom: #00296e !important;
   background-color: #00296E !important;
+}
+
+@keyframes heroOpeningPhoto {
+  from {
+    scale: 1.14;
+  }
+}
+
+@keyframes heroOpeningText {
+  0%, 70% {
+    opacity: 0;
+  }
+}
+
+/* The hero settles while the tiles clear; same 2.2s, so nothing is cut off when the layer goes */
+@media (prefers-reduced-motion: no-preference) {
+  body:has(#himasi-preloader-root[data-keluar]) .hero-parallax-photo img {
+    animation: heroOpeningPhoto 2.2s cubic-bezier(0.25, 0.1, 0.2, 1) both;
+  }
+
+  body:has(#himasi-preloader-root[data-keluar]) .hero-parallax-text > div {
+    animation: heroOpeningText 2.2s linear both;
+  }
 }
 
 @keyframes introRayPulse {

@@ -5,6 +5,7 @@ import Navbar from "@/components/navbar";
 import BackToTop from "@/components/back-to-top";
 import LoadingScreen from "@/components/loading-screen";
 import ScrollToTopOnNav from "@/components/scroll-to-top-on-nav";
+import ScrollbarMotion from "@/components/scrollbar-motion";
 import { PhosphorIconProvider } from "@/components/providers/phosphor-icon-provider";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
@@ -87,6 +88,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col font-sans bg-white dark:bg-[#001740] text-[#091e42] dark:text-slate-100 selection:bg-[#0094E0]/20 selection:text-[#00296E]">
         <PhosphorIconProvider>
           <ScrollToTopOnNav />
+          <ScrollbarMotion />
           <LoadingScreen>
             <Navbar />
             <main className="flex-1 w-full overflow-x-clip max-w-full">{children}</main>

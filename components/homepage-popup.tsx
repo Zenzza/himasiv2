@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { X, MegaphoneSimple, ArrowSquareOut } from "@phosphor-icons/react";
 import { type PopupItem } from "@/lib/types/popup";
 import { getActivePopup } from "@/lib/supabase/popup";
+import { afterOpening } from "@/lib/utils/opening";
 
 export default function HomepagePopup() {
   const [popup, setPopup] = useState<PopupItem | null>(null);
@@ -13,6 +14,7 @@ export default function HomepagePopup() {
 
   useEffect(() => {
     let timer: NodeJS.Timeout | null = null;
+    let cancelWait: (() => void) | null = null;
     let isMounted = true;
 
     async function checkActivePopup() {
@@ -32,12 +34,14 @@ export default function HomepagePopup() {
 
         setPopup(active);
 
-        // Beri jeda 1.2 detik agar animasi hero banner beranda tidak terpotong
-        timer = setTimeout(() => {
-          if (isMounted) {
-            setIsOpen(true);
-          }
-        }, 1200);
+        // Beri jeda 1.2 detik setelah layar loading hilang agar animasi hero banner beranda tidak terpotong
+        cancelWait = afterOpening(() => {
+          timer = setTimeout(() => {
+            if (isMounted) {
+              setIsOpen(true);
+            }
+          }, 1200);
+        });
       } catch {
         // Fallback hening jika penyimpanan lokal atau service belum siap
       }
@@ -47,6 +51,7 @@ export default function HomepagePopup() {
 
     return () => {
       isMounted = false;
+      cancelWait?.();
       if (timer) clearTimeout(timer);
     };
   }, []);
