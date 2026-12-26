@@ -46,24 +46,95 @@ body {
   position: relative;
 }
 
-/* Custom scrollbar for modern feel */
+/* Scrollbar: a slim rounded bar in the brand blues. The transparent border keeps it off the edges */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 12px;
+  height: 12px;
 }
 
-::-webkit-scrollbar-track {
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
   background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #0094e0;
+  min-width: 48px;
+  min-height: 48px;
+  border: 3px solid transparent;
   border-radius: 9999px;
-  opacity: 0.5;
+  background: linear-gradient(to bottom, #38bdf8, #0094e0) padding-box;
+}
+
+::-webkit-scrollbar-thumb:horizontal {
+  background: linear-gradient(to right, #38bdf8, #0094e0) padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #00296e;
+  border-width: 2px;
+}
+
+/* The page bar rests slim, then widens and brightens while scrolling or with the mouse near it (lib/utils/scrollbar.ts).
+   body carries the transition, because a scrollbar part cannot. Not inherited, so the rest of the page is not restyled */
+@property --scrollbar-gap {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 4px;
+}
+
+@property --scrollbar-top {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #0094e0;
+}
+
+/* Track colours: lib/utils/scrollbar.ts sets them on body to match the section on screen */
+@property --scrollbar-track-top {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+
+@property --scrollbar-track-bottom {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+
+body::-webkit-scrollbar-track {
+  --scrollbar-track-top: inherit;
+  --scrollbar-track-bottom: inherit;
+  background: linear-gradient(to bottom, var(--scrollbar-track-top), var(--scrollbar-track-bottom));
+}
+
+body[data-scrollbar-active] {
+  --scrollbar-gap: 2px;
+  --scrollbar-top: #38bdf8;
+}
+
+body::-webkit-scrollbar-thumb,
+body::-webkit-scrollbar-thumb:hover {
+  --scrollbar-gap: inherit;
+  --scrollbar-top: inherit;
+  border-width: var(--scrollbar-gap);
+  background: linear-gradient(to bottom, var(--scrollbar-top), #0094e0) padding-box;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body {
+    transition: --scrollbar-gap 700ms ease-out, --scrollbar-top 700ms ease-out,
+      --scrollbar-track-top 300ms ease-out, --scrollbar-track-bottom 300ms ease-out;
+  }
+
+  body[data-scrollbar-active] {
+    transition-duration: 300ms;
+  }
+}
+
+/* Firefox. Not for Chrome: there scrollbar-color would switch the bar above off */
+@supports not selector(::-webkit-scrollbar) {
+  html {
+    scrollbar-color: #0094e0 transparent;
+  }
 }
 
 /* Infinite Text Carousel / Marquee (GPU Accelerated) */
@@ -91,94 +162,595 @@ body {
   }
 }
 
-/* Hero parallax: photo lags, text leads and fades before reaching faces */
-@keyframes heroParallaxPhoto {
-  to {
-    transform: translate3d(0, 15vh, 0);
-  }
+/* Tentang: text beside the whole video thumbnail. --sisi: side padding, as on the sections below.
+   --tepi: pinned padding. --sisa: height of all but the thumbnail */
+.dinding-isi {
+  --sisi: 1rem;
+  --tepi: 16px;
+  --sisa: 476px;
+  padding-block: 64px 16px;
 }
 
-@keyframes heroParallaxText {
-  to {
-    transform: translate3d(0, -5vh, 0);
-  }
-}
-
-@keyframes heroParallaxTextFade {
-  to {
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: scroll()) {
-    .hero-parallax-photo,
-    .hero-parallax-text {
-      /* Some Firefox versions need a nonzero duration; scroll sets the progress */
-      animation-duration: 1ms;
-      animation-timing-function: linear;
-      animation-fill-mode: both;
-      animation-timeline: scroll(root block);
-    }
-
-    .hero-parallax-photo {
-      animation-name: heroParallaxPhoto;
-      animation-range: 0 100vh;
-    }
-
-    .hero-parallax-text {
-      animation-name: heroParallaxText, heroParallaxTextFade;
-      animation-range: 0 100vh, 20vh 30vh;
-    }
-  }
-}
-
-/* Hero tiles: white squares close the photo on scroll, bottom row first */
-.hero-tiles {
+.tentang-isi {
   display: grid;
-  grid-template-columns: repeat(12, 1fr);
-  pointer-events: none;
+  grid-template-columns: 5fr 7fr;
+  grid-template-rows: 1fr auto auto auto 1fr;
+  column-gap: 56px;
+  width: 100%;
+  max-width: calc(72rem + 2 * var(--sisi));
+  margin-inline: auto;
+  padding-inline: var(--sisi);
+  color: #00296e;
 }
 
-.hero-tile {
-  --exit: var(--exit-m);
+@media (min-width: 40em) {
+  .dinding-isi {
+    --sisi: 1.5rem;
+  }
+}
+
+@media (min-width: 64em) {
+  .dinding-isi {
+    --sisi: 3rem;
+  }
+}
+
+.tentang-isi hgroup {
+  grid-row: 2;
+  margin-bottom: 20px;
+}
+
+.tentang-isi h2 {
+  font-size: clamp(1.9rem, 3.4vw, 3.1rem);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+}
+
+.tentang-kenal {
+  width: fit-content;
+  margin-bottom: 12px;
+  padding-bottom: 3px;
+  border-bottom: 2px solid #0094e0;
+  color: #475569;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.tentang-kabinet {
+  margin-top: 4px;
+  color: #0077b6;
+  font-size: clamp(1.15rem, 1.95vw, 1.8rem);
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.tentang-kalimat {
+  grid-row: 3;
+  font-size: clamp(1.125rem, 1.55vw, 1.4rem);
+  font-weight: 500;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.tentang-kata .tebal {
+  color: #0077b6;
+  font-weight: 700;
+}
+
+.tentang-aksi {
+  grid-row: 4;
+  margin-top: 28px;
+}
+
+.tentang-aksi a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding-inline: 24px;
+  border-radius: 8px;
+  background: #00296e;
+  color: #ffffff;
+  font-weight: 600;
+  transition: background-color 200ms;
+}
+
+.tentang-aksi a:hover,
+.tentang-kartu :is(button, a):hover {
+  background: #1f4e79;
+}
+
+.tentang-aksi a:focus-visible {
+  outline: 3px solid #00296e;
+  outline-offset: 3px;
+}
+
+.tentang-kartu {
+  grid-column: 2;
+  grid-row: 1 / -1;
+  align-self: center;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #00296e;
+  box-shadow: 0 22px 48px rgba(0, 41, 110, 0.24);
+  transform-origin: 50% 100%;
+}
+
+.tentang-sampul :is(img, iframe) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: scale 500ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tentang-kartu figcaption {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 10px 14px;
+}
+
+.tentang-kartu :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding-inline: 12px;
+  border-radius: 10px;
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tentang-kartu a {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.tentang-kartu :is(button, a):focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: -3px;
+}
+
+.tentang-ikon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #00296e;
+}
+
+.tentang-ikon svg {
+  width: 50%;
+  height: 50%;
+}
+
+/* The thumbnail is part of the button, without a second tab stop */
+.tentang-kartu:not([data-main]) button::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: 100vw;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .tentang-kartu:not([data-main]):hover img {
+    scale: 1.02;
+  }
+}
+
+@media (forced-colors: active) {
+  .tentang-kartu,
+  .tentang-kartu button,
+  .tentang-aksi a {
+    border: 2px solid;
+  }
+}
+
+@media (max-width: 56.24em) {
+  .tentang-isi {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  .tentang-isi hgroup,
+  .tentang-kartu,
+  .tentang-kalimat,
+  .tentang-aksi {
+    grid-area: auto;
+  }
+
+  .tentang-isi hgroup {
+    margin-bottom: 14px;
+  }
+
+  .tentang-kartu {
+    border-radius: 14px;
+  }
+
+  .tentang-kartu figcaption {
+    gap: 0;
+    padding: 4px 6px;
+  }
+
+  .tentang-kartu :is(button, a) {
+    gap: 9px;
+    padding-inline: 7px;
+    font-size: 0.9375rem;
+  }
+
+  .tentang-kartu a {
+    font-size: 0.875rem;
+  }
+
+  .tentang-ikon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .tentang-kalimat {
+    margin-top: 20px;
+    font-size: clamp(1.0625rem, 2.6vw, 1.35rem);
+  }
+
+  .tentang-aksi {
+    margin-top: 18px;
+  }
+}
+
+/* Phones: tight enough for the space between the browser bars. By width: the height changes when a bar hides */
+@media (max-width: 37.49em) {
+  .dinding-isi {
+    --tepi: 8px;
+    --sisa: 440px;
+  }
+
+  .tentang-isi hgroup {
+    margin-bottom: 8px;
+  }
+
+  .tentang-kenal {
+    margin-bottom: 7px;
+    padding-bottom: 2px;
+  }
+
+  .tentang-kabinet {
+    margin-top: 2px;
+  }
+
+  .tentang-kartu figcaption {
+    padding-block: 0;
+  }
+
+  .tentang-kalimat {
+    margin-top: 10px;
+    font-size: 1rem;
+    line-height: 1.45;
+  }
+
+  .tentang-aksi {
+    margin-top: 10px;
+  }
+}
+
+@media (max-width: 23.4em) {
+  .tentang-kartu :is(button, a) {
+    gap: 7px;
+    padding-inline: 5px;
+    font-size: 0.875rem;
+  }
+
+  .tentang-kartu a {
+    font-size: 0.8125rem;
+  }
+
+  .tentang-ikon {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+/* Tumpukan: Visi & Misi on the homepage. A plain list first; the guard at the end adds the stacking */
+.tumpukan-isi {
+  --kartu: 18.5rem;
+  --jarak: 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  overflow-wrap: break-word;
+}
+
+.tumpukan-visi p {
+  margin-top: var(--jarak);
+  color: #00296e;
+  font-size: clamp(1.125rem, 1.8vw, 1.625rem);
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.015em;
+  text-wrap: pretty;
+}
+
+.tumpukan-visi strong {
+  font-weight: 700;
+}
+
+.tumpukan-misi ol {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin-top: var(--jarak);
+}
+
+.tumpukan-kartu {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: var(--kartu);
+  padding: 18px 18px 22px;
+  background: #dff1fc;
+  color: #12315c;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  box-shadow: 0 -10px 24px -14px rgba(0, 25, 70, 0.45);
+}
+
+.tumpukan-kartu > span {
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.tumpukan-kartu p {
+  max-width: 34em;
+  text-wrap: pretty;
+}
+
+.tumpukan-kartu strong {
+  font-weight: 600;
+}
+
+.tumpukan-misi li:nth-child(2) .tumpukan-kartu {
+  background: #b5dff8;
+  color: #0b2850;
+}
+
+.tumpukan-misi li:nth-child(3) .tumpukan-kartu {
+  background: #00588c;
+  color: #fff;
+}
+
+.tumpukan-misi li:nth-child(4) .tumpukan-kartu {
+  background: #00417d;
+  color: #fff;
+}
+
+.tumpukan-misi li:nth-child(5) .tumpukan-kartu {
+  background: #00296e;
+  color: #fff;
+}
+
+@media (min-width: 37.5em) {
+  .tumpukan-isi {
+    --kartu: 17rem;
+    --jarak: 24px;
+  }
+
+  .tumpukan-kartu {
+    padding: 26px 30px 30px;
+    font-size: 1.1875rem;
+  }
+
+  .tumpukan-kartu > span {
+    font-size: 4rem;
+  }
+}
+
+@media (min-width: 68.75em) {
+  .tumpukan-isi {
+    grid-template-columns: 5fr 7fr;
+    gap: 64px;
+  }
+}
+
+@media (forced-colors: active) {
+  .tumpukan-kartu {
+    border: 1px solid;
+  }
+}
+
+@keyframes tumpukanMundur {
+  to {
+    transform: scale(calc(1 - (4 - var(--n)) * 0.035));
+  }
+}
+
+/* em, so enlarged text falls back to the list: a pinned card taller than the window would hide its last lines.
+   Device height, so a phone does not switch layout mid-scroll when its address bar hides */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) and (min-height: 34em) and (min-device-height: 43em) {
+  @supports (animation-timeline: view()) and (animation-range: entry) {
+    /* --lepas: the headings let go when this much of the stack is left, so no card slides over them */
+    .tumpukan-isi {
+      --lepas: calc(var(--kartu) + var(--jarak));
+    }
+
+    /* The first card needs more lines here, so it is taller than the others */
+    @media (max-width: 24.36em) {
+      .tumpukan-isi {
+        --lepas: 24rem;
+      }
+    }
+
+    .tumpukan-misi h2 {
+      position: sticky;
+      top: 76px;
+      margin-bottom: var(--lepas);
+    }
+
+    .tumpukan-misi ol {
+      view-timeline: --tumpukan;
+      margin-top: calc(var(--jarak) - var(--lepas));
+    }
+
+    .tumpukan-misi li {
+      position: sticky;
+      top: calc(108px + var(--jarak) + var(--n) * 12px);
+    }
+
+    .tumpukan-kartu {
+      transform-origin: 50% 0;
+      animation: tumpukanMundur 1ms linear both;
+      animation-timeline: --tumpukan;
+      animation-range: contain calc(var(--n) * 20%) contain 100%;
+    }
+
+    @media (min-width: 37.5em) {
+      .tumpukan-misi h2 {
+        top: 104px;
+      }
+
+      .tumpukan-misi li {
+        top: calc(144px + var(--jarak) + var(--n) * 16px);
+      }
+    }
+
+    @media (min-width: 68.75em) {
+      .tumpukan-visi {
+        position: sticky;
+        top: 104px;
+        align-self: start;
+        min-height: calc(2.5rem + var(--lepas));
+      }
+    }
+  }
+}
+
+/* Masuk dinding: the hero and Tentang share one pinned screen. components/hero-dinding.tsx moves them */
+.hero-dinding {
   position: relative;
 }
 
-@media (min-width: 768px) {
-  .hero-tiles {
-    grid-template-columns: repeat(20, 1fr);
-  }
-
-  .hero-tile {
-    --exit: var(--exit-d);
-  }
+.dinding-judul,
+.dinding-kabinet {
+  display: inline-block;
 }
 
-/* -1px overlap hides hairline gaps between fractional-width squares */
-.hero-tile::after {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  background: #ffffff;
-  opacity: 0;
+.dinding-tanah,
+.dinding-putih {
+  display: none;
 }
 
-@keyframes heroTileExit {
-  to {
-    opacity: 1;
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) and (max-width: 37.49em) and (min-height: 37.5em) and (min-device-height: 46.25em), (prefers-reduced-motion: no-preference) and (forced-colors: none) and (min-width: 37.5em) and (min-height: 43.75em), (prefers-reduced-motion: no-preference) and (forced-colors: none) and (min-width: 56.25em) and (min-height: 37.5em) {
+  .hero-dinding:not([data-statis]) {
+    /* lvh: hiding the phone address bar changes no height and shows no gap. --bilah is the part behind that bar */
+    --bilah: calc(100lvh - 100svh);
+    height: calc((100lvh - 64px) * 3.25);
+
+    .hero-dinding-layar {
+      position: sticky;
+      top: 64px;
+      height: calc(100lvh - 64px);
+      overflow: clip;
+      background: #ffffff;
+    }
+
+    .dinding-hero,
+    .dinding-isi {
+      position: absolute;
+      inset: 0;
+      height: auto;
+      min-height: 0;
+      margin: 0;
+    }
+
+    /* Keeps the hero's own layers below Tentang */
+    .dinding-hero {
+      z-index: 0;
+    }
+
+    .dinding-isi {
+      z-index: 1;
+      display: grid;
+      align-items: safe center;
+      padding-block: var(--tepi) calc(var(--tepi) + var(--bilah));
+      background: transparent;
+      pointer-events: none;
+    }
+
+    /* On the wall each is one line */
+    .dinding-judul,
+    .dinding-kabinet {
+      white-space: nowrap;
+    }
+
+    /* Hidden until the script has placed them, and while the hero shows */
+    .dinding-judul,
+    .dinding-kabinet,
+    .tentang-kenal,
+    .tentang-kartu,
+    .tentang-kata,
+    .tentang-aksi {
+      opacity: 0;
+    }
+
+    .dinding-tanah,
+    .dinding-putih {
+      display: block;
+      position: absolute;
+    }
+
+    /* The mask stops are places in the photo: the grass starts there */
+    .dinding-tanah {
+      background: url("/hero-banner-kosong.jpg") 0 0 / 100% 100%;
+      mask-image: linear-gradient(transparent 79%, #000 87%);
+      opacity: 0;
+    }
+
+    .dinding-putih {
+      inset: 0;
+      opacity: 0;
+    }
+
+    .dinding-panah {
+      margin-bottom: var(--bilah);
+    }
+
+    .hero-parallax-text {
+      margin-bottom: var(--bilah);
+    }
+
+    /* The maths places the ground and the wall text for this position, not for the one set in the dashboard */
+    .hero-parallax-photo img {
+      object-position: center;
+    }
+
+    .dinding-pudar-bawah {
+      display: none;
+    }
+
+    .hero-parallax-photo,
+    .dinding-tanah,
+    .dinding-judul,
+    .dinding-kabinet,
+    .tentang-kartu {
+      will-change: transform;
+    }
   }
-}
 
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: scroll()) {
-    .hero-tile::after {
-      animation-name: heroTileExit;
-      animation-duration: 1ms;
-      animation-timing-function: linear;
-      animation-fill-mode: both;
-      animation-timeline: scroll(root block);
-      animation-range: calc(10vh + var(--exit) * 40vh) calc(30vh + var(--exit) * 40vh);
+  /* One column: on a short screen the thumbnail gives way, still whole, so all of Tentang fits */
+  @media (max-width: 56.24em) {
+    .hero-dinding:not([data-statis]) .tentang-sampul {
+      max-width: calc(max(120px, 100svh - var(--sisa)) * 16 / 9);
+      margin-inline: auto;
     }
   }
 }
@@ -566,9 +1138,48 @@ body {
    HIMASI Cyber-Luxe Intro Loading Screen Animations (Walbi-inspired)
    ========================================================================== */
 
-/* Preloader State: Kunci background solid #00296E */
-body:has(#himasi-preloader-root) {
+/* Preloader State: Kunci background solid #00296E, sampai layar loading mulai larut */
+body:has(#himasi-preloader-root:not([data-keluar])) {
+  /* Over the colours that the script sets for the page behind the loading screen */
+  --scrollbar-track-top: #00296e !important;
+  --scrollbar-track-bottom: #00296e !important;
   background-color: #00296E !important;
+}
+
+@keyframes heroOpeningPhoto {
+  from {
+    scale: 1.14;
+  }
+}
+
+@keyframes heroOpeningText {
+  0%, 70% {
+    opacity: 0;
+  }
+}
+
+/* The hero settles while the tiles clear; same 2.2s, so nothing is cut off when the layer goes */
+@media (prefers-reduced-motion: no-preference) {
+  body:has(#himasi-preloader-root[data-keluar]) .hero-parallax-photo img {
+    animation: heroOpeningPhoto 2.2s cubic-bezier(0.25, 0.1, 0.2, 1) both;
+  }
+
+  /* While pinned, the words on the wall must settle together with the photo */
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) and (max-width: 37.49em) and (min-height: 37.5em) and (min-device-height: 46.25em), (prefers-reduced-motion: no-preference) and (forced-colors: none) and (min-width: 37.5em) and (min-height: 43.75em), (prefers-reduced-motion: no-preference) and (forced-colors: none) and (min-width: 56.25em) and (min-height: 37.5em) {
+    body:has(#himasi-preloader-root[data-keluar]) .hero-dinding:not([data-statis]) {
+      .hero-parallax-photo img {
+        animation: none;
+      }
+
+      .hero-dinding-layar {
+        animation: heroOpeningPhoto 2.2s cubic-bezier(0.25, 0.1, 0.2, 1) both;
+      }
+    }
+  }
+
+  body:has(#himasi-preloader-root[data-keluar]) .hero-parallax-text > div {
+    animation: heroOpeningText 2.2s linear both;
+  }
 }
 
 @keyframes introRayPulse {

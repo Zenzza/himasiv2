@@ -26,34 +26,8 @@ const CATEGORIES = [
 
 export default function BeritaPage() {
   // Optimalisasi Cache-First (Stale-While-Revalidate): Muat instan dari cache lokal jika ada
-  const [articles, setArticles] = useState<BeritaItem[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const raw = localStorage.getItem("himasi_berita_local_cache");
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        }
-      } catch {
-        // Abaikan parse error
-      }
-    }
-    return [];
-  });
-  const [loading, setLoading] = useState(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const raw = localStorage.getItem("himasi_berita_local_cache");
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) return false;
-        }
-      } catch {
-        // Abaikan parse error
-      }
-    }
-    return true;
-  });
+  const [articles, setArticles] = useState<BeritaItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -65,6 +39,17 @@ export default function BeritaPage() {
   useEffect(() => {
     let isMounted = true;
     async function loadData() {
+      // Dibaca di sini, bukan di useState: render pertama harus sama dengan HTML dari server
+      try {
+        const cached = JSON.parse(localStorage.getItem("himasi_berita_local_cache") ?? "null");
+        if (Array.isArray(cached) && cached.length > 0) {
+          setArticles(cached);
+          setLoading(false);
+        }
+      } catch {
+        // Abaikan parse error
+      }
+
       try {
         const liveArticles = await getPublishedBerita();
         if (isMounted) {

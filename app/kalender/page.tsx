@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect, useCallback, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   CaretLeft,
@@ -79,7 +79,7 @@ const CATEGORY_FILTERS = [
   { id: "Libur", label: "Libur Nasional" },
 ];
 
-export default function KalenderPage() {
+function IsiKalender() {
   // Inisialisasi kalender dengan bulan & tahun yang sedang berjalan secara dinamis (real-time)
   const [currentYear, setCurrentYear] = useState(() => new Date().getFullYear());
   const [currentMonth, setCurrentMonth] = useState(() => new Date().getMonth());
@@ -335,37 +335,7 @@ export default function KalenderPage() {
   };
 
   return (
-    <div className="flex flex-col w-full max-w-full overflow-x-clip bg-white text-[#091e42] min-h-screen">
-      
-      {/* ============================================================ */}
-      {/* SECTION HEADER: PERSIS SESUAI STYLE PAGE LAIN */}
-      {/* Breadcrumb HOME / KALENDER, Judul Tengah Besar, dan Subjudul */}
-      {/* ============================================================ */}
-      <section className="relative pt-10 sm:pt-14 pb-8 sm:pb-12 px-4 sm:px-6 lg:px-12 bg-white w-full overflow-hidden">
-        <ScrollReveal className="max-w-6xl mx-auto">
-          <div className="relative text-center max-w-3xl mx-auto">
-            {/* Breadcrumb Sesuai Referensi: HOME / KALENDER */}
-            <div className="flex items-center justify-center gap-2 text-xs font-semibold text-slate-500 uppercase tracking-widest mb-3">
-              <Link href="/" className="text-[#0094E0] hover:underline">
-                HOME
-              </Link>
-              <span className="text-slate-300">/</span>
-              <span className="text-slate-600">KALENDER</span>
-            </div>
-
-            {/* Judul Utama: Kalender */}
-            <h1 className="text-4xl sm:text-5xl md:text-6xl font-black text-[#00296E] tracking-tight leading-tight">
-              Kalender Kegiatan
-            </h1>
-
-            {/* Subjudul Sesuai Referensi */}
-            <p className="mt-3 text-slate-600 text-sm sm:text-base leading-relaxed font-normal">
-              Agenda akademik, linimasa kegiatan mahasiswa, dan jadwal resmi kepengurusan HIMASI
-            </p>
-          </div>
-        </ScrollReveal>
-      </section>
-
+    <>
       {/* ============================================================ */}
       {/* SECTION KALENDER INTERAKTIF (PERSIS SESUAI GAMBAR REFERENSI) */}
       {/* Navigasi Bulan, Hari Mon-Sun, Tanggal Border Squircle + Dot */}
@@ -807,12 +777,54 @@ export default function KalenderPage() {
           <span className="text-xs sm:text-sm font-semibold">{downloadToast}</span>
         </div>
       )}
+    </>
+  );
+}
+
+const subscribeNever = () => () => {};
+
+export default function KalenderPage() {
+  // Halaman ini dibuat saat build, jadi HTML-nya tidak tahu tanggal hari ini dan cache pengunjung
+  const inBrowser = useSyncExternalStore(subscribeNever, () => true, () => false);
+
+  return (
+    <div className="flex flex-col w-full max-w-full overflow-x-clip bg-white text-[#091e42] min-h-screen">
+      
+      {/* ============================================================ */}
+      {/* SECTION HEADER: PERSIS SESUAI STYLE PAGE LAIN */}
+      {/* Breadcrumb HOME / KALENDER, Judul Tengah Besar, dan Subjudul */}
+      {/* ============================================================ */}
+      <section className="relative pt-10 sm:pt-14 pb-8 sm:pb-12 px-4 sm:px-6 lg:px-12 bg-white w-full overflow-hidden">
+        <ScrollReveal className="max-w-6xl mx-auto">
+          <div className="relative text-center max-w-3xl mx-auto">
+            {/* Breadcrumb Sesuai Referensi: HOME / KALENDER */}
+            <div className="flex items-center justify-center gap-2 text-xs font-semibold text-slate-500 uppercase tracking-widest mb-3">
+              <Link href="/" className="text-[#0094E0] hover:underline">
+                HOME
+              </Link>
+              <span className="text-slate-300">/</span>
+              <span className="text-slate-600">KALENDER</span>
+            </div>
+
+            {/* Judul Utama: Kalender */}
+            <h1 className="text-4xl sm:text-5xl md:text-6xl font-black text-[#00296E] tracking-tight leading-tight">
+              Kalender Kegiatan
+            </h1>
+
+            {/* Subjudul Sesuai Referensi */}
+            <p className="mt-3 text-slate-600 text-sm sm:text-base leading-relaxed font-normal">
+              Agenda akademik, linimasa kegiatan mahasiswa, dan jadwal resmi kepengurusan HIMASI
+            </p>
+          </div>
+        </ScrollReveal>
+      </section>
+
+      {inBrowser && <IsiKalender />}
 
       {/* ============================================================ */}
       {/* FOOTER KONSISTEN DENGAN SELURUH HALAMAN */}
       {/* ============================================================ */}
       <Footer />
-
     </div>
   );
 }
