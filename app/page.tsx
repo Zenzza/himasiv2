@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, type CSSProperties } from "react";
 import Link from "next/link";
 import {
   CalendarBlank,
@@ -9,7 +9,7 @@ import {
   CaretDown,
   CaretUp,
   Play,
-  Clock,
+  Stop,
   ArrowRight,
   LockSimple,
   Sparkle,
@@ -28,7 +28,7 @@ import dynamic from "next/dynamic";
 import Footer from "@/components/footer";
 import ScrollReveal from "@/components/scroll-reveal";
 import HeroBannerImage from "@/components/hero-banner-image";
-import HeroTiles from "@/components/hero-tiles";
+import HeroDinding, { DindingLayers } from "@/components/hero-dinding";
 import PengurusSpotlight from "@/components/pengurus-spotlight";
 import BeritaLaci from "@/components/berita-laci";
 import FloatingAlert, { type FloatingAlertType } from "@/components/ui/floating-alert";
@@ -65,6 +65,10 @@ import { ambilPengurusPublik } from "@/lib/supabase/pengurus-publik";
 
 // URL Video YouTube Company Profile HIMASI (Ganti link di sini sesuai kebutuhan)
 const YOUTUBE_VIDEO_URL = "https://youtu.be/ChpVoTLy36k";
+
+const TENTANG_KALIMAT =
+  "Himpunan Mahasiswa Sistem Informasi Institut Sains dan Bisnis Atma Luhur adalah Lembaga Keilmuan dan Kaderisasi yang menaungi seluruh mahasiswa Program Studi Sistem Informasi ISB Atma Luhur.";
+const TENTANG_TEBAL = new Set(["Keilmuan", "Kaderisasi", "seluruh", "mahasiswa"]);
 
 // Helper untuk mengekstrak Video ID dari berbagai format link YouTube
 function getYouTubeVideoId(url: string): string {
@@ -121,33 +125,28 @@ const FAQ_ITEMS = [
 ];
 
 // ===================================================================
-// MISI KABINET (PERSIS SESUAI PROFILE PAGE)
+// MISI KABINET (kalimatnya sama dengan app/profil/page.tsx)
 // ===================================================================
 const MISI_KABINET_ITEMS = [
   {
-    no: "01",
-    text: "Membangun lingkungan himpunan yang inklusif & supportive dengan menciptakan suasana organisasi yang nyaman, terbuka dan saling bantu, supaya semua anggota merasa didengar dan berkembang tanpa takut ketinggalan.",
-    highlight: false,
+    lead: "Membangun lingkungan himpunan yang inklusif & supportive",
+    text: "dengan menciptakan suasana organisasi yang nyaman, terbuka dan saling bantu, supaya semua anggota merasa didengar dan berkembang tanpa takut ketinggalan.",
   },
   {
-    no: "02",
-    text: "Mengoptimalkan media digital HIMASI secara edukatif, kreatif, dan interaktif yang tetap relevan dengan tujuan HIMASI sebagai sumber informasi dan inspirasi untuk mahasiswa SI",
-    highlight: false,
+    lead: "Mengoptimalkan media digital HIMASI",
+    text: "secara edukatif, kreatif, dan interaktif yang tetap relevan dengan tujuan HIMASI sebagai sumber informasi dan inspirasi untuk mahasiswa SI",
   },
   {
-    no: "03",
-    text: "Menguatkan kolaborasi eksternal dengan menjalin kerja sama dengan startup, UMKM, dan komunitas digital untuk membuka peluang sponsor, informasi, dan jaringan HIMASI",
-    highlight: false,
+    lead: "Menguatkan kolaborasi eksternal",
+    text: "dengan menjalin kerja sama dengan startup, UMKM, dan komunitas digital untuk membuka peluang sponsor, informasi, dan jaringan HIMASI",
   },
   {
-    no: "04",
-    text: "Mempercepat adaptasi teknologi dalam kegiatan organisasi dengan menggunakan platform digital untuk administrasi, koordinasi hingga evaluasi, supaya HIMASI lebih gesit dan efisien",
-    highlight: false,
+    lead: "Mempercepat adaptasi teknologi dalam kegiatan organisasi",
+    text: "dengan menggunakan platform digital untuk administrasi, koordinasi hingga evaluasi, supaya HIMASI lebih gesit dan efisien",
   },
   {
-    no: "05",
-    text: "Meneruskan program unggulan yang sudah berjalan dengan lebih terstruktur",
-    highlight: false,
+    lead: "Meneruskan program unggulan",
+    text: "yang sudah berjalan dengan lebih terstruktur",
   },
 ];
 
@@ -169,34 +168,8 @@ export default function Home() {
   );
 
   // State untuk Infinite Carousel Berita & Informasi (Sinkron Live dengan Berita Page)
-  const [newsList, setNewsList] = useState<BeritaItem[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const raw = localStorage.getItem("himasi_berita_local_cache");
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        }
-      } catch {
-        // Abaikan parse error
-      }
-    }
-    return FALLBACK_BERITA;
-  });
-  const [loadingNews, setLoadingNews] = useState(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const raw = localStorage.getItem("himasi_berita_local_cache");
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) return false;
-        }
-      } catch {
-        // Abaikan parse error
-      }
-    }
-    return true;
-  });
+  const [newsList, setNewsList] = useState<BeritaItem[]>(FALLBACK_BERITA);
+  const [loadingNews, setLoadingNews] = useState(true);
   const [copiedToast, setCopiedToast] = useState(false);
 
 
@@ -204,6 +177,17 @@ export default function Home() {
   useEffect(() => {
     let isMounted = true;
     async function loadHomeNews() {
+      // Dibaca di sini, bukan di useState: render pertama harus sama dengan HTML dari server
+      try {
+        const cached = JSON.parse(localStorage.getItem("himasi_berita_local_cache") ?? "null");
+        if (Array.isArray(cached) && cached.length > 0) {
+          setNewsList(cached);
+          setLoadingNews(false);
+        }
+      } catch {
+        // Abaikan parse error
+      }
+
       try {
         const liveArticles = await getPublishedBerita();
         if (isMounted) {
@@ -382,11 +366,12 @@ export default function Home() {
       {/* 0. Popup Pengumuman Beranda (Muncul saat pertama kali dibuka) */}
       <HomepagePopup />
       
-      <section data-scrollbar-track="#00296e" className="relative -mb-px w-full overflow-hidden h-[calc(100dvh-64px)] min-h-[calc(100dvh-64px)] sm:h-auto sm:min-h-[92vh] flex flex-col justify-center items-center">
+      <HeroDinding>
+      <section data-scrollbar-track="#00296e" className="relative -mb-px w-full overflow-hidden h-[calc(100dvh-64px)] min-h-[calc(100dvh-64px)] sm:h-auto sm:min-h-[92vh] flex flex-col justify-center items-center dinding-hero">
         
         {/* 1. Responsive Hero Banner System (Background Desktop & Mobile Berbeda) */}
         <HeroBannerImage />
-        <HeroTiles />
+        <DindingLayers />
 
         {/* 3. Ajakan Scroll: Simbol panah mengarah ke bawah memantul kecil di tengah bawah */}
         <button
@@ -394,7 +379,7 @@ export default function Home() {
           onClick={() => {
             document.getElementById("ikhtisar")?.scrollIntoView({ behavior: "smooth" });
           }}
-          className="absolute bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-20 focus-visible:z-30 flex flex-col items-center justify-center p-2 rounded-full cursor-pointer focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#00296E] focus-visible:ring-3 focus-visible:ring-white group select-none animate-bounce motion-reduce:animate-none"
+          className="dinding-panah absolute bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center justify-center p-2 rounded-full cursor-pointer focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#00296E] focus-visible:ring-3 focus-visible:ring-white group select-none animate-bounce motion-reduce:animate-none"
           aria-label="Scroll ke konten bawah"
         >
           <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/85 hover:bg-white backdrop-blur-md border border-slate-200/80 shadow-md hover:shadow-lg flex items-center justify-center transition-all duration-200 group-hover:scale-110 group-active:scale-95">
@@ -437,146 +422,80 @@ export default function Home() {
       </section>
 
       {/* SECTION: TENTANG KAMI & COMPANY PROFILE VIDEO (Sesuai Referensi) */}
-      <section id="ikhtisar" className="relative py-16 sm:py-18 px-4 sm:px-6 lg:px-12 bg-white w-full overflow-x-clip scroll-mt-16">
+      <section id="tentang-himasi" aria-labelledby="judul-tentang" className="dinding-isi relative bg-white w-full overflow-x-clip">
+        <div className="tentang-isi">
+          <hgroup>
+            <p className="tentang-kenal">Mengenal HIMASI</p>
+            <h2 id="judul-tentang">
+              <span className="dinding-judul">HIMASI Atma Luhur</span>
+            </h2>
+            <p className="tentang-kabinet">
+              <span className="dinding-kabinet">Kabinet REKSABUDAYA</span>
+            </p>
+          </hgroup>
 
-        <ScrollReveal className="relative max-w-6xl mx-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-center">
-            
-            {/* Kiri: Video Mockup Card (YouTube Player Style) */}
-            <div className="lg:col-span-7 lapis [--geser:20px]">
-              <div className="relative group">
-                <div
-                  onClick={() => {
-                    if (!isPlayingInline) setIsPlayingInline(true);
+          <figure className="tentang-kartu" data-main={isPlayingInline || undefined}>
+            <div className="tentang-sampul aspect-video overflow-clip">
+              {isPlayingInline ? (
+                <iframe
+                  src={`https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0&cc_load_policy=1&cc_lang_pref=id`}
+                  title="Pemutar video: Company Profile HIMASI"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              ) : (
+                <img
+                  src={thumbSrc}
+                  alt="Sampul video Company Profile Himpunan Mahasiswa Sistem Informasi, Kabinet REKSABUDAYA"
+                  width={1280}
+                  height={720}
+                  loading="lazy"
+                  decoding="async"
+                  onError={() => {
+                    setThumbSrc(`https://img.youtube.com/vi/${videoId}/hqdefault.jpg`);
                   }}
-                  className="relative w-full aspect-video rounded-2xl sm:rounded-3xl border-4 sm:border-[6px] border-slate-900 bg-slate-950 overflow-clip shadow-2xl hover:shadow-[0_20px_50px_rgba(0,41,110,0.25)] transition-all duration-300 cursor-pointer select-none"
-                  role="button"
-                  tabIndex={0}
-                  aria-label="Tonton Company Profile HIMASI"
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      setIsPlayingInline(true);
-                    }
-                  }}
-                >
-                  {isPlayingInline ? (
-                    <iframe
-                      className="w-full h-full"
-                      src={`https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0`}
-                      title="Company Profile HIMASI Atma Luhur"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                    />
-                  ) : (
-                    <>
-                      {/* Background Video Thumbnail from YouTube */}
-                      <img
-                        src={thumbSrc}
-                        alt="Thumbnail Company Profile HIMASI"
-                        loading="lazy"
-                        decoding="async"
-                        onError={() => {
-                          setThumbSrc(`https://img.youtube.com/vi/${videoId}/hqdefault.jpg`);
-                        }}
-                        className="absolute inset-x-0 -top-[8%] w-full h-[116%] lapis-foto object-cover object-center group-hover:scale-105 transition-transform duration-500"
-                      />
-
-                      {/* Gradient Overlays */}
-                      <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/85 via-black/40 to-transparent pointer-events-none" />
-                      <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/85 via-black/40 to-transparent pointer-events-none" />
-                      <div className="absolute inset-0 bg-blue-950/20 group-hover:bg-transparent transition-colors duration-300 pointer-events-none" />
-
-                      {/* Top Overlay: Header Info YouTube */}
-                      <div className="absolute top-3 left-3 sm:top-4 sm:left-4 right-3 sm:right-4 flex items-center gap-2.5 z-10 pointer-events-none">
-                        <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white p-0.5 shadow-md shrink-0 flex items-center justify-center">
-                          <img
-                            src="/logo-himasi.png"
-                            alt="HIMASI Logo"
-                            loading="lazy"
-                            decoding="async"
-                            className="w-full h-full object-contain"
-                          />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <h3 className="text-white text-xs sm:text-sm font-bold tracking-tight truncate drop-shadow-md">
-                            COMPANY PROFILE HIMASI 2026 KABINET REKSABUDAYA
-                          </h3>
-                          <p className="text-white/80 text-[10px] sm:text-xs drop-shadow-xs">
-                            HIMASI Atma Luhur
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Center: Red YouTube Play Button */}
-                      <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
-                        <div className="w-16 h-11 sm:w-20 sm:h-14 rounded-2xl bg-[#ff0000] group-hover:bg-red-700 shadow-[0_10px_25px_rgba(255,0,0,0.4)] flex items-center justify-center transition-all duration-300 group-hover:scale-110">
-                          <Play className="w-6 h-6 sm:w-7 sm:h-7 text-white ml-0.5" weight="fill" />
-                        </div>
-                      </div>
-
-                      {/* Bottom Left: Watch Later Clock Icon */}
-                      <div className="absolute bottom-3 left-3 sm:bottom-4 sm:left-4 z-10">
-                        <div className="w-8 h-8 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-xs flex items-center justify-center text-white transition-colors">
-                          <Clock className="w-4 h-4" />
-                        </div>
-                      </div>
-
-                      {/* Bottom Right: "Tonton di YouTube" Badge */}
-                      <a
-                        href={`https://www.youtube.com/watch?v=${videoId}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 z-10 flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-black/75 hover:bg-black/95 backdrop-blur-xs text-white text-[11px] font-medium shadow-xs transition-colors cursor-pointer"
-                        title="Buka langsung di YouTube"
-                      >
-                        <span>Tonton di</span>
-                        <span className="font-bold flex items-center gap-1">
-                          <span className="w-4 h-3 bg-red-600 rounded-[3px] flex items-center justify-center">
-                            <Play className="w-2 h-2 text-white ml-0.5" weight="fill" />
-                          </span>
-                          YouTube
-                        </span>
-                      </a>
-                    </>
-                  )}
-                </div>
-              </div>
+                />
+              )}
             </div>
+            <figcaption>
+              {/* Satu tombol untuk dua keadaan, supaya fokus keyboard tidak hilang saat video dibuka atau ditutup */}
+              <button type="button" onClick={() => setIsPlayingInline((main) => !main)}>
+                <span className="tentang-ikon" aria-hidden="true">
+                  {isPlayingInline ? <Stop weight="fill" /> : <Play weight="fill" />}
+                </span>
+                {isPlayingInline ? "Tutup video" : "Tonton video profil"}
+              </button>
+              <a href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noopener noreferrer">
+                <span>
+                  Buka di YouTube<span className="sr-only"> (tab baru)</span>
+                </span>
+              </a>
+            </figcaption>
+          </figure>
 
-            {/* Kanan: Deskripsi Tentang Kami (Persis Sesuai Referensi) */}
-            <div className="lg:col-span-5 flex flex-col items-start justify-center text-left lapis [--geser:64px]">
-              {/* Badge: TENTANG KAMI */}
-              <span className="inline-block px-3.5 py-1 rounded-full bg-[#e0f2fe] text-[#0284c7] font-extrabold text-[11px] sm:text-xs tracking-wider uppercase mb-3 sm:mb-4">
-                TENTANG KAMI
-              </span>
+          <p className="tentang-kalimat">
+            <span className="sr-only">{TENTANG_KALIMAT}</span>
+            <span className="tentang-kata" aria-hidden="true">
+              {TENTANG_KALIMAT.split(" ").flatMap((kata, i) => [
+                i > 0 && " ",
+                <span key={i} className={TENTANG_TEBAL.has(kata) ? "tebal" : undefined}>
+                  {kata}
+                </span>,
+              ])}
+            </span>
+          </p>
 
-              {/* Title: HIMASI Atma Luhur */}
-              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#00296E] tracking-tight mb-4 sm:mb-5 leading-tight">
-                HIMASI Atma Luhur
-              </h2>
-
-              {/* Description Paragraph */}
-              <p className="text-slate-600 text-sm sm:text-base leading-relaxed mb-6 sm:mb-8 font-normal">
-                Himpunan Mahasiswa Sistem Informasi Institut Sains dan Bisnis Atma Luhur adalah Lembaga Keilmuan dan Kaderisasi yang menaungi seluruh mahasiswa Program Studi Sistem Informasi ISB Atma Luhur.
-              </p>
-
-              {/* Button: → Lihat Selengkapnya */}
-              <Link
-                href="/tentang"
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-[#00296E] hover:bg-[#1f4e79] text-white font-semibold text-xs sm:text-sm shadow-md hover:shadow-lg transition-all duration-200 active:scale-95 group"
-              >
-                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-                <span>Lihat Selengkapnya</span>
-              </Link>
-            </div>
-
+          <div className="tentang-aksi">
+            <Link href="/tentang">
+              Lihat Selengkapnya<span className="sr-only"> tentang HIMASI</span>
+            </Link>
           </div>
-        </ScrollReveal>
+        </div>
       </section>
+      </HeroDinding>
 
       {/* SECTION: HIMASI DALAM ANGKA */}
-      <section id="himasi-angka" className="relative py-12 sm:py-16 px-4 sm:px-6 lg:px-12 bg-white w-full overflow-x-clip scroll-mt-16">
+      <section id="himasi-angka" className="relative py-12 sm:py-16 px-4 sm:px-6 lg:px-12 w-full overflow-x-clip scroll-mt-16">
         <div className="relative max-w-6xl mx-auto">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 items-stretch">
             
@@ -593,12 +512,11 @@ export default function Home() {
               </p>
             </ScrollReveal>
 
-            {/* Kolom Kanan: 3 Metric Cards (Animasi kotak muncul satu persatu) */}
+            {/* Kolom Kanan: 3 Metric Cards */}
             {[
               {
                 number: "",
                 icon: CalendarBlank,
-                geser: "[--geser:24px]",
                 title: "Est. 2010",
                 subtitle: "16 tahun telah bersama dalam mengembangkan bakat dan minat mahasiswa Sistem Informasi.",
                 iconStyle: "bg-[#0c2340] border border-[#0094E0]/40 text-[#0094E0]",
@@ -606,7 +524,6 @@ export default function Home() {
               {
                 number: "",
                 icon: Users,
-                geser: "[--geser:52px]",
                 title: "3 Divisi",
                 subtitle: "Divisi yang telah bersatu dalam mengembangkan HIMASI dan Sistem Informasi.",
                 iconStyle: "bg-[#0094E0] text-[#002257] shadow-md shadow-[#0094E0]/25",
@@ -614,7 +531,6 @@ export default function Home() {
               {
                 number: "",
                 icon: Medal,
-                geser: "[--geser:80px]",
                 title: "30 Anggota Aktif",
                 subtitle: "30 anggota yang aktif dalam mengembangkan HIMASI dan Sistem Informasi.",
                 iconStyle: "bg-[#0c2340] border border-[#0094E0]/40 text-[#0094E0]",
@@ -622,37 +538,31 @@ export default function Home() {
             ].map((card, idx) => {
               const IconComponent = card.icon;
               return (
-                <ScrollReveal
+                <div
                   key={idx}
-                  direction="card-pop"
-                  delay={idx * 160}
-                  className={`h-full lapis ${card.geser}`}
+                  className="h-full relative rounded-2xl bg-[#00296E] border border-white/10 p-5 sm:p-6 flex flex-col justify-between shadow-xl hover:-translate-y-1 hover:border-[#0094E0]/40 transition-all duration-300 group"
                 >
-                  <div
-                    className="h-full relative rounded-2xl bg-[#00296E] border border-white/10 p-5 sm:p-6 flex flex-col justify-between shadow-xl hover:-translate-y-1 hover:border-[#0094E0]/40 transition-all duration-300 group"
-                  >
-                    {/* Top Row: Icon on Left, Number on Right */}
-                    <div className="flex items-center justify-between mb-4">
-                      <div className={`w-11 h-11 rounded-xl ${card.iconStyle} flex items-center justify-center transition-transform group-hover:scale-105 shrink-0`}>
-                        <IconComponent className="w-5 h-5 stroke-[2.2]" />
-                      </div>
-                      <span className="text-xs sm:text-sm font-bold text-[#0094E0]/80 tracking-wider font-mono">
-                        {card.number}
-                      </span>
+                  {/* Top Row: Icon on Left, Number on Right */}
+                  <div className="flex items-center justify-between mb-4">
+                    <div className={`w-11 h-11 rounded-xl ${card.iconStyle} flex items-center justify-center transition-transform group-hover:scale-105 shrink-0`}>
+                      <IconComponent className="w-5 h-5 stroke-[2.2]" />
                     </div>
-
-                    {/* Content: Title, Underline, Subtitle */}
-                    <div>
-                      <h4 className="text-lg sm:text-xl font-bold text-white tracking-tight">
-                        {card.title}
-                      </h4>
-                      <div className="w-7 h-0.5 bg-[#0094E0] my-2 rounded-full" />
-                      <p className="text-slate-300/90 text-xs mt-1.5 leading-relaxed font-normal">
-                        {card.subtitle}
-                      </p>
-                    </div>
+                    <span className="text-xs sm:text-sm font-bold text-[#0094E0]/80 tracking-wider font-mono">
+                      {card.number}
+                    </span>
                   </div>
-                </ScrollReveal>
+
+                  {/* Content: Title, Underline, Subtitle */}
+                  <div>
+                    <h4 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+                      {card.title}
+                    </h4>
+                    <div className="w-7 h-0.5 bg-[#0094E0] my-2 rounded-full" />
+                    <p className="text-slate-300/90 text-xs mt-1.5 leading-relaxed font-normal">
+                      {card.subtitle}
+                    </p>
+                  </div>
+                </div>
               );
             })}
 
@@ -660,89 +570,30 @@ export default function Home() {
         </div>
       </section>
 
-      {/* SECTION: VISI & MISI KABINET (PERSIS SESUAI PROFILE PAGE) */}
-      <section id="visi-misi" className="relative py-12 sm:py-16 px-4 sm:px-6 lg:px-12 bg-gradient-to-b from-white via-[#f7faff] to-white w-full overflow-x-clip scroll-mt-16">
-        <div className="max-w-6xl mx-auto">
-          
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
-            
-            {/* Kolom Kiri: VISI (Bentuk Trapesium Presisi Sesuai Profile Page - Card Pop) */}
-            <ScrollReveal direction="card-pop" className="lg:col-span-5 h-full lapis [--geser:56px]">
-              <div className="relative flex flex-col justify-between p-7 sm:p-9 lg:p-10 min-h-[380px] drop-shadow-2xl group overflow-hidden rounded-2xl h-full">
-                {/* Background SVG Trapesium with exact path - Single Solid Color #00296E */}
-                <svg
-                  className="absolute inset-0 w-full h-full -z-0"
-                  viewBox="0 0 500 400"
-                  preserveAspectRatio="none"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <path
-                    d="M 28,0.75 L 335,0.75 C 370,0.75 398,15.75 428,48.75 L 472,92.75 C 492,112.75 499.25,128 499.25,150 L 499.25,372 C 499.25,389.5 487.5,399.25 468,399.25 L 28,399.25 C 12.5,399.25 0.75,387.5 0.75,372 L 0.75,28 C 0.75,12.5 12.5,0.75 28,0.75 Z"
-                    fill="#00296E"
-                    stroke="rgba(255,255,255,0.15)"
-                    strokeWidth="1.5"
-                  />
-                </svg>
-
-                {/* Content within Trapezoid */}
-                <div className="relative z-10 flex flex-col justify-between h-full">
-                  {/* Header: VISI KABINET */}
-                  <div className="flex items-center gap-2.5 text-xl font-bold tracking-[0.25em] text-white uppercase">
-                    <span className="w-2 h-2 rounded-full bg-[#0094E0]" />
-                    <span>VISI KABINET</span>
-                  </div>
-
-                  {/* Body: Visi Statement with Balanced Typography */}
-                  <div className="my-auto py-5 sm:py-7 pr-4 sm:pr-8 lg:pr-12">
-                    <p className="text-white text-lg sm:text-xl lg:text-[22px] xl:text-[23px] font-normal leading-[1.65] sm:leading-[1.7] tracking-normal">
-                      Mewujudkan HIMASI sebagai pusat <strong className="font-extrabold text-white underline decoration-[#0094E0] decoration-2 underline-offset-4">kreativitas dan perkembangan teknologi</strong> yang kreatif, kolaboratif, dan relevan di mana setiap mahasiswa bisa berkembang bersama tanpa takut tertinggal.
+      {/* SECTION: VISI & MISI KABINET (Tumpukan: gerak ada di globals.css) */}
+      <section id="visi-misi" aria-label="Visi dan Misi Kabinet" className="relative py-8 sm:py-10 px-4 sm:px-6 lg:px-12 bg-white w-full overflow-x-clip scroll-mt-16">
+        <div className="tumpukan-isi max-w-6xl mx-auto">
+          <div className="tumpukan-visi">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-[#00296E] tracking-tight">Visi Kabinet</h2>
+            <p>
+              Mewujudkan HIMASI sebagai pusat <strong>kreativitas dan perkembangan teknologi</strong> yang kreatif, kolaboratif, dan relevan di mana setiap mahasiswa bisa berkembang bersama tanpa takut tertinggal.
+            </p>
+          </div>
+          <div className="tumpukan-misi">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-[#00296E] tracking-tight">Misi Kabinet</h2>
+            <ol role="list">
+              {MISI_KABINET_ITEMS.map((misi, index) => (
+                <li key={misi.lead} style={{ "--n": index } as CSSProperties}>
+                  <div className="tumpukan-kartu">
+                    <span aria-hidden="true">{index + 1}</span>
+                    <p>
+                      <strong>{misi.lead}</strong> {misi.text}
                     </p>
                   </div>
-
-                  {/* Bottom: Minimal Signature Line (Clean & Simple, No Badges) */}
-                  <div className="pt-4 sm:pt-5 border-t border-white/10 flex items-center justify-between text-xs tracking-wider text-white/50 font-mono">
-                    <span>KABINET REKSABUDAYA</span>
-                    <span>HIMASI</span>
-                  </div>
-                </div>
-              </div>
-            </ScrollReveal>
-
-            {/* Kolom Kanan: MISI (5 Pill Horizontal Sesuai Profile Page - Muncul Satu Persatu) */}
-            <div className="lg:col-span-7 flex flex-col justify-center py-2">
-              {/* Header: MISI KABINET */}
-              <ScrollReveal direction="up">
-                <div className="flex items-center gap-2.5 text-xl font-bold tracking-[0.25em] text-[#00296E] uppercase mb-4 sm:mb-5">
-                  <span className="w-2 h-2 rounded-full bg-[#0094E0]" />
-                  <span>MISI KABINET</span>
-                </div>
-              </ScrollReveal>
-
-              {/* 5 Misi Items with Numbered Circle Badges (Muncul satu persatu bergantian) */}
-              <div className="space-y-3 sm:space-y-3.5">
-                {MISI_KABINET_ITEMS.map((misi, idx) => (
-                  <ScrollReveal key={idx} direction="left" delay={idx * 120}>
-                    <div className="flex items-center gap-3 sm:gap-4 group">
-                      {/* Circle Badge 01, 02, 03, 04, 05 */}
-                      <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#00296E] text-white font-bold text-xs sm:text-sm flex items-center justify-center shrink-0 shadow-sm transition-all duration-200 group-hover:scale-105 group-hover:bg-[#0094E0]">
-                        {misi.no}
-                      </div>
-
-                      {/* Pill Text Container */}
-                      <div className="flex-1 py-3 px-4 sm:px-5 rounded-2xl sm:rounded-[22px] bg-slate-50 border border-slate-100 transition-all duration-200 group-hover:bg-slate-100/80 group-hover:border-slate-200">
-                        <p className={`text-xs sm:text-sm leading-relaxed ${misi.highlight ? "text-[#0094E0] font-semibold" : "text-slate-700 font-medium"}`}>
-                          {misi.text}
-                        </p>
-                      </div>
-                    </div>
-                  </ScrollReveal>
-                ))}
-              </div>
-            </div>
-
+                </li>
+              ))}
+            </ol>
           </div>
-
         </div>
       </section>
 

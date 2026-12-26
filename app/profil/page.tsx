@@ -56,7 +56,7 @@ const KABINET_METRICS = [
 ];
 
 // ===================================================================
-// MISI ITEMS (PERSIS SESUAI HOMEPAGE)
+// MISI ITEMS (kalimatnya sama dengan app/page.tsx)
 // ===================================================================
 const MISI_ITEMS = [
   {
@@ -416,7 +416,7 @@ export default function ProfilPage() {
       </section>
 
       {/* ============================================================ */}
-      {/* BAGIAN 3: VISI & MISI KABINET (PERSIS SESUAI HOMEPAGE) */}
+      {/* BAGIAN 3: VISI & MISI KABINET */}
       {/* VISI Trapesium (Kiri) & MISI 4 Pill (Kanan) */}
       {/* ============================================================ */}
       <section className="relative py-12 sm:py-16 px-4 sm:px-6 lg:px-12 bg-gradient-to-b from-white via-[#f7faff] to-white w-full overflow-hidden">

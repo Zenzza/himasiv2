@@ -352,7 +352,7 @@ export default function VotingSessionTab({
               Pemilihan Telah Ditutup — Kotak Suara Siap Dibuka
             </h4>
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed max-w-md mx-auto mb-5">
-              Seluruh surat suara telah terenkripsi dan tersimpan anonim di database. Buka kunci kotak
+              Surat suara disimpan tanpa nama dan NIM pemilih. Buka kunci kotak
               suara digital untuk menghitung dan menampilkan hasil rekapitulasi secara resmi.
             </p>
             <button
