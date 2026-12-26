@@ -349,7 +349,7 @@ export default function UserManager({ currentUserEmail, currentUserName }: UserM
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-xl leading-relaxed">
-                Ketika aktif, pengunjung publik dialihkan otomatis ke halaman <strong>/error/503</strong> penuh.
+                Ketika aktif, semua orang dialihkan ke halaman <strong>/error/503</strong>, kecuali Super Admin yang sedang login.
                 Halaman <strong>/login</strong> dan dashboard pengurus tetap terbuka agar Super Admin dapat mengelola sistem.
               </p>
             </div>

@@ -149,13 +149,15 @@ export async function setMaintenanceMode(
   return payload;
 }
 
-/** Status pemeliharaan untuk pengunjung ini. Pengurus yang sudah login tidak tertahan. */
+/** Status pemeliharaan untuk pengunjung ini. Hanya Super Admin (pemegang tab Pengguna) yang tidak tertahan. */
 export async function getMaintenanceGate(): Promise<MaintenanceSettings & { blocked: boolean }> {
   const settings = await getMaintenanceMode();
   if (!settings.enabled) return { ...settings, blocked: false };
   try {
     const { data } = await supabase.auth.getSession();
-    return { ...settings, blocked: !data.session };
+    if (!data.session) return { ...settings, blocked: true };
+    const { data: isSuperAdmin } = await supabase.rpc("can_access_tab", { tab: "users" });
+    return { ...settings, blocked: isSuperAdmin !== true };
   } catch {
     return { ...settings, blocked: true };
   }
