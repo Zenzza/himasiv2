@@ -142,7 +142,8 @@ export function generateIncidentId(): string {
  */
 export function sanitizeRedirectUrl(target?: string | null): string | null {
   if (!target || typeof target !== "string") return null;
-  const trimmed = target.trim();
+  // Browser membuang tab dan baris baru dari URL, sehingga "/<tab>/evil.com" menjadi "//evil.com"
+  const trimmed = target.replace(/[\t\n\r]/g, "").trim();
   if (trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.startsWith("/\\")) {
     return trimmed;
   }

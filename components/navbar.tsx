@@ -4,8 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { List, X, EnvelopeSimple } from "@phosphor-icons/react";
-import { getMaintenanceMode } from "@/lib/supabase/system-settings";
-import { supabase } from "@/lib/supabase/client";
+import { getMaintenanceGate, watchMaintenance } from "@/lib/supabase/system-settings";
 import { isKnownRoute, normalizePath } from "@/lib/utils/route-matcher";
 
 // Nav items mapped for desktop and mobile
@@ -80,62 +79,19 @@ export default function Navbar() {
 
     let isMounted = true;
 
-    const checkMaintenance = () => {
-      try {
-        getMaintenanceMode()
-          .then(async (m) => {
-            if (!isMounted) return;
-            if (m && m.enabled) {
-              try {
-                const { data: { session } } = await supabase.auth.getSession();
-                if (!session && isMounted) {
-                  window.location.replace("/error/503");
-                }
-              } catch {
-                if (isMounted) window.location.replace("/error/503");
-              }
-            }
-          })
-          .catch((err) => {
-            console.warn("[Navbar] Gagal memeriksa status maintenance:", err);
-          });
-      } catch (err) {
-        console.warn("[Navbar] Exception checkMaintenance:", err);
-      }
+    const checkMaintenance = async () => {
+      const { blocked } = await getMaintenanceGate();
+      if (!blocked || !isMounted) return;
+      const { pathname: asal, search, hash } = window.location;
+      window.location.replace(`/error/503?from=${encodeURIComponent(asal + search + hash)}`);
     };
 
-    checkMaintenance();
-
-    let channel: ReturnType<typeof supabase.channel> | null = null;
-    try {
-      channel = supabase
-        .channel("system_settings_realtime")
-        .on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "system_settings",
-            filter: "key=eq.maintenance_mode",
-          },
-          () => {
-            checkMaintenance();
-          }
-        )
-        .subscribe();
-    } catch (e) {
-      console.warn("[Navbar] Realtime subscription failed:", e);
-    }
+    void checkMaintenance();
+    const stopWatching = watchMaintenance(checkMaintenance);
 
     return () => {
       isMounted = false;
-      if (channel) {
-        try {
-          supabase.removeChannel(channel);
-        } catch {
-          // Ignore cleanup errors
-        }
-      }
+      stopWatching();
     };
   }, [pathname]);
 

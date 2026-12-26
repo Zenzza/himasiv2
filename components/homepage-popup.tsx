@@ -13,7 +13,6 @@ export default function HomepagePopup() {
   const [dontShowAgain, setDontShowAgain] = useState(false);
 
   useEffect(() => {
-    let timer: NodeJS.Timeout | null = null;
     let cancelWait: (() => void) | null = null;
     let isMounted = true;
 
@@ -34,14 +33,10 @@ export default function HomepagePopup() {
 
         setPopup(active);
 
-        // Beri jeda 1.2 detik setelah layar loading hilang agar animasi hero banner beranda tidak terpotong
-        cancelWait = afterOpening(() => {
-          timer = setTimeout(() => {
-            if (isMounted) {
-              setIsOpen(true);
-            }
-          }, 1200);
-        });
+        // Poster mulai diunduh selama layar loading, supaya sudah ada saat popup muncul
+        if (active.image_url) new Image().src = active.image_url;
+
+        cancelWait = afterOpening(() => setIsOpen(true));
       } catch {
         // Fallback hening jika penyimpanan lokal atau service belum siap
       }
@@ -52,7 +47,6 @@ export default function HomepagePopup() {
     return () => {
       isMounted = false;
       cancelWait?.();
-      if (timer) clearTimeout(timer);
     };
   }, []);
 

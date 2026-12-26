@@ -1,12 +1,13 @@
 "use client";
 
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   getErrorConfig,
   sanitizeRedirectUrl,
 } from "@/lib/constants/error-configs";
+import { getMaintenanceGate, watchMaintenance } from "@/lib/supabase/system-settings";
 import {
   House,
   SquaresFour,
@@ -42,6 +43,36 @@ function AuthRedirectParamReader({
   return null;
 }
 
+/**
+ * Halaman 503: menampilkan estimasi dari admin dan mengembalikan pengunjung ke halaman asalnya (?from=) setelah
+ * pemeliharaan selesai. Tanpa ?from= halaman ini hanya pratinjau, jadi hanya berpindah saat tombol ditekan.
+ */
+function useMaintenanceReturn(active: boolean) {
+  const [estimate, setEstimate] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const recheck = useCallback(async (pressed: boolean) => {
+    if (pressed) setNotice("Memeriksa status...");
+    const gate = await getMaintenanceGate();
+    const from = sanitizeRedirectUrl(new URLSearchParams(window.location.search).get("from"));
+    if (!gate.blocked && (pressed || from)) {
+      window.location.replace(from ?? "/");
+      return;
+    }
+    setEstimate(gate.enabled ? gate.estimatedEnd : "");
+    if (pressed) setNotice("Pemeliharaan masih berlangsung. Silakan coba lagi nanti.");
+  }, []);
+
+  useEffect(() => {
+    if (!active) return;
+    const check = () => void recheck(false);
+    check();
+    return watchMaintenance(check);
+  }, [active, recheck]);
+
+  return { estimate, notice, recheck };
+}
+
 function ErrorLayoutContent({ code, error, reset }: ErrorLayoutProps) {
   const router = useRouter();
   const config = getErrorConfig(code);
@@ -49,6 +80,8 @@ function ErrorLayoutContent({ code, error, reset }: ErrorLayoutProps) {
   const [countdown, setCountdown] = useState<number>(config.countdownSeconds || 60);
   const [redirectTarget, setRedirectTarget] = useState<string>("");
   const safeRedirect = sanitizeRedirectUrl(redirectTarget);
+  const isMaintenance = config.code === "503";
+  const maintenance = useMaintenanceReturn(isMaintenance);
 
   const pageTitle = `${config.title} - HIMASI`;
 
@@ -82,6 +115,10 @@ function ErrorLayoutContent({ code, error, reset }: ErrorLayoutProps) {
   }, [config.showCountdown]);
 
   const handleActionClick = () => {
+    if (isMaintenance) {
+      void maintenance.recheck(true);
+      return;
+    }
     const actionType = config.primaryAction.actionType;
     if (actionType === "reload") {
       window.location.reload();
@@ -160,6 +197,11 @@ function ErrorLayoutContent({ code, error, reset }: ErrorLayoutProps) {
           {/* Error Contextual Description */}
           <p className="text-slate-500 text-sm sm:text-base max-w-md mx-auto mb-8 leading-relaxed font-normal">
             {config.description}
+            {maintenance.estimate && (
+              <span className="mt-3 block font-semibold text-[#00296E]">
+                Perkiraan selesai: {maintenance.estimate}
+              </span>
+            )}
           </p>
 
           {/* Single Contextual Action Button (Tailored to each error code) */}
@@ -203,6 +245,12 @@ function ErrorLayoutContent({ code, error, reset }: ErrorLayoutProps) {
               </button>
             )}
           </div>
+
+          {isMaintenance && (
+            <p role="status" className="mt-4 min-h-5 text-sm text-slate-600">
+              {maintenance.notice}
+            </p>
+          )}
         </div>
       </div>
     </>

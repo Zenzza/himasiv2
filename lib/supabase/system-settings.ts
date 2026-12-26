@@ -148,3 +148,45 @@ export async function setMaintenanceMode(
   saveClientMaintenanceMode(payload.enabled, payload.message, payload.estimatedEnd);
   return payload;
 }
+
+/** Status pemeliharaan untuk pengunjung ini. Pengurus yang sudah login tidak tertahan. */
+export async function getMaintenanceGate(): Promise<MaintenanceSettings & { blocked: boolean }> {
+  const settings = await getMaintenanceMode();
+  if (!settings.enabled) return { ...settings, blocked: false };
+  try {
+    const { data } = await supabase.auth.getSession();
+    return { ...settings, blocked: !data.session };
+  } catch {
+    return { ...settings, blocked: true };
+  }
+}
+
+/**
+ * Memanggil onChange saat status pemeliharaan berubah, dan saat tab dibuka lagi (HP memutus koneksi realtime
+ * ketika layar terkunci). Mengembalikan fungsi untuk berhenti.
+ */
+export function watchMaintenance(onChange: () => void): () => void {
+  const onVisible = () => {
+    if (document.visibilityState === "visible") onChange();
+  };
+  document.addEventListener("visibilitychange", onVisible);
+
+  let channel: ReturnType<typeof supabase.channel> | null = null;
+  try {
+    channel = supabase
+      .channel("system_settings_realtime")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "system_settings", filter: "key=eq.maintenance_mode" },
+        () => onChange()
+      )
+      .subscribe();
+  } catch (err) {
+    console.warn("Pemantauan status pemeliharaan gagal:", err);
+  }
+
+  return () => {
+    document.removeEventListener("visibilitychange", onVisible);
+    if (channel) void supabase.removeChannel(channel);
+  };
+}
