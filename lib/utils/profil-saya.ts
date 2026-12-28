@@ -20,8 +20,8 @@ export function pathFotoProfil(userId: string, waktu: number = Date.now()): stri
   return `profil/${userId}/${waktu}.jpg`;
 }
 
-// Perkecil ke sisi terpanjang 600px JPEG, sama seperti unggahan foto pengurus oleh admin
-export async function kompresFotoProfil(file: File, sisiMaks = 600): Promise<Blob> {
+// Perkecil ke sisi terpanjang 1200px JPEG, sama seperti unggahan foto pengurus oleh admin
+export async function kompresFotoProfil(file: File, sisiMaks = 1200): Promise<Blob> {
   const gambar = await createImageBitmap(file);
   const skala = Math.min(1, sisiMaks / Math.max(gambar.width, gambar.height));
   const canvas = document.createElement("canvas");

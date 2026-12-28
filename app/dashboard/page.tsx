@@ -1457,7 +1457,7 @@ export default function DashboardPage() {
         reader.onload = (e) => {
           const img = document.createElement("img");
           img.onload = () => {
-            const maxDim = 600;
+            const maxDim = 1200;
             let width = img.width;
             let height = img.height;
             if (width > height) {

@@ -1549,7 +1549,7 @@ function ApresiasiImageUpload({
     setUploadStatus(null);
 
     try {
-      // 1. Kompresi gambar client-side dengan Canvas HTML5 (max 1200x800, JPEG 0.85)
+      // 1. Kompresi gambar client-side dengan Canvas HTML5 (sisi terpanjang 1920px, JPEG 0.85)
       const { optimizedBlob, base64Url } = await new Promise<{
         optimizedBlob: Blob;
         base64Url: string;
@@ -1558,8 +1558,8 @@ function ApresiasiImageUpload({
         reader.onload = (e) => {
           const img = document.createElement("img");
           img.onload = () => {
-            const maxW = 1200;
-            const maxH = 800;
+            const maxW = 1920;
+            const maxH = 1920;
             let width = img.width;
             let height = img.height;
 

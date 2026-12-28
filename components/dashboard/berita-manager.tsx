@@ -210,8 +210,8 @@ export default function BeritaManager({
         reader.onload = (e) => {
           const img = document.createElement("img");
           img.onload = () => {
-            const maxW = 1200;
-            const maxH = 800;
+            const maxW = 1920;
+            const maxH = 1920;
             let width = img.width;
             let height = img.height;
 
