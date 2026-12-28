@@ -25,6 +25,12 @@ const nextConfig: NextConfig = {
         ? { exclude: ["error", "warn"] }
         : false,
   },
+  async redirects() {
+    return [
+      // Halaman lama berisi daftar tetap dan formulir yang tidak menyimpan; Apresia-SI penggantinya
+      { source: "/prestasi", destination: "/apresiasi", permanent: false },
+    ];
+  },
   async headers() {
     return [
       {

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { List, X, EnvelopeSimple } from "@phosphor-icons/react";
 import { getMaintenanceGate, watchMaintenance } from "@/lib/supabase/system-settings";
-import { isKnownRoute, normalizePath } from "@/lib/utils/route-matcher";
+import { gerbangOprec, isKnownRoute, normalizePath } from "@/lib/utils/route-matcher";
 
 // Nav items mapped for desktop and mobile
 const himasiNavItems = [
@@ -148,6 +148,7 @@ export default function Navbar() {
   const normalized = normalizePath(pathname);
   if (
     normalized === "/login" ||
+    gerbangOprec(pathname) ||
     normalized.startsWith("/dashboard") ||
     normalized === "/voting/reveal" ||
     normalized.startsWith("/error") ||

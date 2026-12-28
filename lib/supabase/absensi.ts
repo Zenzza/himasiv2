@@ -1,6 +1,6 @@
 import { supabase } from "./client";
-import { FOTO_DEFAULT } from "../utils/foto-default";
-import type { PengurusMember } from "../data/pengurus";
+import { jadiLog, type BarisLog } from "../utils/presensi";
+import { semuaBaris } from "../utils/semua-baris";
 import type { AbsensiRecord } from "../../components/absensi/admin-qr-scanner";
 import type { KegiatanItem } from "../../components/absensi/rekap-absensi-view";
 
@@ -27,34 +27,23 @@ export async function ambilKegiatan(kabinetId: string): Promise<KegiatanItem[]> 
   }));
 }
 
-/** Catatan presensi satu kabinet; foto dan jabatan diambil dari anggota kabinet itu. */
-export async function ambilLogAbsensi(kabinetId: string, anggota: PengurusMember[]): Promise<AbsensiRecord[]> {
-  const { data, error } = await supabase
-    .from("absensi_log")
-    .select("*")
-    .eq("kabinet_id", kabinetId)
-    // yatim (kegiatannya sudah tiada) tetap di database, tidak ditampilkan
-    .not("kegiatan_id", "is", null)
-    .order("waktu_scan", { ascending: false });
-  if (error) throw new Error(error.message);
-  return (data ?? []).map((row) => {
-    const orang = anggota.find((p) => p.nim === row.nim);
-    const waktu = new Date(row.waktu_scan);
-    return {
-      id: row.id,
-      pengurusId: orang?.id || `pengurus-${row.nim}`,
-      nama: row.nama_pengurus,
-      nim: row.nim,
-      divisi: row.divisi || orang?.divisi || "HIMASI",
-      jabatan: orang?.jabatan || "Pengurus HIMASI",
-      image: orang?.image || FOTO_DEFAULT,
-      kegiatan: row.nama_kegiatan,
-      kegiatanId: row.kegiatan_id ?? undefined,
-      waktu: isNaN(waktu.getTime()) ? "-" : waktu.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
-      status: (row.status as AbsensiRecord["status"]) || "Hadir",
-      catatan: row.catatan || undefined,
-    };
-  });
+/** Semua catatan presensi satu kabinet, terbaru di depan. */
+export async function ambilLogAbsensi(kabinetId: string): Promise<AbsensiRecord[]> {
+  // dibaca dari yang terlama: scan baru di tengah pemuatan tidak menggeser batas halaman
+  const baris = await semuaBaris<BarisLog>(
+    (d, s) =>
+      supabase
+        .from("absensi_log")
+        .select("*")
+        .eq("kabinet_id", kabinetId)
+        // yatim (kegiatannya sudah tiada) tetap di database, tidak ditampilkan
+        .not("kegiatan_id", "is", null)
+        .order("waktu_scan")
+        .order("id")
+        .range(d, s),
+    (e) => new Error(e.message)
+  );
+  return baris.reverse().map(jadiLog);
 }
 
 interface BarisKegiatan {

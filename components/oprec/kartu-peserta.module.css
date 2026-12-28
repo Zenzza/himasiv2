@@ -1,0 +1,54 @@
+/* Kartu peserta di tali lanyard. Digerakkan pegas di kartu-peserta.tsx, jadi hanya bergerak saat ada sebabnya. */
+.panggung { position: relative; z-index: 1; --s: .76; height: 474px; overflow: clip; margin-top: 12px; }
+.panggung::before { content: ""; position: absolute; top: 0; left: 50%; width: 84px; height: 10px; margin-left: -42px; border-radius: 99px; background: #001538; box-shadow: 0 1px 0 rgba(255, 255, 255, .25); }
+.balik { position: absolute; z-index: 2; bottom: 20px; left: 50%; translate: -50% 0; white-space: nowrap; min-height: 44px; padding: 0 22px; border-radius: 99px; display: inline-flex; align-items: center; gap: 8px; background: #fff; color: #00296e; font-weight: 600; cursor: pointer; transition: background-color .2s; }
+.balik:hover { background: #e5f4fd; }
+
+.kartu { position: absolute; top: 0; left: 50%; width: 280px; margin-left: -140px; transform-origin: 50% 0; scale: var(--s); perspective: 1300px; font-size: 14px; }
+.tali { position: absolute; top: -900px; height: 962px; left: 50%; width: 34px; margin-left: -17px; background: linear-gradient(90deg, #0077b6, #0094e0 30% 70%, #0077b6); display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 11px; }
+.tali b { writing-mode: vertical-rl; color: #fff; font-size: 11px; letter-spacing: .04em; }
+.jepit { position: absolute; top: 56px; left: 50%; width: 46px; height: 40px; margin-left: -23px; border-radius: 9px; background: linear-gradient(90deg, #8fa3bb, #f1f5f9 35%, #cbd5e1 65%, #7c8ba1); z-index: 1; }
+.putar { position: relative; margin-top: 86px; height: 420px; transform-style: preserve-3d; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.putar:active { cursor: grabbing; }
+.tepi, .muka { position: absolute; inset: 0; border-radius: 22px; }
+.tepi { background: #b9c8da; }
+.muka { backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; background: #fff; color: #091e42; display: flex; flex-direction: column; transform: translateZ(5px); }
+.belakang { transform: rotateY(180deg) translateZ(5px); }
+.muka::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 32%, rgba(255, 255, 255, .5) 50%, transparent 68%); translate: calc(var(--k, 0) * 130%) 0; opacity: min(1, var(--ka, 0) * 3); pointer-events: none; }
+.lubang { width: 58px; height: 12px; border-radius: 99px; background: #00296e; box-shadow: inset 0 2px 3px rgba(0, 0, 0, .35); margin: 12px auto 0; flex: none; }
+.kepala { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #00296e; line-height: 1.25; }
+.kepala img { width: 40px; height: 40px; }
+.kepala small { display: block; font-size: 12px; font-weight: 500; color: #475569; }
+.inisial { width: 104px; height: 104px; border-radius: 26px; margin: 20px 20px 0; background: #e5f4fd; color: #00296e; display: grid; place-items: center; font-size: 38px; font-weight: 700; letter-spacing: -.03em; }
+.inisial svg { width: 68px; height: 68px; color: #0077b6; }
+.nama { margin: 14px 20px 0; font-size: 22px; font-weight: 700; color: #00296e; letter-spacing: -.02em; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.nim { margin: 2px 20px 0; color: #475569; font-variant-numeric: tabular-nums; }
+.dasar { margin-top: auto; background: #00296e; color: #fff; padding: 14px 20px 16px; }
+.dasar span { display: block; font-weight: 700; font-size: 17px; line-height: 1.3; }
+.dasar em { font-style: normal; font-size: 13px; color: #d6e9f8; }
+.belakang h3 { font-size: 19px; font-weight: 700; color: #00296e; margin: 18px 20px 0; line-height: 1.25; }
+.cap { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; padding: 18px 20px; }
+.cap li { text-align: center; font-size: 13px; font-weight: 600; line-height: 1.3; color: #475569; }
+.cap i { display: grid; place-items: center; width: 96px; height: 96px; margin: 0 auto 10px; border-radius: 50%; border: 2px dashed #94a3b8; }
+.cap .ada { color: #00296e; }
+.cap .ada i { border: 3px double #fff; outline: 3px solid #0077b6; outline-offset: -1px; background: #0077b6; color: #fff; rotate: -8deg; }
+.cap .ada:nth-child(even) i { rotate: 6deg; }
+.cap i svg { width: 48px; height: 48px; }
+
+/* Diterima: kartu peserta menjadi kartu anggota */
+.anggota .muka { background: #00296e; color: #fff; border: 3px solid #fff; }
+.anggota .tepi { background: #dbe7f3; }
+.anggota .lubang { background: #001a47; }
+.anggota :is(.kepala, .nama, .belakang h3, .cap li) { color: #fff; }
+.anggota .kepala { border-color: rgba(255, 255, 255, .25); }
+.anggota :is(.kepala small, .nim) { color: #d6e9f8; }
+.anggota .kepala img { background: #fff; border-radius: 10px; padding: 4px; }
+.anggota .inisial { background: #fff; }
+.anggota .dasar { background: #fff; color: #00296e; }
+.anggota .dasar em { color: #475569; }
+.anggota .cap .ada i { background: #fff; color: #00296e; border-color: #00296e; outline-color: #fff; }
+
+@media (min-width: 768px) {
+  .panggung { --s: .8; height: 494px; margin-top: 0; }
+  .panggung::before { display: none; }
+}

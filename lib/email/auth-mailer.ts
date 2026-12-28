@@ -28,6 +28,8 @@ export interface SendAuthEmailParams {
   actionLink: string;
   fullName?: string;
   role?: string;
+  /** Akun mahasiswa Open Recruitment, bukan pengurus. */
+  pendaftar?: boolean;
 }
 
 export interface SendAuthEmailResult {
@@ -47,7 +49,32 @@ interface ActionMeta {
   subject: string;
 }
 
-function getActionMeta(actionType: AuthEmailActionType, fullName?: string): ActionMeta {
+/** Pengurus tidak pernah mendaftar sendiri, jadi "signup" selalu akun mahasiswa. */
+export function untukPendaftar(actionType: string, redirectTo: string): boolean {
+  if (actionType === "signup") return true;
+  try {
+    return new URL(redirectTo).pathname.startsWith("/oprec/");
+  } catch {
+    return false;
+  }
+}
+
+// Tanpa nama: isinya ditulis pengisi formulir, yang belum tentu pemilik email ini.
+const META_PENDAFTAR: ActionMeta = {
+  badgeLabel: "OPEN RECRUITMENT",
+  title: "Lanjutkan pendaftaranmu",
+  subtitle: "Akun mahasiswa untuk Open Recruitment HIMASI ISB Atma Luhur.",
+  greetingHeader: "Halo,",
+  mainMessage:
+    "Tekan tombol di bawah untuk membuat kata sandi. Setelah itu kamu bisa mengisi formulir dan melihat perkembangan pendaftaranmu.",
+  ctaText: "Buat kata sandi",
+  securityNotice:
+    "Tautan ini hanya bisa dipakai satu kali dan akan kedaluwarsa. Abaikan email ini kalau kamu tidak mendaftar.",
+  subject: "[HIMASI] Lanjutkan pendaftaran Open Recruitment",
+};
+
+function getActionMeta(actionType: AuthEmailActionType, fullName?: string, pendaftar?: boolean): ActionMeta {
+  if (pendaftar) return META_PENDAFTAR;
   const nameGreeting = fullName ? escapeHtml(fullName.trim()) : "Pengurus HIMASI";
 
   switch (actionType) {
@@ -142,7 +169,7 @@ function getActionMeta(actionType: AuthEmailActionType, fullName?: string): Acti
  * untuk tindakan autentikasi (Invite & Password Recovery).
  */
 export function generateAuthEmailHtml(params: SendAuthEmailParams): string {
-  const meta = getActionMeta(params.actionType, params.fullName);
+  const meta = getActionMeta(params.actionType, params.fullName, params.pendaftar);
   const sanitizedTo = params.to.replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const sanitizedLink = params.actionLink.replace(/"/g, "&quot;");
 
@@ -315,7 +342,7 @@ export async function sendAuthEmail(
     };
   }
 
-  const meta = getActionMeta(params.actionType, params.fullName);
+  const meta = getActionMeta(params.actionType, params.fullName, params.pendaftar);
   const subject = meta.subject;
   const htmlBody = generateAuthEmailHtml(params);
 

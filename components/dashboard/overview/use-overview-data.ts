@@ -26,28 +26,41 @@ export function useOverviewData(sections: OverviewSectionKey[], kabinetId: strin
   const [data, setData] = useState<OverviewData>(KOSONG);
   const kunci = sections.join(",");
 
+  // Surat terpisah: hanya surat yang bergantung pada kabinet, yang dipilih setelah halaman terbuka
   useEffect(() => {
     let batal = false;
     const punya = (s: OverviewSectionKey) => kunci.split(",").includes(s);
     const kosong = <T,>(): Promise<T[]> => Promise.resolve([]);
 
     Promise.allSettled([
-      punya("surat_tanda_tangan") && kabinetId ? getDaftarSurat(kabinetId) : kosong<SuratArsipItem>(),
       punya("apresiasi_baru") ? getAllApresiasiSubmisi().then((r) => r.data) : kosong<ApresiasiSubmisiItem>(),
       punya("agenda_kalender") ? getAgendaKalender() : kosong<AgendaKalender>(),
       punya("konten_saya") || punya("konten_minggu_ini") ? getContentPlans() : kosong<ContentPlanItem>(),
-    ]).then(([surat, submisi, agenda, konten]) => {
+    ]).then(([submisi, agenda, konten]) => {
       if (batal) return;
       const ambil = <T,>(r: PromiseSettledResult<T[]>): T[] => (r.status === "fulfilled" ? r.value : []);
-      setData({
-        suratList: ambil(surat),
+      setData((lama) => ({
+        ...lama,
         submisiList: ambil(submisi),
         agendaList: ambil(agenda),
         contentPlans: ambil(konten),
         loading: false,
-      });
+      }));
     });
 
+    return () => {
+      batal = true;
+    };
+  }, [kunci]);
+
+  useEffect(() => {
+    let batal = false;
+    const muat = kabinetId && kunci.split(",").includes("surat_tanda_tangan") ? getDaftarSurat(kabinetId) : Promise.resolve([]);
+    muat
+      .catch(() => [])
+      .then((suratList) => {
+        if (!batal) setData((lama) => ({ ...lama, suratList }));
+      });
     return () => {
       batal = true;
     };

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useState, useEffect, useEffectEvent, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -91,7 +91,7 @@ import type { Kabinet } from "@/lib/types/kabinet";
 import { ambilAnggota, ambilKabinet, hapusAnggota, imporAnggota, setAktif, tambahAnggota, tampilkanPublik, tutupKabinet, ubahIdentitas, ubahKeanggotaan, type BarisImporRpc } from "@/lib/supabase/kabinet";
 import { pilihKabinetAwal } from "@/lib/utils/kabinet";
 import { ambilKegiatan, ambilLogAbsensi, buatKegiatan, catatAbsensi, hapusKegiatan, hapusLogAbsensi, resetKegiatan } from "@/lib/supabase/absensi";
-import { logUntukKegiatan } from "@/lib/utils/presensi";
+import { lengkapiLog, logUntukKegiatan, tambahLog, terapkanPerubahanLog, type PerubahanLog } from "@/lib/utils/presensi";
 import KabinetSelector from "@/components/dashboard/kabinet-selector";
 import KelolaKabinetModal from "@/components/dashboard/kelola-kabinet-modal";
 import dynamic from "next/dynamic";
@@ -106,7 +106,7 @@ import FilterChipsRow from "@/components/dashboard/ui/filter-chips-row";
 // Sumber tunggal kelompok navigasi: tab atas dan sidebar
 const KELOMPOK_TAB = {
   berita: ["berita", "informasi", "apresiasi", "aspirasi"],
-  organisasi: ["kartu-qr", "kalender", "dokumen", "persuratan", "kas", "voting", "content-planner", "shortlink", "sertifikat"],
+  organisasi: ["kartu-qr", "kalender", "dokumen", "persuratan", "kas", "voting", "content-planner", "shortlink", "sertifikat", "oprec"],
   presensi: ["absensi", "rekap-absensi"],
   sistem: ["banner", "database", "users", "audit-log"],
 } as const;
@@ -152,6 +152,9 @@ const ShortlinkManager = dynamic(() => import("@/components/dashboard/shortlink-
   loading: TabLoadingFallback,
 });
 const InformasiManager = dynamic(() => import("@/components/dashboard/informasi-manager"), {
+  loading: TabLoadingFallback,
+});
+const OprecManager = dynamic(() => import("@/components/dashboard/oprec-manager"), {
   loading: TabLoadingFallback,
 });
 const SertifikatManager = dynamic(() => import("@/components/dashboard/sertifikat-manager"), {
@@ -278,6 +281,7 @@ const TAB_TITLES: Record<string, { label: string; code: string }> = {
   "audit-log": { label: "Audit Log Aktivitas", code: "18. LOG" },
   sertifikat: { label: "Sertifikat", code: "19. SRF" },
   informasi: { label: "Pusat Informasi", code: "20. INF" },
+  oprec: { label: "Open Recruitment", code: "21. ORC" },
 };
 
 const FITUR_LOAD_ERROR =
@@ -559,7 +563,7 @@ export default function DashboardPage() {
     new Date().toISOString().split("T")[0]
   );
   const [formJamKegiatan, setFormJamKegiatan] = useState("09:00 WIB");
-  const [absensiLogs, setAbsensiLogs] = useState<AbsensiRecord[]>([]);
+  const [logTersimpan, setAbsensiLogs] = useState<AbsensiRecord[]>([]);
 
   const [kegiatanToDelete, setKegiatanToDelete] = useState<KegiatanItem | null>(null);
   const [deletingKegiatan, setDeletingKegiatan] = useState(false);
@@ -789,11 +793,7 @@ export default function DashboardPage() {
   const [pengurusList, setPengurusList] = useState<PengurusMember[]>([]);
   const [loadingPengurus, setLoadingPengurus] = useState(false);
   const [pengurusDariDatabase, setPengurusDariDatabase] = useState(false);
-  const pengurusListRef = useRef<PengurusMember[]>(pengurusList);
-
-  useEffect(() => {
-    pengurusListRef.current = pengurusList;
-  }, [pengurusList]);
+  const absensiLogs = useMemo(() => lengkapiLog(logTersimpan, pengurusList, FOTO_DEFAULT), [logTersimpan, pengurusList]);
 
   // Buang cache lokal lama agar data terhapus tidak muncul lagi
   useEffect(() => {
@@ -901,7 +901,9 @@ export default function DashboardPage() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    } = supabase.auth.onAuthStateChange(async (event, session) => {
+      // sesi awal sudah ditangani fetchUser
+      if (event === "INITIAL_SESSION") return;
       if (session?.user) {
         const basicUser = {
           email: session.user.email,
@@ -1026,23 +1028,23 @@ export default function DashboardPage() {
     setLoadingKegiatan(false);
   }, [kabinetAktifId]);
 
+  const perubahanLogRef = useRef<PerubahanLog[]>([]);
+
   const fetchAbsensiLogs = useCallback(async () => {
     if (!kabinetAktifId) {
       setAbsensiLogs([]);
       return;
     }
     try {
-      const logs = await ambilLogAbsensi(kabinetAktifId, pengurusListRef.current);
-      if (kabinetAktifIdRef.current === kabinetAktifId) setAbsensiLogs(logs);
+      const mulai = perubahanLogRef.current.length;
+      const logs = await ambilLogAbsensi(kabinetAktifId);
+      if (kabinetAktifIdRef.current !== kabinetAktifId) return;
+      // perubahan yang tiba selama pemuatan belum tentu ada di jawaban
+      setAbsensiLogs(perubahanLogRef.current.slice(mulai).reduce((l, p) => terapkanPerubahanLog(l, p, kabinetAktifId), logs));
     } catch (err) {
       console.warn("Gagal memuat catatan presensi:", err);
     }
   }, [kabinetAktifId]);
-
-  // foto dan jabatan pada catatan diambil dari daftar anggota; muat ulang saat daftar itu tiba atau berubah
-  useEffect(() => {
-    if (bolehMuatData) fetchAbsensiLogs();
-  }, [pengurusList, bolehMuatData, fetchAbsensiLogs]);
 
   const fetchPengurus = useCallback(async () => {
     if (!kabinetAktifId) {
@@ -1102,23 +1104,36 @@ export default function DashboardPage() {
     fetchKegiatan();
     fetchAbsensiLogs();
     fetchPengurus();
-    fetchDokumenList();
+  }, [fetchKegiatan, fetchAbsensiLogs, fetchPengurus, bolehMuatData]);
 
+  useEffect(() => {
+    if (bolehMuatData) fetchDokumenList();
+  }, [bolehMuatData, fetchDokumenList]);
+
+  const saatKegiatanBerubah = useEffectEvent(() => fetchKegiatan());
+  const saatAnggotaBerubah = useEffectEvent(() => fetchPengurus());
+  const saatLogBerubah = useEffectEvent((perubahan: PerubahanLog) => {
+    perubahanLogRef.current.push(perubahan);
+    if (kabinetAktifId) setAbsensiLogs((prev) => terapkanPerubahanLog(prev, perubahan, kabinetAktifId));
+  });
+  // perubahan selama sambungan putus (mis. ponsel terkunci) tidak dikirim ulang
+  const saatTersambung = useEffectEvent(() => fetchAbsensiLogs());
+
+  useEffect(() => {
+    if (!bolehMuatData) return;
     const channel = supabase
       .channel("himasi_realtime_dashboard")
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "kegiatan_absensi" },
         () => {
-          fetchKegiatan();
+          saatKegiatanBerubah();
         }
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "absensi_log" },
-        () => {
-          fetchAbsensiLogs();
-        }
+        (perubahan) => saatLogBerubah(perubahan)
       )
       .on(
         "postgres_changes",
@@ -1131,14 +1146,14 @@ export default function DashboardPage() {
         "postgres_changes",
         { event: "*", schema: "public", table: "pengurus" },
         () => {
-          fetchPengurus();
+          saatAnggotaBerubah();
         }
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "keanggotaan" },
         () => {
-          fetchPengurus();
+          saatAnggotaBerubah();
         }
       )
       .on(
@@ -1148,15 +1163,17 @@ export default function DashboardPage() {
           fetchDokumenList();
         }
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") saatTersambung();
+      });
 
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [fetchKegiatan, fetchAbsensiLogs, fetchAspirasi, fetchPengurus, fetchDokumenList, bolehMuatData]);
+  }, [fetchAspirasi, fetchDokumenList, bolehMuatData]);
 
   const handleAttendanceSuccess = (record: AbsensiRecord) => {
-    setAbsensiLogs((prev) => [record, ...prev]);
+    setAbsensiLogs((prev) => tambahLog(prev, record));
     showToast(`Presensi ${record.nama} (${record.status}) berhasil disimpan ke Supabase!`);
   };
 
@@ -1175,7 +1192,7 @@ export default function DashboardPage() {
     if (status === "Belum Hadir") {
       if (ada) {
         await hapusLogAbsensi(kegiatanId, anggota.nim);
-        setAbsensiLogs((prev) => prev.filter((l) => l !== ada));
+        setAbsensiLogs((prev) => prev.filter((l) => l.id !== ada.id));
       }
     } else {
       const catatanFinal = `Manual oleh ${currentUserName}${catatan.trim() ? `: ${catatan.trim()}` : ""}`.slice(0, 300);
@@ -2463,6 +2480,21 @@ export default function DashboardPage() {
                     {activeTab === "sertifikat" && <span className="font-mono text-sm leading-none">&rarr;</span>}
                   </button>
                 )}
+
+                {canAccessTab(currentUserRole, "oprec") && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("oprec")}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer rounded-none ${
+                      activeTab === "oprec"
+                        ? "bg-[#00296E]/5 dark:bg-white/10 text-[#00296E] dark:text-[#38BDF8] font-bold border-l-[3px] border-[#00296E] dark:border-[#38BDF8]"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#00296E] dark:hover:text-white hover:bg-[#00296E]/[0.02] dark:hover:bg-white/5 border-l-[3px] border-transparent font-medium"
+                    }`}
+                  >
+                    <span>Open Recruitment</span>
+                    {activeTab === "oprec" && <span className="font-mono text-sm leading-none">&rarr;</span>}
+                  </button>
+                )}
               </nav>
               </>
             )}
@@ -3237,6 +3269,12 @@ export default function DashboardPage() {
             {activeTab === "informasi" && canAccessTab(currentUserRole, "informasi") && (
               <div className="space-y-5 animate-in fade-in duration-200">
                 <InformasiManager currentUserName={currentUserName} currentUserRole={currentUserRole} />
+              </div>
+            )}
+
+            {activeTab === "oprec" && canAccessTab(currentUserRole, "oprec") && (
+              <div className="space-y-5 animate-in fade-in duration-200">
+                <OprecManager currentUserName={currentUserName} currentUserRole={currentUserRole} />
               </div>
             )}
 

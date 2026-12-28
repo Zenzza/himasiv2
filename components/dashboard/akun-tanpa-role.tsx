@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { LockKey, SignOut } from "@phosphor-icons/react";
 
 interface AkunTanpaRoleProps {
@@ -19,6 +20,12 @@ export default function AkunTanpaRole({ email, onLogout }: AkunTanpaRoleProps) {
         <div className="p-5 space-y-3">
           <h1 className="text-lg font-extrabold text-[#00296E] dark:text-white">Akun Anda belum memiliki role</h1>
           <p className="text-sm text-slate-600 dark:text-slate-300">Segera hubungi Admin untuk mendapatkan role.</p>
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Mendaftar anggota baru?{" "}
+            <Link href="/oprec/saya" className="inline-flex min-h-11 items-center font-bold text-[#0077B6] dark:text-[#38BDF8] underline underline-offset-4">
+              Buka Pendaftaran Saya
+            </Link>
+          </p>
           {email && <p className="text-xs font-mono text-slate-500 dark:text-slate-400 break-all">{email}</p>}
           <button
             type="button"

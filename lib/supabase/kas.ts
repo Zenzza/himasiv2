@@ -10,6 +10,7 @@ import type {
   MetodeKas,
 } from "../utils/kas";
 import type { Kabinet } from "../types/kabinet";
+import { semuaBaris } from "../utils/semua-baris";
 
 export const SQL_BELUM_ADA =
   "SQL Kas belum diterapkan. Jalankan supabase/migrations/20261215_kas.sql di SQL Editor Supabase, lalu muat ulang.";
@@ -27,18 +28,6 @@ type Galat = { code?: string; message: string };
 const belumAda = (e: Galat) => ["42P01", "42883", "42703", "PGRST202", "PGRST205"].includes(e.code ?? "");
 const jadiGalat = (e: Galat) => new Error(belumAda(e) ? SQL_BELUM_ADA : e.message);
 
-/** PostgREST memotong di 1000 baris; saldo butuh semua. */
-async function semua<T>(ambil: (dari: number, sampai: number) => PromiseLike<{ data: unknown; error: Galat | null }>): Promise<T[]> {
-  const hasil: T[] = [];
-  for (let dari = 0; ; dari += 1000) {
-    const { data, error } = await ambil(dari, dari + 999);
-    if (error) throw jadiGalat(error);
-    const baris = (data ?? []) as T[];
-    hasil.push(...baris);
-    if (baris.length < 1000) return hasil;
-  }
-}
-
 export interface DataKas {
   transaksi: KasTransaksi[];
   iuran: KasIuran[];
@@ -55,10 +44,11 @@ export async function ambilKas(kabinet: Kabinet): Promise<DataKas> {
   }
 
   const [transaksi, iuran, pengaturan, anggota] = await Promise.all([
-    semua<KasTransaksi>((d, s) =>
-      supabase.from("kas_transaksi").select("*").eq("kabinet_id", kabinet.id).order("tanggal", { ascending: false }).order("nomor", { ascending: false }).range(d, s)
+    semuaBaris<KasTransaksi, Galat>(
+      (d, s) => supabase.from("kas_transaksi").select("*").eq("kabinet_id", kabinet.id).order("tanggal", { ascending: false }).order("nomor", { ascending: false }).range(d, s),
+      jadiGalat
     ),
-    semua<KasIuran>((d, s) => supabase.from("kas_iuran").select("*").eq("kabinet_id", kabinet.id).order("periode").order("id").range(d, s)),
+    semuaBaris<KasIuran, Galat>((d, s) => supabase.from("kas_iuran").select("*").eq("kabinet_id", kabinet.id).order("periode").order("id").range(d, s), jadiGalat),
     supabase.from("kas_pengaturan").select("*").eq("kabinet_id", kabinet.id).maybeSingle(),
     supabase.from("anggota_kabinet").select("id, nim, nama, divisi, jabatan, created_at, is_active, status, mulai_iuran, nonaktif_pada").eq("kabinet_id", kabinet.id).order("nama"),
   ]);

@@ -18,7 +18,8 @@ export type AuditLogModul =
   | "voting"
   | "sertifikat"
   | "kas"
-  | "informasi";
+  | "informasi"
+  | "oprec";
 
 export type AuditLogStatus = "berhasil" | "gagal" | "peringatan";
 
@@ -62,6 +63,7 @@ export const AUDIT_LOG_MODULS: readonly AuditLogModul[] = [
   "sertifikat",
   "kas",
   "informasi",
+  "oprec",
 ] as const;
 
 export const AUDIT_LOG_STATUSES: readonly AuditLogStatus[] = [
@@ -89,6 +91,7 @@ export const AUDIT_LOG_MODUL_LABELS: Record<AuditLogModul, string> = {
   sertifikat: "Sertifikat",
   kas: "Kas Organisasi",
   informasi: "Pusat Informasi",
+  oprec: "Open Recruitment",
 };
 
 export const AUDIT_LOG_STATUS_LABELS: Record<AuditLogStatus, string> = {

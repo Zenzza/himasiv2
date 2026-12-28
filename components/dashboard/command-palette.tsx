@@ -28,6 +28,7 @@ import {
   Certificate,
   Coins,
   Megaphone,
+  UserPlus,
 } from "@phosphor-icons/react";
 import {
   type DashboardTabKey,
@@ -114,6 +115,16 @@ export default function CommandPalette({
         tabKey: "informasi",
         keywords: ["informasi", "lomba", "beasiswa", "workshop", "bootcamp", "gratis"],
         onExecute: () => onNavigateTab("informasi"),
+      },
+      {
+        id: "nav-oprec",
+        title: "Open Recruitment",
+        subtitle: "Pendaftar, jadwal wawancara, pengumuman hasil, dan periode",
+        category: "Navigasi Modul",
+        icon: <UserPlus className="w-4 h-4 text-sky-600" />,
+        tabKey: "oprec",
+        keywords: ["oprec", "recruitment", "rekrutmen", "pendaftar", "wawancara", "anggota baru"],
+        onExecute: () => onNavigateTab("oprec"),
       },
       {
         id: "nav-kalender",

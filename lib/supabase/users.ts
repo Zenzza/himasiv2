@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase/client";
-import { UserProfile, UserRole } from "@/lib/types/auth";
+import type { UserProfile, UserRole } from "@/lib/types/auth";
 
 export const LOCAL_PROFILES_STORAGE_KEY = "himasi_dashboard_user_profiles_cache";
 
@@ -156,38 +156,22 @@ export async function updateUserRole(
     };
   }
 
-  // 3. Update di Supabase
-  try {
-    const { error } = await supabase
-      .from("profiles")
-      .update({ role: newRole })
-      .eq("id", userId);
+  // 3. Update di Supabase. Nol baris berarti ditolak RLS atau akunnya belum punya profil.
+  const { data, error } = await supabase
+    .from("profiles")
+    .update({ role: newRole })
+    .eq("id", userId)
+    .select("id");
 
-    if (!error) {
-      // Sinkronkan cache lokal
-      if (typeof window !== "undefined") {
-        try {
-          const raw = localStorage.getItem(LOCAL_PROFILES_STORAGE_KEY);
-          if (raw) {
-            const list: UserProfile[] = JSON.parse(raw);
-            const updated = list.map((p) => (p.id === userId ? { ...p, role: newRole } : p));
-            localStorage.setItem(LOCAL_PROFILES_STORAGE_KEY, JSON.stringify(updated));
-          }
-        } catch {}
-      }
-
-      return {
-        success: true,
-        message: `Hak akses berhasil diperbarui menjadi ${newRole.toUpperCase()}.`,
-      };
-    } else {
-      console.warn("Error Supabase update role:", error);
-    }
-  } catch (err) {
-    console.warn("Gagal update role di Supabase:", err);
+  if (error || !data?.length) {
+    console.warn("Gagal update role di Supabase:", error);
+    return {
+      success: false,
+      message: "Hak akses tidak berubah. Muat ulang halaman, lalu coba lagi.",
+    };
   }
 
-  // 4. Update di cache lokal browser sebagai fallback
+  // Sinkronkan cache lokal
   if (typeof window !== "undefined") {
     try {
       const raw = localStorage.getItem(LOCAL_PROFILES_STORAGE_KEY);
@@ -195,17 +179,13 @@ export async function updateUserRole(
         const list: UserProfile[] = JSON.parse(raw);
         const updated = list.map((p) => (p.id === userId ? { ...p, role: newRole } : p));
         localStorage.setItem(LOCAL_PROFILES_STORAGE_KEY, JSON.stringify(updated));
-        return {
-          success: true,
-          message: `Hak akses berhasil diperbarui (Disimpan di Penyimpanan Lokal).`,
-        };
       }
     } catch {}
   }
 
   return {
     success: true,
-    message: `Peran pengguna berhasil diperbarui.`,
+    message: `Hak akses berhasil diperbarui menjadi ${newRole.toUpperCase()}.`,
   };
 }
 

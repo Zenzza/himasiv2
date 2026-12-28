@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import crypto from "node:crypto";
-import { sendAuthEmail, type AuthEmailActionType } from "@/lib/email/auth-mailer";
+import { sendAuthEmail, untukPendaftar, type AuthEmailActionType } from "@/lib/email/auth-mailer";
 import { maskEmail } from "@/lib/utils/mask-email";
 import { rahasiaSama } from "@/lib/utils/rahasia-sama";
 
@@ -147,12 +147,15 @@ export async function POST(request: Request) {
     const actionType: AuthEmailActionType =
       emailData?.email_action_type || body?.actionType || "invite";
 
-    const fullName: string = (
+    const namaMetadata: string = (
       user?.user_metadata?.full_name ||
       user?.user_metadata?.nama_lengkap ||
       body?.fullName ||
       ""
     ).trim();
+    // Siapa pun bisa membuat akun dengan nama bebas: tautan masuk tanpa nama, dan nama berisi alamat web dibuang
+    const fullName =
+      actionType !== "magiclink" && /^(?:[\p{L}\p{M}\s'’,-]|\.(?=[\s,]|$)){1,60}$/u.test(namaMetadata) ? namaMetadata : "";
 
     const role: string = (
       user?.user_metadata?.role ||
@@ -200,6 +203,7 @@ export async function POST(request: Request) {
       actionLink,
       fullName: fullName || undefined,
       role: role || undefined,
+      pendaftar: untukPendaftar(actionType, emailData?.redirect_to || ""),
     });
 
     if (emailResult.success) {

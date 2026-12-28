@@ -33,6 +33,7 @@ export type DashboardTabKey =
   | "sertifikat"
   | "kas"
   | "informasi"
+  | "oprec"
   | "voting";
 
 export type TabKey = DashboardTabKey;

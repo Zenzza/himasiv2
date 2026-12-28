@@ -60,6 +60,11 @@ export function isKnownRoute(pathname?: string | null): boolean {
   );
 }
 
+/** Halaman masuk, buat akun, dan kata sandi Open Recruitment: satu layar penuh seperti /login. */
+export function gerbangOprec(pathname?: string | null): boolean {
+  return /^\/oprec\/(masuk|akun|sandi)$/.test(normalizePath(pathname));
+}
+
 /**
  * Menentukan apakah sebuah rute harus mengecualikan LoadingScreen / preloader.
  * Menghilangkan preloader pada dashboard, login, error pages, dan seluruh rute 404 (tidak dikenal).
@@ -72,6 +77,7 @@ export function isExcludedFromLoadingScreen(pathname?: string | null): boolean {
   return (
     path.startsWith("/dashboard") ||
     path === "/login" ||
+    gerbangOprec(path) ||
     path === "/voting/reveal" ||
     path.startsWith("/error") ||
     path === "/_not-found" ||
