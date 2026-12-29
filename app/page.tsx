@@ -495,7 +495,7 @@ export default function Home() {
       </HeroDinding>
 
       {/* SECTION: HIMASI DALAM ANGKA */}
-      <section id="himasi-angka" className="relative py-12 sm:py-16 px-4 sm:px-6 lg:px-12 w-full overflow-x-clip scroll-mt-16">
+      <section id="himasi-angka" className="relative pt-16 pb-12 sm:pt-24 sm:pb-16 px-4 sm:px-6 lg:px-12 w-full overflow-x-clip scroll-mt-16">
         <div className="relative max-w-6xl mx-auto">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 items-stretch">
             

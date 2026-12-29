@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Html5Qrcode, type CameraDevice } from "html5-qrcode";
+import { Html5Qrcode, Html5QrcodeSupportedFormats, type CameraDevice } from "html5-qrcode";
 import {
   Camera,
   CameraSlash,
@@ -21,6 +21,8 @@ import { cariPengurusDariQr } from "@/lib/utils/cocok-qr";
 import { supabase } from "@/lib/supabase/client";
 import { recordAuditLog } from "@/lib/supabase/audit-log";
 import { catatAbsensi } from "@/lib/supabase/absensi";
+
+const OPSI_PEMINDAI = { verbose: false, formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE] };
 
 // Ponsel: ikon saja, tiap tombol selebar sama dan setinggi 44px. Desktop: ikon dengan teks, kolom kanan setinggi kamera.
 const TOMBOL_IKON =
@@ -300,9 +302,7 @@ export default function AdminQrScanner({
     try {
       // Inisialisasi scanner jika belum ada
       if (!scannerRef.current) {
-        scannerRef.current = new Html5Qrcode("qr-camera-element", {
-          verbose: false,
-        });
+        scannerRef.current = new Html5Qrcode("qr-camera-element", OPSI_PEMINDAI);
       }
 
       // Jika scanner sedang aktif, matikan terlebih dahulu
@@ -310,22 +310,12 @@ export default function AdminQrScanner({
         await scannerRef.current.stop();
       }
 
-      // Deteksi kamera jika belum ada pilihan
-      let camId = targetCameraId || selectedCameraId;
-      if (!camId) {
-        const devices = await getCameras();
-        if (devices.length > 0) {
-          // Prioritaskan kamera belakang / environment untuk mobile
-          const backCam = devices.find((d) =>
-            /back|rear|environment|belakang/i.test(d.label)
-          );
-          camId = backCam ? backCam.id : devices[0].id;
-          setSelectedCameraId(camId);
-        }
-      }
+      const camId = targetCameraId || selectedCameraId;
+      if (!camId) await getCameras();
 
       const qrConfig = {
         fps: 15,
+        disableFlip: true,
         qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
           const edge = Math.min(viewfinderWidth, viewfinderHeight);
           const boxSize = Math.floor(edge * 0.72);
@@ -336,15 +326,12 @@ export default function AdminQrScanner({
         },
       };
 
-      // Konfigurasi target kamera (ID kamera atau constraint)
-      const cameraConfig: string | MediaTrackConstraints = camId
-        ? camId
-        : { facingMode: "environment" };
-
-      try {
-        await scannerRef.current.start(
-          cameraConfig,
-          qrConfig,
+      const scanner = scannerRef.current;
+      const nyalakan = (kamera: MediaTrackConstraints) =>
+        scanner.start(
+          kamera,
+          // tanpa ukuran, Safari hanya memberi 640x480
+          { ...qrConfig, videoConstraints: { ...kamera, width: { ideal: 1920 }, height: { ideal: 1080 } } },
           (decodedText) => {
             prosesScanRef.current(decodedText);
           },
@@ -352,20 +339,17 @@ export default function AdminQrScanner({
             // Frame tick scanning loop
           }
         );
-        setIsCameraActive(true);
+
+      try {
+        // facingMode membuat iOS memilih kamera yang bisa fokus dekat; nama kamera mengikuti bahasa ponsel
+        await nyalakan(camId ? { deviceId: { exact: camId } } : { facingMode: "environment" });
       } catch (firstErr) {
         // Fallback untuk webcam laptop / PC jika facingMode environment ditolak
         console.warn("Kamera utama gagal dimulai, mencoba fallback user-facing:", firstErr);
-        await scannerRef.current.start(
-          { facingMode: "user" },
-          qrConfig,
-          (decodedText) => {
-            prosesScanRef.current(decodedText);
-          },
-          () => {}
-        );
-        setIsCameraActive(true);
+        await nyalakan({ facingMode: "user" });
       }
+      setSelectedCameraId(scanner.getRunningTrackSettings().deviceId ?? "");
+      setIsCameraActive(true);
     } catch (err: unknown) {
       console.error("Gagal memulai kamera:", err);
       const msg =
@@ -449,9 +433,7 @@ export default function AdminQrScanner({
       }
 
       if (!scannerRef.current) {
-        scannerRef.current = new Html5Qrcode("qr-camera-element", {
-          verbose: false,
-        });
+        scannerRef.current = new Html5Qrcode("qr-camera-element", OPSI_PEMINDAI);
       }
 
       const result = await scannerRef.current.scanFile(file, true);
